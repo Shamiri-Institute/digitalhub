@@ -1,7 +1,7 @@
 import { currentHubCoordinator } from "#/app/auth";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
-import { requireSurveyScope } from "#/lib/auth/admin-access";
+import { requireSurveyReadScope, requireSurveyScope } from "#/lib/auth/admin-access";
 import { ForbiddenRoleError, NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
 import { SurveyError } from "#/lib/actions/survey/respond";
 
@@ -43,7 +43,9 @@ export async function hubCoordinatorViewer(): Promise<SurveyViewer | null> {
   };
 }
 
-export async function requireSurveyViewer(): Promise<SurveyViewer> {
+export async function requireSurveyViewer(
+  access: "write" | "read" = "write",
+): Promise<SurveyViewer> {
   const { role } = await requireAuthRole(ImplementerRole.ADMIN, ImplementerRole.HUB_COORDINATOR);
   if (role === ImplementerRole.HUB_COORDINATOR) {
     const viewer = await hubCoordinatorViewer();
@@ -52,7 +54,8 @@ export async function requireSurveyViewer(): Promise<SurveyViewer> {
     }
     return viewer;
   }
-  return { kind: "project", ...(await requireSurveyScope()) };
+  const scope = access === "read" ? await requireSurveyReadScope() : await requireSurveyScope();
+  return { kind: "project", ...scope };
 }
 
 /**

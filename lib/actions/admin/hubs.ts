@@ -12,7 +12,7 @@ import {
   isHubSessionCategory,
   type SessionTypeGroup,
 } from "#/lib/app-constants/hub-session-types";
-import { requireSuperAdmin } from "#/lib/auth/admin-access";
+import { requireCurrentProject, requireSuperAdmin } from "#/lib/auth/admin-access";
 import { objectId } from "#/lib/crypto";
 import type { ActionResponse } from "#/types/actions.types";
 import { actionFailure, AdminActionError } from "./action-error";
@@ -83,6 +83,7 @@ export async function createHub(data: z.infer<typeof CreateHubSchema>): Promise<
     const { implementerId } = await requireSuperAdmin();
     const parsed = CreateHubSchema.parse(data);
     const projectId = await getActiveProjectId();
+    await requireCurrentProject(projectId);
     const hubId = objectId("hub");
     const codes = assignSessionCodes(parsed.sessionTypes, new Map());
     const sessionNames = newSessionNameRows(hubId, parsed.sessionTypes, codes);
