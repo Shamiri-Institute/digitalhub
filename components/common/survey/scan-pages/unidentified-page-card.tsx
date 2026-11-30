@@ -19,7 +19,7 @@ import { Input } from "#/components/ui/input";
 import { toast, toastOnError, toastOnFailure } from "#/components/ui/use-toast";
 import { placeScanPage, putScanPageBack, setScanPageAside } from "#/lib/actions/survey/scan-pages";
 import { PlaceScanPageSchema } from "#/lib/actions/survey/schemas";
-import type { UnidentifiedPage } from "#/lib/survey/scan-pages/unidentified";
+import type { UnplacedPage } from "#/lib/survey/scan-pages/unidentified";
 import { zodResolver } from "#/lib/zod-resolver";
 
 export function UnidentifiedPageCard({
@@ -27,7 +27,7 @@ export function UnidentifiedPageCard({
   showHub,
   timeZone,
 }: {
-  page: UnidentifiedPage;
+  page: UnplacedPage;
   showHub: boolean;
   timeZone: string | null;
 }) {
@@ -54,11 +54,21 @@ function SetAsideButton({ scanPageId }: { scanPageId: string }) {
     startTransition(() =>
       toastOnFailure(async () => {
         const response = await setScanPageAside({ scanPageId });
-        toast(
-          response.success
-            ? { description: response.message, action: { label: "Undo", onClick: undo } }
-            : { description: response.message, variant: "destructive" },
-        );
+        if (!response.success) {
+          toast({ description: response.message, variant: "destructive" });
+          return;
+        }
+        // Closing the toast on the first click keeps Undo from running twice.
+        const shown = toast({
+          description: response.message,
+          action: {
+            label: "Undo",
+            onClick: () => {
+              shown.dismiss();
+              undo();
+            },
+          },
+        });
       }),
     );
   return (

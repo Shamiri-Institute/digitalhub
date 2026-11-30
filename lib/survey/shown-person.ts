@@ -35,8 +35,10 @@ export async function loadShownPeople(viewer: SurveyViewer, people: readonly (Pe
           )
           .orderBy(asc(implementerMember.id));
   const coordinatorNameByUser = new Map<string, string>();
-  for (const { userId, name } of coordinatorProfiles) {
-    if (!coordinatorNameByUser.has(userId)) coordinatorNameByUser.set(userId, name);
+  for (const { userId: coordinatorUserId, name: coordinatorName } of coordinatorProfiles) {
+    if (!coordinatorNameByUser.has(coordinatorUserId)) {
+      coordinatorNameByUser.set(coordinatorUserId, coordinatorName);
+    }
   }
   return (person: Person | null): ShownPerson => {
     if (!person) return { name: null, isViewer: false };
@@ -47,3 +49,5 @@ export async function loadShownPeople(viewer: SurveyViewer, people: readonly (Pe
     return { name, isViewer: person.id === viewer.userId };
   };
 }
+
+export type ShownPeople = Awaited<ReturnType<typeof loadShownPeople>>;

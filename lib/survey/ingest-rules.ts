@@ -155,14 +155,14 @@ export function decideRepost(
   }: { attempt: number; postedSha256: string; postedFailed: boolean; uploadProcessed: boolean },
 ): RepostDecision {
   if (!storedScan) return uploadProcessed ? uploadProcessedConflict() : { kind: "new" };
-  const placed =
+  const keptByPerson =
     storedScan.questionnairePageId !== null ||
     storedScan.rejectedReason === SurveyScanRejection.NOT_A_SURVEY_PAGE;
   const sameContent = storedScan.postedSha256 === postedSha256;
-  if (sameContent && (placed || uploadProcessed || storedScan.attempt === attempt)) {
+  if (sameContent && (keptByPerson || uploadProcessed || storedScan.attempt === attempt)) {
     return { kind: "unchanged", status: storedScan.status };
   }
-  if (placed) {
+  if (keptByPerson) {
     return storedScan.attempt === attempt
       ? { kind: "conflict", reason: "this page was already posted with other content" }
       : { kind: "conflict", reason: `already stored by attempt ${storedScan.attempt}` };

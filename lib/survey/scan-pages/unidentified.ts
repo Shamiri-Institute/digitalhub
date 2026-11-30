@@ -15,7 +15,7 @@ import { loadShownPeople } from "#/lib/survey/shown-person";
 /** Pages listed at once, since each loads its scan. */
 const SCAN_PAGES_PER_PAGE = 24;
 
-export type UnidentifiedPagesFilters = { hubId?: string; uploadId?: string };
+export type UnplacedPagesFilters = { hubId?: string; uploadId?: string };
 
 /** The pages ingest couldn't place: those waiting for a person, and those a person set aside. */
 export type UnplacedPages = "unidentified" | "set-aside";
@@ -44,18 +44,18 @@ function unplacedInScope(viewer: SurveyViewer, unplaced: UnplacedPages) {
  */
 export function fetchUnidentifiedPages(
   viewer: SurveyViewer,
-  filters: UnidentifiedPagesFilters,
+  filters: UnplacedPagesFilters,
   requestedPage: number,
 ) {
   return fetchUnplacedPages(viewer, "unidentified", filters, requestedPage);
 }
 export type UnidentifiedPages = Awaited<ReturnType<typeof fetchUnidentifiedPages>>;
-export type UnidentifiedPage = UnidentifiedPages["pages"][number];
+export type UnplacedPage = UnidentifiedPages["pages"][number];
 
 /** As fetchUnidentifiedPages, for the pages set aside as not survey pages, with who did it. */
 export async function fetchSetAsidePages(
   viewer: SurveyViewer,
-  filters: UnidentifiedPagesFilters,
+  filters: UnplacedPagesFilters,
   requestedPage: number,
 ) {
   const listed = await fetchUnplacedPages(viewer, "set-aside", filters, requestedPage);
@@ -104,7 +104,7 @@ export type SetAsidePage = SetAsidePages["pages"][number];
 async function fetchUnplacedPages(
   viewer: SurveyViewer,
   unplaced: UnplacedPages,
-  filters: UnidentifiedPagesFilters,
+  filters: UnplacedPagesFilters,
   requestedPage: number,
 ) {
   const [upload] = filters.uploadId

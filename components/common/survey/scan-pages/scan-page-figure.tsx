@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { CopyPageImage } from "#/components/common/survey/copy/copy-page-image";
 import { formatDateTimeIn } from "#/lib/date-utils";
-import type { UnidentifiedPage } from "#/lib/survey/scan-pages/unidentified";
+import type { UnplacedPage } from "#/lib/survey/scan-pages/unidentified";
 
 /** A scanned page ingest couldn't place: its image, large enough to read the code under the QR. */
 export function ScanPageFigure({
@@ -11,7 +11,7 @@ export function ScanPageFigure({
   timeZone,
   children,
 }: {
-  page: UnidentifiedPage;
+  page: UnplacedPage;
   showHub: boolean;
   /** Null until the browser has set the viewer's zone. */
   timeZone: string | null;

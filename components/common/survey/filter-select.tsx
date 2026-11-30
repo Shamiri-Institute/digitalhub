@@ -52,7 +52,6 @@ export function FilterSelect({
   value: string | undefined;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
-  /** Names a filter chosen before its last item left the list. */
   emptyChoiceLabel?: string;
 }) {
   return (

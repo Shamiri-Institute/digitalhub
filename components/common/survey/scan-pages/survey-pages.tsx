@@ -20,7 +20,7 @@ import {
   fetchSetAsidePages,
   fetchUnidentifiedPages,
   fetchUnplacedPageHubs,
-  type UnidentifiedPagesFilters,
+  type UnplacedPagesFilters,
   type UnplacedPageHubs,
 } from "#/lib/survey/scan-pages/unidentified";
 import { cn } from "#/lib/utils";
@@ -161,7 +161,7 @@ function listPageOf(value: string | string[] | undefined) {
 
 type UnplacedViewProps = {
   viewer: SurveyViewer;
-  filters: UnidentifiedPagesFilters;
+  filters: UnplacedPagesFilters;
   requestedPage: number;
   hubOptions: UnplacedPageHubs | undefined;
   timeZone: string | null;

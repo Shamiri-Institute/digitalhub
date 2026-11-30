@@ -28,7 +28,7 @@ import {
   fetchSetAsidePages,
   fetchUnidentifiedPages,
   fetchUnplacedPageHubs,
-  type UnidentifiedPagesFilters,
+  type UnplacedPagesFilters,
 } from "#/lib/survey/scan-pages/unidentified";
 import { fetchScanUploads } from "#/lib/survey/scan-upload-queries";
 import { pageOutcomeSummary } from "#/lib/survey/scan-upload-status";
@@ -565,7 +565,7 @@ describe("unidentified pages", () => {
   it("lists a hub's unidentified pages to its coordinator and the Research team only", async () => {
     const own = await unidentifiedUpload(admin, "own hub unread.pdf");
     const otherHub = await unidentifiedUpload(otherHubScope, "other hub unread.pdf");
-    const listed = async (viewer: SurveyViewer, filters: UnidentifiedPagesFilters) =>
+    const listed = async (viewer: SurveyViewer, filters: UnplacedPagesFilters) =>
       (await fetchUnidentifiedPages(viewer, filters, 1)).pages.map((page) => page.id);
 
     expect(await listed(admin, { uploadId: own.uploadId })).toEqual(own.scanPageIds);
