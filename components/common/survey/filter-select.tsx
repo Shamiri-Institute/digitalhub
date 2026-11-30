@@ -11,7 +11,7 @@ import {
 } from "#/components/ui/select";
 import type { FilterOption } from "#/lib/survey/filter-options";
 
-// Radix Select can't hold an empty value, so "every" option has a value of its own.
+// "Every" is no filter in the address, so the select gives it a value of its own.
 const EVERY = "every";
 
 /** Sets one filter in the address, or clears it for "every", and clears `resetKeys` with it. */

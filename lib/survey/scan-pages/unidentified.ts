@@ -26,8 +26,8 @@ function unidentifiedInScope(viewer: SurveyViewer) {
 
 /**
  * One page of the scanned pages of the viewer's uploads whose QR code couldn't be read, newest
- * first, each with its image. A page past the last shows the last. An upload filter outside the
- * viewer's scope is ignored, so `upload` is null.
+ * file first and each file's pages in order, with their images. A page past the last shows the
+ * last. An upload filter outside the viewer's scope is ignored, so `upload` is null.
  */
 export async function fetchUnidentifiedPages(
   viewer: SurveyViewer,
@@ -69,7 +69,7 @@ export async function fetchUnidentifiedPages(
     .innerJoin(surveyUpload, eq(surveyUpload.id, surveyScanPage.uploadId))
     .innerJoin(hub, eq(hub.id, surveyUpload.hubId))
     .where(where)
-    .orderBy(desc(surveyScanPage.createdAt), desc(surveyScanPage.id))
+    .orderBy(desc(surveyUpload.createdAt), asc(surveyUpload.id), asc(surveyScanPage.pageIndex))
     .limit(UNIDENTIFIED_PAGES_PER_PAGE)
     .offset((page - 1) * UNIDENTIFIED_PAGES_PER_PAGE);
   return {

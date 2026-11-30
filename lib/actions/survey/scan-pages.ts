@@ -4,7 +4,6 @@ import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import { db, isUniqueViolation } from "#/db/client";
-import { NotFoundError } from "#/lib/auth/require-auth-role";
 import { requireSurveyViewer } from "#/lib/auth/survey-access";
 import { copyHref } from "#/lib/survey/copy/paths";
 import {
@@ -22,7 +21,7 @@ import { PlaceScanPageSchema } from "./schemas";
  */
 type LeftTheList =
   | { kind: "placed"; copyHref: string }
-  // The page changed since the list was drawn.
+  // The page changed, or left the viewer's scope, since the list was drawn.
   | { kind: "not-waiting" };
 
 /**
@@ -57,7 +56,12 @@ export async function placeScanPage(
           data: { kind: "not-waiting" },
         };
       case "not-found":
-        throw new NotFoundError("Scanned page");
+        refresh();
+        return {
+          success: false,
+          message: "This page is no longer waiting to be placed.",
+          data: { kind: "not-waiting" },
+        };
       default:
         return result satisfies never;
     }
