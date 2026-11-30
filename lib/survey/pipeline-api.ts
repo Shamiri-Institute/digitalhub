@@ -9,7 +9,12 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { db, type Transaction } from "#/db/client";
-import { SurveyAuditActor, SurveyUploadStatus, SurveyVersionStatus } from "#/db/enums";
+import {
+  SurveyAuditActor,
+  SurveyScanRejection,
+  SurveyUploadStatus,
+  SurveyVersionStatus,
+} from "#/db/enums";
 import { surveyScanPage, surveyScanPageImage, surveyUpload, surveyVersion } from "#/db/schema";
 import { getPresignedUploadUrl, getPresignedUrl } from "#/lib/s3/s3.service";
 import { hexChecksum } from "#/lib/s3/utils/checksum";
@@ -246,7 +251,7 @@ type PageImageLink =
 
 /**
  * Upload links for page images, each pinned to the size and checksum the pipeline gave. A page
- * already placed on a printed page gets none: a re-run can't replace it, so its image would be
+ * already placed on a printed page, or set aside by a person, gets none: a re-run can't replace it, so its image would be
  * orphaned. A page may be described again, with other bytes, so a pipeline can retry it. Each
  * image is kept under its own checksum, and a page post names the one it was read from.
  */
@@ -273,12 +278,12 @@ export async function pageImageLinks(
       });
     }
 
-    const placedIndexes = await placedPageIndexes(
+    const settledIndexes = await settledPageIndexes(
       tx,
       uploadId,
       images.map(({ pageIndex }) => pageIndex),
     );
-    const imagesToLink = images.filter(({ pageIndex }) => !placedIndexes.has(pageIndex));
+    const imagesToLink = images.filter(({ pageIndex }) => !settledIndexes.has(pageIndex));
     const descriptions = imagesToLink.map(({ pageIndex, byteSize, sha256, width, height }) => ({
       uploadId,
       attempt,
@@ -317,14 +322,14 @@ export async function pageImageLinks(
         .set({ stuckAfter: StuckAfter.working })
         .where(eq(surveyUpload.id, uploadId));
     }
-    return { ok: true as const, placedIndexes };
+    return { ok: true as const, settledIndexes };
   });
   if (!linkPlan.ok) return linkPlan;
 
   const expiresAt = new Date(Date.now() + PAGE_IMAGE_LINK_SECONDS * 1000).toISOString();
   const links = await Promise.all(
     images.map(async ({ pageIndex, byteSize, sha256 }): Promise<PageImageLink> => {
-      if (linkPlan.placedIndexes.has(pageIndex)) return { pageIndex, alreadyStored: true };
+      if (linkPlan.settledIndexes.has(pageIndex)) return { pageIndex, alreadyStored: true };
       const { url, headers } = await getPresignedUploadUrl(
         scanPageImageKey(uploadId, attempt, pageIndex, sha256.hex),
         "survey-scans",
@@ -343,21 +348,24 @@ export async function pageImageLinks(
   return { ok: true, body: { images: links } };
 }
 
-export type PlacedPageIndexes = Awaited<ReturnType<typeof placedPageIndexes>>;
+export type SettledPageIndexes = Awaited<ReturnType<typeof settledPageIndexes>>;
 
-async function placedPageIndexes(tx: Transaction, uploadId: string, pageIndexes: number[]) {
+async function settledPageIndexes(tx: Transaction, uploadId: string, pageIndexes: number[]) {
   if (pageIndexes.length === 0) return new Set<number>();
-  const placed = await tx
+  const settled = await tx
     .select({ pageIndex: surveyScanPage.pageIndex })
     .from(surveyScanPage)
     .where(
       and(
         eq(surveyScanPage.uploadId, uploadId),
         inArray(surveyScanPage.pageIndex, pageIndexes),
-        isNotNull(surveyScanPage.questionnairePageId),
+        or(
+          isNotNull(surveyScanPage.questionnairePageId),
+          eq(surveyScanPage.rejectedReason, SurveyScanRejection.NOT_A_SURVEY_PAGE),
+        ),
       ),
     );
-  return new Set(placed.map(({ pageIndex }) => pageIndex));
+  return new Set(settled.map(({ pageIndex }) => pageIndex));
 }
 
 const PostPagesBodySchema = PagePostBodySchema.extend({ attempt: Attempt });
