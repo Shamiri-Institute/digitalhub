@@ -25,7 +25,7 @@ import { PlaceScanPageSchema, ScanPageIdSchema } from "./schemas";
  */
 type LeftTheList =
   | { kind: "placed"; copyHref: string }
-  // The page changed since the list was drawn.
+  // The page changed, or left the viewer's scope, since the list was drawn.
   | { kind: "not-waiting" };
 
 /**

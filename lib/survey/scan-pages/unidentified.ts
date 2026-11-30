@@ -39,8 +39,8 @@ function unplacedInScope(viewer: SurveyViewer, unplaced: UnplacedPages) {
 
 /**
  * One page of the scanned pages of the viewer's uploads whose QR code couldn't be read, newest
- * first, each with its image. A page past the last shows the last. An upload filter outside the
- * viewer's scope is ignored, so `upload` is null.
+ * file first and each file's pages in order, with their images. A page past the last shows the
+ * last. An upload filter outside the viewer's scope is ignored, so `upload` is null.
  */
 export function fetchUnidentifiedPages(
   viewer: SurveyViewer,
@@ -142,10 +142,12 @@ async function fetchUnplacedPages(
     .innerJoin(surveyUpload, eq(surveyUpload.id, surveyScanPage.uploadId))
     .innerJoin(hub, eq(hub.id, surveyUpload.hubId))
     .where(where)
-    // A set-aside row changes only when it is set aside, so the page set aside last comes first.
     .orderBy(
-      desc(unplaced === "set-aside" ? surveyScanPage.updatedAt : surveyScanPage.createdAt),
-      desc(surveyScanPage.id),
+      ...(unplaced === "set-aside"
+        ? // A set-aside row changes only when it is set aside, so the page set aside last comes first.
+          [desc(surveyScanPage.updatedAt), desc(surveyScanPage.id)]
+        : // The newest file first and each file's pages in order, as a person sorts the paper.
+          [desc(surveyUpload.createdAt), asc(surveyUpload.id), asc(surveyScanPage.pageIndex)]),
     )
     .limit(SCAN_PAGES_PER_PAGE)
     .offset((page - 1) * SCAN_PAGES_PER_PAGE);

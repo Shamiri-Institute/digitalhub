@@ -140,7 +140,7 @@ export const PlaceScanPageSchema = z.object({
     .string()
     .trim()
     .min(1, { error: "Type the code printed under the QR" })
-    .max(60, { error: "A page code is at most 60 characters" }),
+    .max(40, { error: "A page code is at most 40 characters" }),
 });
 
 /** When the reviewer's page showed the answer last reviewed, or null if it hadn't been. */
