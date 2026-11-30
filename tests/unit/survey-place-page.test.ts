@@ -581,7 +581,7 @@ describe("unidentified pages", () => {
     expect(await listed(admin, { hubId: otherHubScope.hubId, uploadId: own.uploadId })).toEqual([]);
   });
 
-  it("lists an upload's pages a page of the list at a time", async () => {
+  it("lists an upload's pages in order, a page of the list at a time", async () => {
     const long = await unidentifiedUpload(admin, "long unread.pdf", 25);
 
     const first = await fetchUnidentifiedPages(admin, { uploadId: long.uploadId }, 1);
@@ -590,8 +590,6 @@ describe("unidentified pages", () => {
     // A page past the last shows the last.
     const last = await fetchUnidentifiedPages(admin, { uploadId: long.uploadId }, 9);
     expect(last).toMatchObject({ total: 25, page: 2, pageCount: 2 });
-    expect([...first.pages, ...last.pages].map((page) => page.id).toSorted()).toEqual(
-      long.scanPageIds.toSorted(),
-    );
+    expect([...first.pages, ...last.pages].map((page) => page.id)).toEqual(long.scanPageIds);
   });
 });
