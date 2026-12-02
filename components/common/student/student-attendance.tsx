@@ -46,7 +46,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { toast } from "#/components/ui/use-toast";
 import { fetchSessionStudentAttendance } from "#/lib/actions/session/session";
 import { markManyStudentsAttendance, markStudentAttendance } from "#/lib/actions/student";
-import type { TriageEventWithRelations } from "#/lib/actions/triage";
+import type { FellowTriageEvent } from "#/lib/actions/triage";
 import {
   getStudentTriageHistory,
   getSupervisorsInFellowHub,
@@ -117,7 +117,7 @@ type StudentsLoad =
   | { status: "failed" };
 
 type TriageEventsLoad =
-  | { status: "loaded"; byStudent: Record<string, TriageEventWithRelations> }
+  | { status: "loaded"; byStudent: Record<string, FellowTriageEvent> }
   | { status: "failed" };
 
 /** One opening of the dialog on a session, with the loads it started. */
@@ -545,7 +545,7 @@ const TRIAGE_BADGE_CONFIG: Record<string, { label: string; className: string }> 
   },
 };
 
-function TriageBadge({ event }: { event: TriageEventWithRelations }) {
+function TriageBadge({ event }: { event: FellowTriageEvent }) {
   const action = event.actionTaken;
   const isIncomplete = event.riskScreenOutcome === "NOT_COMPLETED" && !action;
 
@@ -570,7 +570,7 @@ function TriageBadge({ event }: { event: TriageEventWithRelations }) {
 function TriageSessionSummary({
   triageEventsByStudent,
 }: {
-  triageEventsByStudent: Record<string, TriageEventWithRelations>;
+  triageEventsByStudent: Record<string, FellowTriageEvent>;
 }) {
   const events = Object.values(triageEventsByStudent);
   const total = events.length;
@@ -598,7 +598,7 @@ function TriageSessionSummary({
 }
 
 function triageOf(
-  triageEventsByStudent: Record<string, TriageEventWithRelations> | null,
+  triageEventsByStudent: Record<string, FellowTriageEvent> | null,
   studentId: string,
 ): StudentTriage {
   if (!triageEventsByStudent) return "unavailable";
@@ -610,7 +610,7 @@ const columns = (state: {
   setAttendanceDialog: Dispatch<SetStateAction<boolean>>;
   openTriageModal: (triageTarget: StudentAttendanceData, readOnly: boolean) => void;
   openHistory: (student: StudentAttendanceData) => void;
-  triageEventsByStudent: Record<string, TriageEventWithRelations> | null;
+  triageEventsByStudent: Record<string, FellowTriageEvent> | null;
   attendanceByStudentId: Record<string, SessionAttendance>;
   role: ImplementerRole;
 }): ColumnDef<StudentAttendanceData>[] => [

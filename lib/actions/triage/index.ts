@@ -21,23 +21,15 @@ import {
 } from "#/db/schema";
 import { NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
 
-const triageEventWith = {
-  session: true,
-  student: true,
-  fellow: true,
-  referredSupervisor: true,
-} as const;
-
 type JsonObject = { [key: string]: JsonValue | undefined };
 
-export type TriageEventWithRelations = NonNullable<
+export type FellowTriageEvent = NonNullable<
   Awaited<ReturnType<typeof getTriageEventByStudentAndSession>>
 >;
 
 function loadTriageEvent(cursor: typeof db | Transaction, id: string) {
   return cursor.query.triageEvent.findFirst({
     where: (t, { eq }) => eq(t.id, id),
-    with: triageEventWith,
   });
 }
 
@@ -148,7 +140,6 @@ export async function getTriageEventByStudentAndSession(studentId: string, sessi
         eq(t.sessionId, sessionId),
         inArray(t.studentId, studentsInLedGroupsAtSession(callerFellowId, sessionId)),
       ),
-    with: triageEventWith,
   });
   return event ?? null;
 }
@@ -161,7 +152,6 @@ export async function getTriageEventsForSession(sessionId: string) {
         eq(t.sessionId, sessionId),
         inArray(t.studentId, studentsInLedGroupsAtSession(callerFellowId, sessionId)),
       ),
-    with: triageEventWith,
   });
   return events;
 }
@@ -183,7 +173,7 @@ export async function getStudentTriageHistory(studentId: string) {
 export async function createTriageEvent(
   data: TriageEventFormData,
   studentAttendanceId?: number,
-): Promise<{ success: boolean; message: string; data?: TriageEventWithRelations }> {
+): Promise<{ success: boolean; message: string; data?: FellowTriageEvent }> {
   try {
     const { fellowId, userId } = await getFellowContext();
     const parsed = TriageEventSchema.parse(data);
@@ -258,7 +248,7 @@ export async function createTriageEvent(
 export async function updateTriageEvent(
   data: TriageEventFormData & { id: string },
   studentAttendanceId?: number,
-): Promise<{ success: boolean; message: string; data?: TriageEventWithRelations }> {
+): Promise<{ success: boolean; message: string; data?: FellowTriageEvent }> {
   try {
     const { fellowId, userId } = await getFellowContext();
     const parsed = TriageEventSchema.parse(data);
@@ -329,11 +319,11 @@ export async function updateTriageEvent(
         },
       });
 
-      const withRelations = await loadTriageEvent(tx, data.id);
-      if (!withRelations) {
+      const stored = await loadTriageEvent(tx, data.id);
+      if (!stored) {
         throw new Error("Triage event not found.");
       }
-      return withRelations;
+      return stored;
     });
     refresh();
 
