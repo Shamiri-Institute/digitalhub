@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { interventionGroup, interventionSession, school } from "#/db/schema";
+import { interventionGroup, interventionSession, school, sessionName } from "#/db/schema";
 import { objectId } from "#/lib/crypto";
 import { TIME_ZONE_COOKIE } from "#/lib/schedule-view";
 import { expect, test, type Undo } from "#/tests/fixtures";
@@ -109,6 +109,67 @@ test.describe("a viewer in UTC", () => {
     await expect(sessionRow).toContainText("10:00 - ");
     await openDayList(page, "UTC", fixture.nairobiDay);
     await expect(sessionRow).toHaveCount(0);
+  });
+
+  test("a session scheduled from UTC for 9:00 AM starts at 9:00 AM Nairobi time", async ({
+    page,
+    context,
+    undo,
+  }) => {
+    const coordinator = await pickCoordinator();
+    const suffix = uniqueSuffix();
+    const schoolId = objectId("sch");
+    const schoolName = `E2E Nairobi clock school ${suffix}`;
+    const [sessionType] = await db
+      .insert(sessionName)
+      .values({
+        hubId: coordinator.hubId,
+        sessionType: "CLINICAL",
+        sessionName: `e2e-clock-${suffix}`,
+        sessionLabel: `E2E clock ${suffix}`,
+        amount: 0,
+      })
+      .returning({ id: sessionName.id, sessionLabel: sessionName.sessionLabel });
+    required(sessionType, "the session type");
+    undo(async () => {
+      await db.delete(interventionSession).where(eq(interventionSession.schoolId, schoolId));
+      await db.delete(school).where(eq(school.id, schoolId));
+      await db.delete(sessionName).where(eq(sessionName.id, sessionType.id));
+    });
+    await db
+      .insert(school)
+      .values({ id: schoolId, visibleId: objectId("sch"), schoolName, hubId: coordinator.hubId });
+    await signInWithEmail(context, coordinator.email);
+
+    await page
+      .context()
+      .addCookies([{ name: TIME_ZONE_COOKIE, value: "UTC", domain: "localhost", path: "/" }]);
+    await page.goto(getUrl("/hc/schedule"), { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Schedule a session" }).click();
+    const dialog = page.getByRole("dialog", { name: "Schedule a session" });
+    await dialog.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: new RegExp(sessionType.sessionLabel ?? "") }).click();
+    await dialog.getByRole("button", { name: "Pick a date" }).click();
+    await page
+      .getByRole("gridcell")
+      .getByRole("button")
+      .filter({ hasText: /^15$/ })
+      .first()
+      .click();
+    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "Pick a time" }).click();
+    // The picker starts at 9:00 AM.
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "9:00 AM" })).toBeVisible();
+    await dialog.getByRole("combobox").nth(1).click();
+    await page.getByRole("option", { name: schoolName }).click();
+    await dialog.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Successfully created new session").first()).toBeVisible();
+
+    // The list shows times on the viewer's clock: 9:00 AM in Nairobi is 6:00 AM in UTC.
+    const day = `${new Date().toISOString().slice(0, 8)}15`;
+    await openDayList(page, "UTC", day);
+    await expect(page.getByRole("row").filter({ hasText: schoolName })).toContainText("6:00 - ");
   });
 
   test("a school added from UTC has its sessions at 4 PM Nairobi time", async ({

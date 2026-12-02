@@ -36,6 +36,7 @@ import { zodResolver } from "#/lib/zod-resolver";
 import type { Session } from "#/lib/actions/fetch-sessions";
 import type { school, sessionName } from "#/db/schema";
 import { DISPLAY_DATE } from "#/lib/date-utils";
+import { sessionStartAt } from "#/lib/session-time";
 
 export function ScheduleNewSession({
   toggleDialog,
@@ -81,10 +82,12 @@ export function ScheduleNewSession({
       : "school";
 
   const onSubmit = async (data: z.infer<typeof ScheduleNewSessionSchema>) => {
-    const combinedDateTime = new Date(
-      `${format(new Date(data.sessionDate), "yyyy-MM-dd")}T${new Date(`1970-01-01 ${data.sessionStartTime}`).toTimeString().slice(0, 5)}:00`,
-    );
-    data.sessionDate = new Date(combinedDateTime);
+    const startsAt = sessionStartAt(data.sessionDate, data.sessionStartTime);
+    if (!startsAt) {
+      form.setError("sessionStartTime", { message: "Please enter a valid start time" });
+      return;
+    }
+    data.sessionDate = startsAt;
 
     try {
       const response = await createNewSession(data);
@@ -276,7 +279,7 @@ export function ScheduleNewSession({
               name="sessionStartTime"
               render={({ field }) => (
                 <div>
-                  <FormLabel>Start time</FormLabel>
+                  <FormLabel>Start time (Nairobi time)</FormLabel>
                   <Popover open={timePicker} onOpenChange={setTimePicker}>
                     <PopoverTrigger
                       render={

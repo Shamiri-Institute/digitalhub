@@ -33,6 +33,7 @@ import { cn, handleMinutesChange } from "#/lib/utils";
 import { zodResolver } from "#/lib/zod-resolver";
 import type { Session } from "#/lib/actions/fetch-sessions";
 import { DISPLAY_DATE } from "#/lib/date-utils";
+import { sessionStartAt, sessionWallClock } from "#/lib/session-time";
 
 export default function RescheduleSession({
   session,
@@ -69,25 +70,28 @@ export function RescheduleSessionForm({
   session: Session;
   onOpenChange: Dispatch<SetStateAction<boolean>>;
 }) {
-  const [hour, setHour] = useState(format(session.sessionDate, "h"));
-  const [minutes, setMinutes] = useState(format(session.sessionDate, "mm"));
-  const [time, setTime] = useState(format(session.sessionDate, "aa"));
+  const scheduledAtSchool = sessionWallClock(session.sessionDate);
+  const [hour, setHour] = useState(format(scheduledAtSchool, "h"));
+  const [minutes, setMinutes] = useState(format(scheduledAtSchool, "mm"));
+  const [time, setTime] = useState(format(scheduledAtSchool, "aa"));
   const [timePicker, setTimePicker] = useState(false);
   const { isSaving, save } = useDialogSave();
 
   const form = useForm<z.infer<typeof RescheduleSessionSchema>>({
     resolver: zodResolver(RescheduleSessionSchema),
     defaultValues: {
-      sessionDate: session.sessionDate,
-      sessionStartTime: format(session.sessionDate, "h:mm aa"),
+      sessionDate: scheduledAtSchool,
+      sessionStartTime: format(scheduledAtSchool, "h:mm aa"),
     },
   });
 
   const onSubmit = (data: z.infer<typeof RescheduleSessionSchema>) => {
-    const combinedDateTime = new Date(
-      `${format(new Date(data.sessionDate), "yyyy-MM-dd")}T${new Date(`1970-01-01 ${data.sessionStartTime}`).toTimeString().slice(0, 5)}:00`,
-    );
-    data.sessionDate = new Date(combinedDateTime);
+    const startsAt = sessionStartAt(data.sessionDate, data.sessionStartTime);
+    if (!startsAt) {
+      form.setError("sessionStartTime", { message: "Please enter a valid start time" });
+      return;
+    }
+    data.sessionDate = startsAt;
 
     save(async () => {
       const response = await rescheduleSession(session.id, data);
@@ -151,7 +155,7 @@ export function RescheduleSessionForm({
             name="sessionStartTime"
             render={({ field }) => (
               <div>
-                <FormLabel>Start time</FormLabel>
+                <FormLabel>Start time (Nairobi time)</FormLabel>
                 <Popover open={timePicker} onOpenChange={setTimePicker}>
                   <PopoverTrigger
                     render={
