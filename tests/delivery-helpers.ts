@@ -187,6 +187,22 @@ export async function createSupervisedSession(undo: Undo) {
   };
 }
 
+/**
+ * Puts the fellow in another hub. The groups they lead are at the old hub's school, so those
+ * groups and their students go first; a leader cannot leave that school behind.
+ */
+export async function moveFellowHub(fellowId: string, hubId: string) {
+  await db.transaction(async (tx) => {
+    const ledGroups = tx
+      .select({ id: interventionGroup.id })
+      .from(interventionGroup)
+      .where(eq(interventionGroup.leaderId, fellowId));
+    await tx.delete(student).where(inArray(student.assignedGroupId, ledGroups));
+    await tx.delete(interventionGroup).where(eq(interventionGroup.leaderId, fellowId));
+    await tx.update(fellow).set({ hubId }).where(eq(fellow.id, fellowId));
+  });
+}
+
 /** Another hub of the same implementer, to move a record out of the caller's hub. */
 export async function otherHubOf(hubId: string) {
   const {

@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { fellow, fellowAttendance, payoutStatements } from "#/db/schema";
-import { createSupervisedSession, otherHubOf } from "#/tests/delivery-helpers";
+import { fellowAttendance, payoutStatements } from "#/db/schema";
+import { createSupervisedSession, moveFellowHub, otherHubOf } from "#/tests/delivery-helpers";
 import { expect, test } from "#/tests/fixtures";
 import { raceOnRow, signInWithEmail } from "#/tests/helpers";
 import { chooseRowAction, scheduleUrl, searchRows } from "#/tests/pages/helpers";
@@ -230,7 +230,7 @@ test("a fellow moved to another hub while the dialog is open is not marked", asy
   await signInWithEmail(context, supervised.supervisorEmail);
 
   const mark = await openMarkFor(page, supervised, movedFellow.fellowName);
-  await db.update(fellow).set({ hubId: otherHubId }).where(eq(fellow.id, movedFellow.fellowId));
+  await moveFellowHub(movedFellow.fellowId, otherHubId);
   await mark.getByRole("radio", { name: "Attended" }).click();
   await mark.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Fellow not found").first()).toBeVisible();
