@@ -229,8 +229,11 @@ async function createCoreUsers(
 ) {
   console.log("creating core users");
 
+  // Staff logins stay off the Arsenal fixtures, which E2E specs expect to have one login each.
   const currentProjectHubIds = new Set(
-    hubs.filter((h) => h.projectId === defaultProjectId).map((h) => h.id),
+    hubs
+      .filter((h) => h.projectId === defaultProjectId && h.hubName !== arsenalHub.hubName)
+      .map((h) => h.id),
   );
 
   const projectHubCoordinators = hubCoordinators.filter((hc) =>
@@ -519,11 +522,6 @@ async function createHubCoordinators(arsenal: Hub, otherHubs: Hub[], emails: Set
       coordinatorEmail: uniqueEmail,
       county: county.name,
       subCounty: subCounty,
-      bankName: faker.company.name(),
-      bankBranch: faker.location.county(),
-      bankAccountNumber: faker.finance.accountNumber(),
-      bankAccountName: faker.person.fullName(),
-      kra: faker.finance.accountNumber(),
       dateOfBirth: faker.date.birthdate(),
       cellNumber: faker.helpers.fromRegExp("2541[1-9]{8}"),
       mpesaNumber: faker.helpers.fromRegExp("2547[1-9]{8}"),

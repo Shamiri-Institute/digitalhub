@@ -20,11 +20,7 @@ const mpesaFieldsSchema = z.object({
   mpesaName: stringValidation("Please enter your M-pesa name"),
 });
 
-const bankRoles = [
-  ImplementerRole.SUPERVISOR,
-  ImplementerRole.HUB_COORDINATOR,
-  ImplementerRole.CLINICAL_LEAD,
-] as const;
+const bankRoles = [ImplementerRole.SUPERVISOR, ImplementerRole.CLINICAL_LEAD] as const;
 
 export const ProfileSchema = z
   .object({

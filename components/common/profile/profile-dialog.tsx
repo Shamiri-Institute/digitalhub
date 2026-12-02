@@ -176,7 +176,6 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
   const showBankInfo =
     session?.user?.activeMembership?.role &&
     (session.user.activeMembership.role === ImplementerRole.SUPERVISOR ||
-      session.user.activeMembership.role === ImplementerRole.HUB_COORDINATOR ||
       session.user.activeMembership.role === ImplementerRole.CLINICAL_LEAD);
 
   const isFellow = session?.user?.activeMembership?.role === ImplementerRole.FELLOW;

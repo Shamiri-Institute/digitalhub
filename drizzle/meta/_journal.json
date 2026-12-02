@@ -505,6 +505,13 @@
       "when": 1795859317016,
       "tag": "0071_survey_scan_not_a_survey_page",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796209803786,
+      "tag": "0072_drop_hub_coordinator_bank_details",
+      "breakpoints": true
     }
   ]
 }

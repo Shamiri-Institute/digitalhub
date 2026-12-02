@@ -100,11 +100,6 @@ export async function updateHubCoordinatorProfile(data: z.infer<typeof ProfileSc
             gender: data.gender,
             county: data.county,
             subCounty: data.subCounty,
-            bankName: data.bankName,
-            bankBranch: data.bankBranch,
-            bankAccountNumber: data.bankAccountNumber,
-            bankAccountName: data.bankAccountName,
-            kra: data.kra,
           })
           .where(eq(hubCoordinator.id, identifier))
           .returning({ id: hubCoordinator.id })
