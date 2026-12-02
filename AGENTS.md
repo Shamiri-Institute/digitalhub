@@ -56,7 +56,7 @@ Schema changes:
 1. Edit `db/schema.ts` (and `db/relations.ts` / `db/enums.ts`).
 2. `pnpm run db:generate`, then read the SQL. A data migration is `pnpm exec drizzle-kit generate --custom --name <what>`.
 3. `pnpm run db:migrate`; prove it from scratch with `pnpm run db:reset`.
-4. `pnpm run db:check` (CI runs it): every new foreign key needs an index on its columns, and a migration that drops a column or table starts with `SET LOCAL lock_timeout = '5s';`.
+4. `pnpm run db:check` (CI runs it): every new foreign key needs an index on its columns, a migration that drops a column or table starts with `SET LOCAL lock_timeout = '5s';`, and each journal entry is dated after the one before. drizzle skips a migration dated before one the database already ran, so a migration generated before one already on `dev` is regenerated after merging `dev`.
 5. Update `db/seed/` if the seed needs the change.
 
 ## Auth
