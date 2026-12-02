@@ -60,7 +60,7 @@ async function createHubGroup(undo: Undo) {
     await db.delete(fellow).where(eq(fellow.id, fellowId));
     await db.delete(school).where(eq(school.id, schoolId));
   });
-  return { ...coordinator, schoolId, visibleId, groupId, groupName };
+  return { ...coordinator, schoolId, visibleId, fellowId, groupId, groupName };
 }
 
 async function openArchive(page: Page, visibleId: string, groupName: string) {
@@ -91,11 +91,18 @@ test("archiving a group whose school moved to another hub is refused", async ({
   await signInWithEmail(context, hubGroup.email);
 
   const confirm = await openArchive(page, hubGroup.visibleId, hubGroup.groupName);
-  // The school leaves the coordinator's hub behind the open dialog.
-  await db
-    .update(school)
-    .set({ hubId: hubGroup.otherHubId })
-    .where(eq(school.id, hubGroup.schoolId));
+  // The school leaves the coordinator's hub behind the open dialog. Its leader leaves with it:
+  // the school check waits until commit, and the fellow write then sees the school's new hub.
+  await db.transaction(async (tx) => {
+    await tx
+      .update(school)
+      .set({ hubId: hubGroup.otherHubId })
+      .where(eq(school.id, hubGroup.schoolId));
+    await tx
+      .update(fellow)
+      .set({ hubId: hubGroup.otherHubId })
+      .where(eq(fellow.id, hubGroup.fellowId));
+  });
   await confirm.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByText(/School not found/).first()).toBeVisible();
 

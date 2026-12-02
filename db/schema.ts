@@ -385,6 +385,7 @@ export const student = pgTable(
     droppedOut: boolean("dropped_out"),
     dropOutReason: text("drop_out_reason"),
     droppedOutAt: timestamp("dropped_out_at", { withTimezone: true, mode: "date" }),
+    // The group's school is this student's school. 0073 keeps that, because the group lives on another table.
     assignedGroupId: text("assigned_group_id"),
     yearOfBirth: integer("year_of_birth"),
     questionnaireType: questionnaireTypeEnum("questionnaire_type"),
@@ -585,6 +586,7 @@ export const fellow = pgTable(
     transferred: boolean(),
     hubId: varchar("hub_id", { length: 255 }),
     implementerId: varchar("implementer_id", { length: 255 }),
+    // A supervisor, when set, belongs to this fellow's implementer. 0073 keeps that.
     supervisorId: varchar("supervisor_id", { length: 255 }),
     droppedOut: boolean("dropped_out"),
     dropOutReason: text("drop_out_reason"),
@@ -817,6 +819,7 @@ export const supervisor = pgTable(
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
     archivedAt: timestamp("archived_at", { precision: 3, mode: "date" }),
+    // A hub, when set, belongs to this supervisor's implementer. 0073 keeps that.
     hubId: varchar("hub_id", { length: 255 }),
     supervisorName: varchar("supervisor_name", { length: 255 }),
     supervisorEmail: varchar("supervisor_email", { length: 255 }),
@@ -1391,7 +1394,7 @@ export const clinicalSessionAttendance = pgTable(
     date: timestamp({ withTimezone: true, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
-    // Who ran the session: the supervisor or the clinical lead who marked it.
+    // Exactly one of these two is set: the supervisor or the clinical lead who marked it.
     supervisorId: varchar("supervisor_id", { length: 255 }),
     session: varchar({ length: 255 }).notNull(),
     caseId: text("case_id").notNull(),
@@ -1413,6 +1416,10 @@ export const clinicalSessionAttendance = pgTable(
     check(
       "clinical_session_attendance_session_check",
       sql`session IN ('Pre', 'S1', 'S2', 'S3', 'S4', 'F1', 'F2', 'F3', 'F4', 'F5')`,
+    ),
+    check(
+      "clinical_session_attendance_runner_check",
+      sql`num_nonnulls(${table.supervisorId}, ${table.clinicalLeadId}) = 1`,
     ),
     foreignKey({
       columns: [table.caseId],
@@ -1459,7 +1466,13 @@ export const project = pgTable(
     actualEndDate: date("actual_end_date", { mode: "date" }),
     isDefault: boolean("is_default").default(false).notNull(),
   },
-  (table) => [uniqueIndex("projects_visible_id_key").using("btree", table.visibleId)],
+  (table) => [
+    uniqueIndex("projects_visible_id_key").using("btree", table.visibleId),
+    // The app treats one project as the default. Indexing only the true rows makes that one row.
+    uniqueIndex("projects_one_default_key")
+      .on(sql`(true)`)
+      .where(sql`${table.isDefault}`),
+  ],
 );
 
 export const weeklyFellowRatings = pgTable(
@@ -1649,6 +1662,7 @@ export const interventionGroup = pgTable(
       .$onUpdate(() => new Date()),
     archivedAt: timestamp("archived_at", { precision: 3, mode: "date" }),
     groupName: varchar("group_name", { length: 100 }).notNull(),
+    // The leader's hub is this group's school hub. 0073 keeps that.
     leaderId: varchar("leader_id", { length: 255 }).notNull(),
     schoolId: text("school_id").notNull(),
     projectId: varchar("project_id", { length: 100 }).notNull(),
@@ -2133,6 +2147,7 @@ export const studentAttendance = pgTable(
       .notNull()
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
+    // The student's school is the session's school, including both unset. 0073 keeps that.
     studentId: varchar("student_id", { length: 255 }).notNull(),
     fellowId: varchar("fellow_id", { length: 255 }),
     attended: boolean(),
@@ -2596,6 +2611,10 @@ export const clinicalCaseReopening = pgTable(
   (table) => [
     index("clinical_case_reopenings_case_id_idx").on(table.caseId),
     uniqueIndex("clinical_case_reopenings_termination_id_key").on(table.terminationId),
+    // A reopening with no termination is the 2024 shape. One case still has at most one of them.
+    uniqueIndex("clinical_case_reopenings_one_unterminated_key")
+      .on(table.caseId)
+      .where(sql`${table.terminationId} IS NULL`),
     index("clinical_case_reopenings_created_by_idx").on(table.createdBy),
     check("clinical_case_reopenings_reason_check", sql`btrim(reason) <> ''`),
     foreignKey({

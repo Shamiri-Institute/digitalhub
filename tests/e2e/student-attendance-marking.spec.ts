@@ -123,9 +123,10 @@ test("a student moved to another school is not marked at the old school's sessio
   await signInWithEmail(context, school.coordinatorEmail);
 
   const mark = await openStudentMark(page, school.visibleId, studentName);
+  // The group stays at the old school, so the student leaves it with the school.
   await db
     .update(student)
-    .set({ schoolId: school.secondSchoolId })
+    .set({ schoolId: school.secondSchoolId, assignedGroupId: null })
     .where(eq(student.id, studentId));
   await mark.getByRole("radio", { name: "Attended" }).click();
   await mark.getByRole("button", { name: "Submit" }).click();

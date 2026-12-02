@@ -7,6 +7,7 @@ import {
   interventionGroupReport,
   interventionSession,
   sessionRecording,
+  studentAttendance,
 } from "#/db/schema";
 import { sessionDisplayName } from "#/lib/utils";
 import {
@@ -248,11 +249,17 @@ test("a fellow's group evaluation is refused for a session at another school", a
     order by o.id
     limit 1`);
   required(otherSchool, "another school in the group's hub");
+  let removedAttendances: Array<typeof studentAttendance.$inferSelect> = [];
   undo(async () => {
-    await db
-      .update(interventionSession)
-      .set({ schoolId: otherSchool.groupSchoolId })
-      .where(eq(interventionSession.id, evaluation.sessionId));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(interventionSession)
+        .set({ schoolId: otherSchool.groupSchoolId })
+        .where(eq(interventionSession.id, evaluation.sessionId));
+      if (removedAttendances.length > 0) {
+        await tx.insert(studentAttendance).values(removedAttendances);
+      }
+    });
     await db
       .delete(interventionGroupReport)
       .where(eq(interventionGroupReport.groupId, evaluation.groupId));
@@ -277,11 +284,19 @@ test("a fellow's group evaluation is refused for a session at another school", a
   for (const commentBox of await dialog.getByRole("textbox").all()) {
     await commentBox.fill("E2E comment");
   }
-  // The session moves to another school behind the open dialog.
-  await db
-    .update(interventionSession)
-    .set({ schoolId: otherSchool.id })
-    .where(eq(interventionSession.id, evaluation.sessionId));
+  // The session moves to another school behind the open dialog. Marks from the old school cannot
+  // stay on it, so they come off for the move and go back with the session.
+  removedAttendances = await db.transaction(async (tx) => {
+    const removed = await tx
+      .delete(studentAttendance)
+      .where(eq(studentAttendance.sessionId, evaluation.sessionId))
+      .returning();
+    await tx
+      .update(interventionSession)
+      .set({ schoolId: otherSchool.id })
+      .where(eq(interventionSession.id, evaluation.sessionId));
+    return removed;
+  });
   await dialog.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("No InterventionGroup found").first()).toBeVisible();
 

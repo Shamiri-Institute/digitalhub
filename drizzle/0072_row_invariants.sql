@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX "clinical_case_reopenings_one_unterminated_key" ON "clinical_case_reopenings" USING btree ("case_id") WHERE "clinical_case_reopenings"."termination_id" IS NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "projects_one_default_key" ON "projects" USING btree ((true)) WHERE "projects"."is_default";--> statement-breakpoint
+ALTER TABLE "clinical_session_attendance" ADD CONSTRAINT "clinical_session_attendance_runner_check" CHECK (num_nonnulls("clinical_session_attendance"."supervisor_id", "clinical_session_attendance"."clinical_lead_id") = 1);

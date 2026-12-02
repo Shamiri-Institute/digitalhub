@@ -505,6 +505,20 @@
       "when": 1795859317016,
       "tag": "0071_survey_scan_not_a_survey_page",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796203749116,
+      "tag": "0072_row_invariants",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796203758058,
+      "tag": "0073_row_link_guards",
+      "breakpoints": true
     }
   ]
 }
