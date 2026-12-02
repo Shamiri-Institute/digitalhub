@@ -39,7 +39,8 @@ async function loadFixture(undo: Undo) {
       limit 1
     ) as "implementerName"
     from projects p
-    where p.id <> ${admin.activeProjectId}
+    -- Other specs create and delete "E2E ..." projects while this one runs.
+    where p.id <> ${admin.activeProjectId} and p.name not like 'E2E %'
     order by p.name`);
   return { admin, otherProjects };
 }
