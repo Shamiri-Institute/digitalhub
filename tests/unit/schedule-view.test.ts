@@ -2,7 +2,13 @@ import { parseDate } from "@internationalized/date";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ImplementerRole } from "#/db/enums";
-import { parseScheduleView, sameRange, scheduleRange, scheduleSearch } from "#/lib/schedule-view";
+import {
+  parseScheduleView,
+  sameRange,
+  scheduleRange,
+  scheduleSearch,
+  sessionsAt,
+} from "#/lib/schedule-view";
 
 const params = (query: string) => {
   const search = new URLSearchParams(query);
@@ -119,5 +125,30 @@ describe("sameRange", () => {
     expect(sameRange(thursday, table("date=2026-10-04"))).toBe(true);
     expect(sameRange(thursday, table("date=2026-10-10&role=fellows"))).toBe(true);
     expect(sameRange(thursday, table("date=2026-10-11"))).toBe(false);
+  });
+});
+
+describe("sessionsAt", () => {
+  // 21:30 on 2 December in UTC is 00:30 on 3 December in Nairobi.
+  const lateSession = { sessionDate: new Date("2026-12-02T21:30:00Z") };
+  const morningSession = { sessionDate: new Date("2026-12-03T06:00:00Z") };
+  const sessions = [lateSession, morningSession];
+
+  it("places sessions on the viewer's day and hour, whatever the process's zone", () => {
+    for (const processZone of ["UTC", "America/New_York", "Africa/Nairobi"]) {
+      vi.stubEnv("TZ", processZone);
+      expect(sessionsAt(sessions, parseDate("2026-12-03"), "Africa/Nairobi")).toEqual(sessions);
+      expect(sessionsAt(sessions, parseDate("2026-12-02"), "Africa/Nairobi")).toEqual([]);
+      expect(sessionsAt(sessions, parseDate("2026-12-03"), "Africa/Nairobi", 9)).toEqual([
+        morningSession,
+      ]);
+      expect(sessionsAt(sessions, parseDate("2026-12-02"), "UTC", 21)).toEqual([lateSession]);
+    }
+  });
+
+  it("treats midnight as an hour, not as every hour", () => {
+    expect(sessionsAt(sessions, parseDate("2026-12-03"), "Africa/Nairobi", 0)).toEqual([
+      lateSession,
+    ]);
   });
 });

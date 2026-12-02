@@ -97,6 +97,37 @@ test.describe("a viewer in Nairobi", () => {
   });
 });
 
+test.describe("a viewer in Nairobi, served from a server in another zone", () => {
+  test.use({ timezoneId: "Africa/Nairobi" });
+
+  // The server renders the schedule too; placing sessions on its own clock there gave the browser
+  // different days to hydrate, which React reports and then redraws.
+  for (const mode of ["month", "week", "day", "list"]) {
+    test(`gets the ${mode} view's sessions at the same times from the server as in the browser`, async ({
+      page,
+      context,
+      undo,
+    }) => {
+      const fixture = await createLateEveningSession(undo);
+      await signInWithEmail(context, fixture.email);
+      const hydrationErrors: string[] = [];
+      page.on("pageerror", (error) => {
+        if (/hydrat/i.test(error.message)) hydrationErrors.push(error.message);
+      });
+      await page
+        .context()
+        .addCookies([
+          { name: TIME_ZONE_COOKIE, value: "Africa/Nairobi", domain: "localhost", path: "/" },
+        ]);
+      await page.goto(getUrl(`/hc/schedule?mode=${mode}&date=${fixture.nairobiDay}`), {
+        waitUntil: "networkidle",
+      });
+      await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+      expect(hydrationErrors).toEqual([]);
+    });
+  }
+});
+
 test.describe("a viewer in UTC", () => {
   test.use({ timezoneId: "UTC" });
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { type ImplementerRole, SessionStatus } from "#/db/enums";
-import { addDays, addHours, format, isAfter, isBefore } from "date-fns";
+import { addHours, format, parseISO } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import type { CalendarState } from "react-stately";
 import {
   SessionDropDown,
@@ -12,6 +13,7 @@ import { RowActionsTrigger } from "#/components/common/row-actions-menu";
 import { Icons } from "#/components/icons";
 import { Checkbox } from "#/components/ui/checkbox";
 import { cn, sessionDisplayName } from "#/lib/utils";
+import { useSessionTimeZone } from "#/components/common/session/schedule-time-zone";
 
 export function ListView({
   state,
@@ -28,15 +30,16 @@ export function ListView({
   fellowId?: string;
   sessions: Session[];
 }) {
-  const today = format(new Date(), "yyyy-MM-dd");
-  const rangeStart = state.visibleRange.start.toDate(state.timeZone);
-  const rangeEnd = addDays(state.visibleRange.end.toDate(state.timeZone), 1);
+  const timeZone = useSessionTimeZone();
+  const dayOf = (instant: Date) => formatInTimeZone(instant, timeZone, "yyyy-MM-dd");
+  const today = dayOf(new Date());
+  const firstDay = state.visibleRange.start.toString();
+  const lastDay = state.visibleRange.end.toString();
+  const inRange = (day: string) => day >= firstDay && day <= lastDay;
   const sessionDays = new Set(
-    sessions
-      .filter((session) => session.sessionDate > rangeStart && session.sessionDate < rangeEnd)
-      .map((session) => format(session.sessionDate, "yyyy-MM-dd")),
+    sessions.map((session) => dayOf(session.sessionDate)).filter(inRange),
   );
-  if (isAfter(new Date(today), rangeStart) && isBefore(new Date(today), rangeEnd)) {
+  if (inRange(today)) {
     sessionDays.add(today);
   }
   const sessionGroups = [...sessionDays].toSorted();
@@ -83,19 +86,19 @@ export function ListView({
                           groupDate === today ? "bg-shamiri-new-blue text-white" : "bg-transparent",
                         )}
                       >
-                        <span>{format(new Date(groupDate), "dd")}</span>
+                        <span>{format(parseISO(groupDate), "dd")}</span>
                       </div>
                       <span className={cn(groupDate !== today ? "opacity-50" : "")}>
-                        {format(new Date(groupDate), "EEEE")}
+                        {format(parseISO(groupDate), "EEEE")}
                       </span>
                       <span className={cn(groupDate !== today ? "opacity-50" : "")}>
-                        {format(new Date(groupDate), "LLLL")}
+                        {format(parseISO(groupDate), "LLLL")}
                       </span>
                     </div>
                   </td>
                 </tr>
                 {sessions.filter((session) => {
-                  return format(session.sessionDate, "yyyy-MM-dd") === groupDate;
+                  return dayOf(session.sessionDate) === groupDate;
                 }).length === 0 ? (
                   <tr>
                     <td colSpan={3} className="action-cell">
@@ -105,11 +108,12 @@ export function ListView({
                 ) : null}
                 {sessions
                   .filter((session) => {
-                    return format(session.sessionDate, "yyyy-MM-dd") === groupDate;
+                    return dayOf(session.sessionDate) === groupDate;
                   })
                   .map((session) => {
-                    const time = `${format(session.sessionDate, "h:mm")} - ${format(
+                    const time = `${formatInTimeZone(session.sessionDate, timeZone, "h:mm")} - ${formatInTimeZone(
                       session.sessionEndTime ?? addHours(session.sessionDate, 1.5),
+                      timeZone,
                       "h:mm a",
                     )}`;
                     const completed = session.occurred;

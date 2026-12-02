@@ -1,9 +1,4 @@
-import { CalendarDate } from "@internationalized/date";
 import { formatInTimeZone } from "date-fns-tz";
-
-export function getCalendarDate(date: Date) {
-  return new CalendarDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
-}
 
 /** How the app shows a date: `28 Oct 2026`. */
 export const DISPLAY_DATE = "dd MMM yyyy";

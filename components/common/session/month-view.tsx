@@ -8,6 +8,7 @@ import { cn } from "#/lib/utils";
 import { SessionList, type SessionDialogOpener } from "./session-list";
 import type { Session } from "#/lib/actions/fetch-sessions";
 import { sessionsAt } from "#/lib/schedule-view";
+import { useSessionTimeZone } from "./schedule-time-zone";
 import { syncScrollLeft } from "./sync-scroll";
 
 export function MonthView({
@@ -22,6 +23,7 @@ export function MonthView({
   fellowId?: string;
   sessions: Session[];
 }) {
+  const timeZone = useSessionTimeZone();
   const { locale } = useLocale();
   const { gridProps, headerProps, weekDays } = useCalendarGrid(props, state);
   const weeksInMonth = getWeeksInMonth(state.visibleRange.start, locale);
@@ -75,7 +77,7 @@ export function MonthView({
                         openDialog={props.openDialog}
                         fellowId={props.fellowId}
                         supervisorId={props.supervisorId}
-                        sessions={sessionsAt(props.sessions, date)}
+                        sessions={sessionsAt(props.sessions, date, timeZone)}
                       />
                     ) : (
                       // oxlint-disable-next-line react/no-array-index-key -- empty calendar cell

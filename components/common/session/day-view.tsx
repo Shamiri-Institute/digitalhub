@@ -10,6 +10,7 @@ import { cn } from "#/lib/utils";
 import { SessionList, type SessionDialogOpener } from "./session-list";
 import type { Session } from "#/lib/actions/fetch-sessions";
 import { sessionsAt } from "#/lib/schedule-view";
+import { useSessionTimeZone } from "./schedule-time-zone";
 
 export function DayView({
   state,
@@ -26,6 +27,7 @@ export function DayView({
   fellowId?: string;
   sessions: Session[];
 }) {
+  const timeZone = useSessionTimeZone();
   const dayFormatter = useDateFormatter({ weekday: "long" });
 
   const currentDate = state.visibleRange.start;
@@ -41,7 +43,7 @@ export function DayView({
 
   const headerLabel = `${currentDate.day} - ${dayFormatter.format(currentDate.toDate(state.timeZone))}`;
 
-  const sessions = sessionsAt(allSessions, currentDate);
+  const sessions = sessionsAt(allSessions, currentDate, timeZone);
   const hasSessions = sessions.length > 0;
 
   return (
@@ -90,7 +92,7 @@ export function DayView({
                 openDialog={openDialog}
                 fellowId={fellowId}
                 supervisorId={supervisorId}
-                sessions={sessionsAt(sessions, currentDate, hour)}
+                sessions={sessionsAt(sessions, currentDate, timeZone, hour)}
               />
             </tr>
           ))}

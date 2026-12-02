@@ -1,5 +1,7 @@
 import { ImplementerRole, SessionStatus } from "#/db/enums";
-import { addHours, addMinutes, format } from "date-fns";
+import { addHours, addMinutes } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
+import { useSessionTimeZone } from "#/components/common/session/schedule-time-zone";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
@@ -141,9 +143,11 @@ export function SessionDetail({
   supervisorId?: string;
 }) {
   const { session } = state;
-  const startTimeLabel = format(session.sessionDate, "h:mma");
-  const durationLabel = `${format(session.sessionDate, "h:mm")} - ${format(
+  const timeZone = useSessionTimeZone();
+  const startTimeLabel = formatInTimeZone(session.sessionDate, timeZone, "h:mma");
+  const durationLabel = `${formatInTimeZone(session.sessionDate, timeZone, "h:mm")} - ${formatInTimeZone(
     session.sessionEndTime ?? addHours(addMinutes(session.sessionDate, 30), 1),
+    timeZone,
     "h:mma",
   )}`;
 

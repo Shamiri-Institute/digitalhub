@@ -42,6 +42,7 @@ import {
   type SessionDialogKind,
   type SessionDialogOpener,
 } from "#/components/common/session/session-list";
+import { ScheduleTimeZoneContext } from "#/components/common/session/schedule-time-zone";
 import SessionRatings from "#/components/common/session/session-ratings";
 import AttendanceDocumentDialog from "#/components/common/student/student-attendance-files/attendance-document-dialog";
 import StudentAttendance, {
@@ -166,11 +167,15 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
     dateStyle: "long",
     calendar: weekState.visibleRange.start.calendar.identifier,
   });
+  // Node's ICU spaces the range's dash with thin spaces and browsers with plain ones, so the
+  // server's title would not hydrate.
   const rangeTitle = (state: CalendarState) =>
-    rangeTitleFormatter.formatRange(
-      state.visibleRange.start.toDate(state.timeZone),
-      state.visibleRange.end.toDate(state.timeZone),
-    );
+    rangeTitleFormatter
+      .formatRange(
+        state.visibleRange.start.toDate(state.timeZone),
+        state.visibleRange.end.toDate(state.timeZone),
+      )
+      .replaceAll(/\s/g, " ");
 
   const mode = view.mode;
   let title = "";
@@ -229,7 +234,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   };
 
   return (
-    <>
+    <ScheduleTimeZoneContext value={timeZone}>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
           <NavigationButtons prevProps={prevButtonProps} nextProps={nextButtonProps} />
@@ -269,7 +274,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
           <CalendarView {...calendarView} sessions={[]} />
         )}
       </div>
-    </>
+    </ScheduleTimeZoneContext>
   );
 }
 

@@ -2,6 +2,7 @@ import {
   type CalendarDate,
   endOfMonth,
   endOfWeek,
+  fromDate,
   isSameDay,
   parseDate,
   startOfMonth,
@@ -9,7 +10,6 @@ import {
   today,
 } from "@internationalized/date";
 import { ImplementerRole } from "#/db/enums";
-import { getCalendarDate } from "#/lib/date-utils";
 
 export type Mode = "day" | "week" | "month" | "list" | "table";
 export type Span = "day" | "week" | "month";
@@ -94,14 +94,15 @@ export function sameRange(a: ScheduleView, b: ScheduleView) {
   return a.span === b.span && firstAndLastDay(a).first.compare(firstAndLastDay(b).first) === 0;
 }
 
+/** The sessions on `date`, and at `hour` when given, on the clock of `timeZone`. */
 export function sessionsAt<T extends { sessionDate: Date }>(
   sessions: T[],
   date: CalendarDate,
+  timeZone: string,
   hour?: number,
 ) {
-  return sessions.filter(
-    (session) =>
-      isSameDay(date, getCalendarDate(session.sessionDate)) &&
-      (!hour || session.sessionDate.getHours() === hour),
-  );
+  return sessions.filter((session) => {
+    const start = fromDate(session.sessionDate, timeZone);
+    return isSameDay(date, start) && (hour === undefined || start.hour === hour);
+  });
 }

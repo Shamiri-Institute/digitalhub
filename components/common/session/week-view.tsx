@@ -8,6 +8,7 @@ import { cn } from "#/lib/utils";
 import { SessionList, type SessionDialogOpener } from "./session-list";
 import type { Session } from "#/lib/actions/fetch-sessions";
 import { sessionsAt } from "#/lib/schedule-view";
+import { useSessionTimeZone } from "./schedule-time-zone";
 import { syncScrollLeft } from "./sync-scroll";
 
 export function WeekView({
@@ -25,6 +26,7 @@ export function WeekView({
   fellowId?: string;
   sessions: Session[];
 }) {
+  const timeZone = useSessionTimeZone();
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const { gridProps, headerProps } = useCalendarGrid({ weekdayStyle: "long" }, state);
@@ -63,7 +65,7 @@ export function WeekView({
                       date={date}
                       state={state}
                       dayFormatter={dayFormatter}
-                      sessions={sessionsAt(sessions, date)}
+                      sessions={sessionsAt(sessions, date, timeZone)}
                     />
                   ) : (
                     // oxlint-disable-next-line react/no-array-index-key -- fixed 7-column calendar grid; column index is the stable position
@@ -104,7 +106,7 @@ export function WeekView({
                         openDialog={openDialog}
                         fellowId={fellowId}
                         supervisorId={supervisorId}
-                        sessions={sessionsAt(sessions, date, hour)}
+                        sessions={sessionsAt(sessions, date, timeZone, hour)}
                       />
                     ) : (
                       // oxlint-disable-next-line react/no-array-index-key -- fixed 7-column calendar grid; column index is the stable position
