@@ -1,4 +1,4 @@
-import type { Page, Response } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
@@ -95,10 +95,14 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   const fixture = await pickReferral();
   required(fixture, "a fellow's untriaged student and another supervisor in the hub");
   undo(() => deleteTriageEvents(fixture.studentId));
-  const fellowResponses: Promise<string>[] = [];
-  function recordFellowResponses(response: Response) {
-    // A server action's request names it in this header.
-    if (response.request().headers()["next-action"]) fellowResponses.push(response.text());
+  const fellowResponses: string[] = [];
+  // A server action's request names it in this header. Its response is read on its way to the
+  // page, since the browser can discard a body before the test asks for it.
+  async function recordFellowResponses(route: Route) {
+    if (!route.request().headers()["next-action"]) return route.fallback();
+    const response = await route.fetch();
+    fellowResponses.push(await response.text());
+    return route.fulfill({ response });
   }
 
   const form = page.getByRole("dialog", { name: "Document triage" });
@@ -120,7 +124,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   }
 
   await signInWithEmail(context, fixture.fellowEmail);
-  page.on("response", recordFellowResponses);
+  await page.route("**/*", recordFellowResponses);
   await chooseTriageAction("Triage occurred");
   await form.getByRole("combobox", { name: "Risk screen outcome (required)" }).click();
   await page.getByRole("option", { name: "All NO (Risk negative)" }).click();
@@ -131,7 +135,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await page.getByRole("option", { name: "Warm handoff completed (same day)" }).click();
   await form.getByRole("button", { name: "Save triage" }).click();
   await expect(form).toBeHidden();
-  page.off("response", recordFellowResponses);
+  await page.unroute("**/*", recordFellowResponses);
 
   await signInWithEmail(context, fixture.supervisorEmail);
   const requiresAction = page.locator("div.space-y-3", {
@@ -145,7 +149,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await expect(studentCell).toBeVisible();
 
   await signInWithEmail(context, fixture.fellowEmail);
-  page.on("response", recordFellowResponses);
+  await page.route("**/*", recordFellowResponses);
   await chooseTriageAction("Edit triage");
   await chooseAction("Provided peer counselling");
   await chooseAction("Referred to supervisor (risk-negative)");
@@ -156,10 +160,10 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await chooseAction("Provided peer counselling");
   await form.getByRole("button", { name: "Save triage" }).click();
   await expect(form).toBeHidden();
-  page.off("response", recordFellowResponses);
+  await page.unroute("**/*", recordFellowResponses);
   // Saving and reopening the referral returns the event, whose rows name the student; none of it
   // may carry the referred supervisor's personal details.
-  const fellowBodies = (await Promise.all(fellowResponses)).join("\n");
+  const fellowBodies = fellowResponses.join("\n");
   expect(fellowBodies).toContain(fixture.studentId);
   expect(fellowBodies).not.toContain(fixture.supervisorIdNumber);
 
