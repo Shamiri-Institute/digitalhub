@@ -163,8 +163,6 @@ export const EditSchoolSchema = BaseSchoolSchema.extend({
 });
 
 // For backward compatibility
-export const SchoolInformationSchema = EditSchoolSchema;
-
 export const EditSupervisorSchema = z
   .object({
     supervisorName: z.string({ error: "Please enter the supervisor's name" }),

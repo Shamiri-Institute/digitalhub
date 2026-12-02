@@ -18,8 +18,6 @@ export const SupervisorProfileSchema = BaseProfileSchema.extend({
   supervisorName: z.string().min(1),
 });
 
-export type SupervisorType = z.infer<typeof SupervisorProfileSchema>;
-
 export const HubCoordinatorProfileSchema = BaseProfileSchema.extend({
   coordinatorEmail: z.email(),
   coordinatorName: z.string().min(1),

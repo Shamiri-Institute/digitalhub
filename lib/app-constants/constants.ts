@@ -56,8 +56,6 @@ export type ALL_SESSION_TYPE =
   | CLINICAL_SESSION_TYPES
   | DATA_FOLLOWUP_SESSION_TYPES;
 
-export type SPECIAL_SESSION_TYPES = `special_${ALL_SESSION_TYPE}`;
-
 export const SCHOOL_TYPES = [
   "County",
   "Sub-county",
