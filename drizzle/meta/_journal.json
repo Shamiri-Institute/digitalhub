@@ -512,6 +512,13 @@
       "when": 1796209803786,
       "tag": "0072_drop_hub_coordinator_bank_details",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796213979379,
+      "tag": "0073_drop_staff_bank_details",
+      "breakpoints": true
     }
   ]
 }

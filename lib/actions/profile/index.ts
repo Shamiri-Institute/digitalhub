@@ -39,11 +39,6 @@ export async function updateSupervisorProfile(data: z.infer<typeof ProfileSchema
             gender: data.gender,
             county: data.county,
             subCounty: data.subCounty,
-            bankName: data.bankName,
-            bankBranch: data.bankBranch,
-            bankAccountNumber: data.bankAccountNumber,
-            bankAccountName: data.bankAccountName,
-            kra: data.kra,
           })
           .where(eq(supervisor.id, identifier))
           .returning({ id: supervisor.id })
@@ -154,11 +149,6 @@ export async function updateClinicalLeadProfile(data: z.infer<typeof ProfileSche
             gender: data.gender,
             county: data.county,
             subCounty: data.subCounty,
-            bankName: data.bankName,
-            bankBranch: data.bankBranch,
-            bankAccountNumber: data.bankAccountNumber,
-            bankAccountName: data.bankAccountName,
-            kra: data.kra,
           })
           .where(eq(clinicalLead.id, identifier))
           .returning({ id: clinicalLead.id })

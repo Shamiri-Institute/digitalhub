@@ -112,21 +112,6 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
       county: personnelProfile && "county" in personnelProfile ? personnelProfile.county || "" : "",
       subCounty:
         personnelProfile && "subCounty" in personnelProfile ? personnelProfile.subCounty || "" : "",
-      bankName:
-        personnelProfile && "bankName" in personnelProfile ? personnelProfile.bankName || "" : "",
-      bankBranch:
-        personnelProfile && "bankBranch" in personnelProfile
-          ? personnelProfile.bankBranch || ""
-          : "",
-      bankAccountNumber:
-        personnelProfile && "bankAccountNumber" in personnelProfile
-          ? personnelProfile.bankAccountNumber || ""
-          : "",
-      bankAccountName:
-        personnelProfile && "bankAccountName" in personnelProfile
-          ? personnelProfile.bankAccountName || ""
-          : "",
-      kra: personnelProfile && "kra" in personnelProfile ? personnelProfile.kra || "" : "",
       role: session?.user?.activeMembership?.role || ImplementerRole.FELLOW,
     },
   });
@@ -172,11 +157,6 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
       void form.trigger(field);
     }
   };
-
-  const showBankInfo =
-    session?.user?.activeMembership?.role &&
-    (session.user.activeMembership.role === ImplementerRole.SUPERVISOR ||
-      session.user.activeMembership.role === ImplementerRole.CLINICAL_LEAD);
 
   const isFellow = session?.user?.activeMembership?.role === ImplementerRole.FELLOW;
   const hubName =
@@ -500,98 +480,6 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                         {session?.user?.activeMembership?.role === ImplementerRole.FELLOW && (
                           <span className="text-shamiri-light-red">*</span>
                         )}
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} disabled={isFellow} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-          )}
-          {showBankInfo && (
-            <div className="flex flex-col">
-              <div className="col-span-2 py-2">
-                <span className="pb-2 text-xs uppercase text-shamiri-text-grey">
-                  Bank Information
-                </span>
-                <Separator />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="bankName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Bank name
-                        {showBankInfo && <span className="text-shamiri-light-red">*</span>}
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} disabled={isFellow} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="bankBranch"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Bank branch
-                        {showBankInfo && <span className="text-shamiri-light-red">*</span>}
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} disabled={isFellow} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="bankAccountNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Account number
-                        {showBankInfo && <span className="text-shamiri-light-red">*</span>}
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} disabled={isFellow} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="bankAccountName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        Account name
-                        {showBankInfo && <span className="text-shamiri-light-red">*</span>}
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} disabled={isFellow} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="kra"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        KRA PIN
-                        {showBankInfo && <span className="text-shamiri-light-red">*</span>}
                       </FormLabel>
                       <FormControl>
                         <Input {...field} disabled={isFellow} />

@@ -520,7 +520,7 @@ test("the triage form offers only the session hub's supervisors, and only fellow
     // A supervisor picks whose group to show, and any group will do; a fellow sees their own.
     if (rolePrefix === "sc") {
       await attendance.getByRole("combobox", { name: "Select group leader" }).click();
-      await page.getByRole("option").first().click();
+      await page.getByRole("option", { disabled: false }).first().click();
     }
     const row =
       rolePrefix === "fel"
