@@ -1,5 +1,8 @@
 import type { BrowserContext, Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
 
+import { db } from "#/db/client";
+import { fellow, supervisor } from "#/db/schema";
 import { roleHome } from "#/lib/auth/role-home";
 import { addFellowWithLogin, createSupervisedSession } from "#/tests/delivery-helpers";
 import { expect, test, type Undo } from "#/tests/fixtures";
@@ -108,3 +111,39 @@ test("a dropped-out fellow cannot sign in until the dropout is undone", async ({
   await fellowPage.goto(getUrl("/"));
   await expect(fellowPage).toHaveURL(new RegExp(`${roleHome.FELLOW}/`));
 });
+
+// No page archives a fellow or supervisor; their rows are archived outside the app.
+for (const role of ["SUPERVISOR", "FELLOW"] as const) {
+  test(`an archived ${role.toLowerCase()} cannot sign in until they are unarchived`, async ({
+    browser,
+    undo,
+  }) => {
+    const supervised = await createSupervisedSession(undo);
+    const person =
+      role === "SUPERVISOR"
+        ? { email: supervised.supervisorEmail, table: supervisor, id: supervised.supervisorId }
+        : await addFellowWithLogin(supervised, undo).then((added) => ({
+            email: added.fellowEmail,
+            table: fellow,
+            id: added.fellowId,
+          }));
+    const setArchivedAt = (archivedAt: Date | null) =>
+      db.update(person.table).set({ archivedAt }).where(eq(person.table.id, person.id));
+    const personContext = await browser.newContext();
+    undo(() => personContext.close());
+    const personPage = await signedInPage(personContext, person.email, undo);
+    await personPage.goto(getUrl("/"));
+    await expect(personPage).toHaveURL(new RegExp(`${roleHome[role]}/`));
+
+    await setArchivedAt(new Date());
+    undo(() => setArchivedAt(null));
+    await expectSignedOut(personPage);
+    await signInWithEmail(personContext, person.email);
+    await expectSignedOut(personPage);
+
+    await setArchivedAt(null);
+    await signInWithEmail(personContext, person.email);
+    await personPage.goto(getUrl("/"));
+    await expect(personPage).toHaveURL(new RegExp(`${roleHome[role]}/`));
+  });
+}
