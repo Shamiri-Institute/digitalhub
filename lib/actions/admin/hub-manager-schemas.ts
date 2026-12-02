@@ -8,13 +8,6 @@ import { loginEmail } from "./access-schemas";
 
 const counties = KENYAN_COUNTIES.map((county) => county.name) as [string, ...string[]];
 
-const optionalDetail = z
-  .string()
-  .trim()
-  .max(255, { error: "This is too long" })
-  .nullable()
-  .transform((value) => value || null);
-
 export const CreateHubManagerSchema = z.object({
   coordinatorName: stringValidation("Please enter the hub manager's name").max(255, {
     error: "The name is too long",
@@ -32,11 +25,6 @@ export const CreateHubManagerSchema = z.object({
   gender: z.enum(GENDER_OPTIONS, { error: "Please pick a gender" }),
   county: z.enum(counties, { error: "Please pick a county" }),
   subCounty: stringValidation("Please pick a sub-county"),
-  bankName: optionalDetail,
-  bankBranch: optionalDetail,
-  bankAccountNumber: optionalDetail,
-  bankAccountName: optionalDetail,
-  kra: optionalDetail,
 });
 
 export const HubManagerRefSchema = z.object({

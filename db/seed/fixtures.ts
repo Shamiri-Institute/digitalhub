@@ -12,9 +12,12 @@ export const techAdminEmail = "tech.admin@shamiri.institute";
 const arsenalStaffDetails = {
   county: "Nairobi",
   subCounty: "Westlands",
+  gender: "Male",
+};
+
+const arsenalBankDetails = {
   bankName: "Arsenal Bank",
   bankBranch: "Emirates Branch",
-  gender: "Male",
 };
 
 export const arsenalCoordinators = [
@@ -23,9 +26,6 @@ export const arsenalCoordinators = [
     visibleId: "HC_ARTETA",
     coordinatorName: "Mikel Arteta",
     coordinatorEmail: "mikel.arteta@test.com",
-    bankAccountNumber: "41000001",
-    bankAccountName: "Mikel Arteta",
-    kra: "A123456789B",
     dateOfBirth: new Date(1982, 2, 26),
     cellNumber: "254710000001",
     mpesaNumber: "254720000001",
@@ -36,9 +36,6 @@ export const arsenalCoordinators = [
     visibleId: "HC_GASPAR",
     coordinatorName: "Edu Gaspar",
     coordinatorEmail: "edu.gaspar@test.com",
-    bankAccountNumber: "41000002",
-    bankAccountName: "Edu Gaspar",
-    kra: "B234567890C",
     dateOfBirth: new Date(1978, 6, 15),
     cellNumber: "254710000002",
     mpesaNumber: "254720000002",
@@ -49,6 +46,7 @@ export const arsenalCoordinators = [
 export const arsenalSupervisors = [
   {
     ...arsenalStaffDetails,
+    ...arsenalBankDetails,
     supervisorName: "Martin Ødegaard",
     supervisorEmail: "martin.odegaard@test.com",
     bankAccountNumber: "41000003",
@@ -61,6 +59,7 @@ export const arsenalSupervisors = [
   },
   {
     ...arsenalStaffDetails,
+    ...arsenalBankDetails,
     supervisorName: "Declan Rice",
     supervisorEmail: "declan.rice@test.com",
     bankAccountNumber: "41000004",
@@ -73,6 +72,7 @@ export const arsenalSupervisors = [
   },
   {
     ...arsenalStaffDetails,
+    ...arsenalBankDetails,
     supervisorName: "William Saliba",
     supervisorEmail: "william.saliba@test.com",
     bankAccountNumber: "41000005",
