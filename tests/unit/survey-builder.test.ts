@@ -244,6 +244,35 @@ describe("checkForm", () => {
     expect(checkForm(form, lockedQuestions([{ versionNumber: 1, form }])).issues).toEqual([]);
   });
 
+  it.each([
+    [{ min: 100 }, "min", "2 digit boxes hold at most 99"],
+    [{ min: -50, max: -1 }, "max", "Digit boxes can't hold a number below 0"],
+    [{ min: 0.5, max: 0.7 }, "max", "Use a range that holds a whole number"],
+    [{ min: 20, max: 10 }, "max", "Use a maximum above the minimum"],
+  ])("refuses a range %o that the age's 2 digit boxes can't meet", (range, field, message) => {
+    const form = structuredClone(FORM);
+    const age = form.pages[0]?.items[1];
+    if (age?.kind !== "number") throw new Error("FORM's age question moved");
+    Object.assign(age, range);
+
+    expect(checkForm(form, []).issues).toEqual([{ itemId: "age", field, message }]);
+  });
+
+  it.each([
+    { min: 99 },
+    { max: 0 },
+    { min: -5, max: 0 },
+    { min: 0.5, max: 1.5 },
+    { min: 10, max: 10 },
+  ])("accepts a range %o that a 2 digit answer can meet", (range) => {
+    const form = structuredClone(FORM);
+    const age = form.pages[0]?.items[1];
+    if (age?.kind !== "number") throw new Error("FORM's age question moved");
+    Object.assign(age, range);
+
+    expect(checkForm(form, []).issues).toEqual([]);
+  });
+
   it("puts each problem on its item and field", () => {
     const form: SurveyForm = {
       format: 1,
