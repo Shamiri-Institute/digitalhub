@@ -1,11 +1,17 @@
 import type { Locator, Page } from "@playwright/test";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import { interventionSession, sessionName } from "#/db/schema";
 import { TIME_ZONE_COOKIE } from "#/lib/schedule-view";
 import { expect, test, type Undo } from "#/tests/fixtures";
-import { required, signableMember, signInWithEmail, uniqueSuffix } from "#/tests/helpers";
+import {
+  raceOnRow,
+  required,
+  signableMember,
+  signInWithEmail,
+  uniqueSuffix,
+} from "#/tests/helpers";
 import { getUrl } from "#/tests/pages/helpers";
 
 const timeZone = "Africa/Nairobi";
@@ -126,3 +132,71 @@ test("a school session type needs a school, and a hub session type is saved with
   // The list names a session's place: its school, or for a hub session with no school its venue.
   await expect(page.getByRole("button", { name: new RegExp(` at ${venue}$`) })).toBeVisible();
 });
+
+async function fillScheduleForm(
+  page: Page,
+  sessionLabel: string,
+  place: { school?: string; venue?: string },
+) {
+  const dialog = await openScheduleDialog(page);
+  await chooseOption(page, dialog.getByRole("combobox").first(), new RegExp(sessionLabel));
+  await dialog.getByRole("button", { name: "Pick a date" }).click();
+  await page.getByRole("gridcell").getByRole("button").filter({ hasText: /^15$/ }).first().click();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Pick a time" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  if (place.school) await chooseOption(page, dialog.getByRole("combobox").nth(1), place.school);
+  if (place.venue) await dialog.getByRole("textbox").fill(place.venue);
+  return dialog.getByRole("button", { name: "Submit" });
+}
+
+for (const kind of ["school", "hub"] as const) {
+  test(`a ${kind} session scheduled from two tabs at once is saved once`, async ({
+    page,
+    context,
+    undo,
+  }) => {
+    test.slow();
+    const coordinator = await pickCoordinator();
+    const { clinicalLabel, supervisionLabel } = await createSessionTypes(coordinator.hubId, undo);
+    const school = await db.query.school.findFirst({
+      where: (s, { and, eq }) =>
+        and(eq(s.hubId, coordinator.hubId), eq(s.schoolName, coordinator.schoolName)),
+      columns: { id: true },
+    });
+    required(school, "the coordinator's school");
+    const venue = `E2E venue ${uniqueSuffix()}`;
+    const [sessionLabel, place, lockedRow] =
+      kind === "school"
+        ? ([clinicalLabel, { school: coordinator.schoolName }, ["schools", school.id]] as const)
+        : ([supervisionLabel, { venue }, ["hubs", coordinator.hubId]] as const);
+    await signInWithEmail(context, coordinator.email);
+    const otherTab = await context.newPage();
+    const firstSubmit = await fillScheduleForm(page, sessionLabel, place);
+    const secondSubmit = await fillScheduleForm(otherTab, sessionLabel, place);
+
+    await raceOnRow(lockedRow[0], lockedRow[1], async (waitForWaiting) => {
+      await firstSubmit.click();
+      await waitForWaiting(1);
+      await secondSubmit.click();
+      await waitForWaiting(2);
+    });
+
+    const saved = page.getByText("Successfully created new session");
+    const refused = page.getByText("This session already exists for");
+    const savedInOtherTab = otherTab.getByText("Successfully created new session");
+    const refusedInOtherTab = otherTab.getByText("This session already exists for");
+    await expect(saved.or(refused).first()).toBeVisible();
+    await expect(savedInOtherTab.or(refusedInOtherTab).first()).toBeVisible();
+    expect((await saved.count()) + (await savedInOtherTab.count())).toBe(1);
+
+    // The schedule lists a session by its time and place, not its type, so only the database shows
+    // whether the type was saved twice.
+    const savedSessions = await db
+      .select({ id: interventionSession.id })
+      .from(interventionSession)
+      .innerJoin(sessionName, eq(sessionName.id, interventionSession.sessionId))
+      .where(eq(sessionName.sessionLabel, sessionLabel));
+    expect(savedSessions).toHaveLength(1);
+  });
+}

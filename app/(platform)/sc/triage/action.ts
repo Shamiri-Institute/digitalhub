@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { refresh, revalidatePath } from "next/cache";
 import { currentSupervisor } from "#/app/auth";
 import { db } from "#/db/client";
-import { clinicalScreeningInfo, triageEvent } from "#/db/schema";
+import { clinicalScreeningInfo, student, triageEvent } from "#/db/schema";
 import { supervisedFellowIds } from "#/lib/auth/require-hub-role";
 
 export type TriageEventForSupervisor = Awaited<
@@ -140,21 +140,31 @@ export async function createClinicalCaseFromTriage(triageEventId: string, pseudo
   const schoolId = event.student.schoolId;
   if (!schoolId) throw new Error("Student has no school assigned.");
 
-  const existing = await db.query.clinicalScreeningInfo.findFirst({
-    where: (c, { eq }) => eq(c.studentId, event.studentId),
-  });
-  if (existing) throw new Error("A clinical case already exists for this student.");
+  await db.transaction(async (tx) => {
+    // Two cases opened from one student's triage at once each found no case before either
+    // inserted. Locking the student makes the second wait and then find the first.
+    await tx
+      .select({ id: student.id })
+      .from(student)
+      .where(eq(student.id, event.studentId))
+      .for("no key update");
+    const existing = await tx.query.clinicalScreeningInfo.findFirst({
+      where: (c, { eq }) => eq(c.studentId, event.studentId),
+      columns: { id: true },
+    });
+    if (existing) throw new Error("A clinical case already exists for this student.");
 
-  await db.insert(clinicalScreeningInfo).values({
-    studentId: event.studentId,
-    currentSupervisorId: supervisorId,
-    initialReferredFrom: event.fellowId,
-    initialReferredFromSpecified: "fellow",
-    sessionWhenCaseIsFlaggedId: event.sessionId,
-    pseudonym: pseudonym.trim(),
-    flagged: false,
-    riskStatus: event.riskScreenOutcome === "ANY_YES" ? "High" : "No",
-    caseStatus: "Active",
+    await tx.insert(clinicalScreeningInfo).values({
+      studentId: event.studentId,
+      currentSupervisorId: supervisorId,
+      initialReferredFrom: event.fellowId,
+      initialReferredFromSpecified: "fellow",
+      sessionWhenCaseIsFlaggedId: event.sessionId,
+      pseudonym: pseudonym.trim(),
+      flagged: false,
+      riskStatus: event.riskScreenOutcome === "ANY_YES" ? "High" : "No",
+      caseStatus: "Active",
+    });
   });
 
   revalidatePath("/sc/triage");
