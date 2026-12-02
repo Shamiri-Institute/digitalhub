@@ -65,7 +65,8 @@ export async function loadImplementerPayoutHistory() {
       .innerJoin(fellowAttendance, eq(fellowAttendance.id, payoutStatements.fellowAttendanceId))
       .innerJoin(fellow, eq(fellow.id, fellowAttendance.fellowId))
       .innerJoin(hub, eq(hub.id, fellow.hubId))
-      .innerJoin(supervisor, eq(supervisor.id, fellow.supervisorId))
+      // A fellow a coordinator adds has no supervisor until one is assigned, and is still paid.
+      .leftJoin(supervisor, eq(supervisor.id, fellow.supervisorId))
       .where(and(isNotNull(payoutStatements.executedAt), inArray(hub.id, implementerHubIds)))
       .groupBy(
         payoutStatements.executedAt,

@@ -93,7 +93,7 @@ export const payoutRunColumns: ColumnDef<ImplementerPayoutHistoryType>[] = [
             return [
               `"${fellow.fellowName}"`,
               `"${fellow.hub}"`,
-              `"${fellow.supervisorName}"`,
+              `"${fellow.supervisorName ?? ""}"`,
               `"${typeof phone === "string" ? phone : (fellow.mpesaNumber ?? "")}"`,
               `"${fellow.fellowMpesaName}"`,
               fellow.totalAmount,

@@ -32,7 +32,7 @@ export default function PayoutActionsDropdown({ payout }: { payout: PayoutHistor
         [
           `"${fellow.fellowName}"`,
           `"${fellow.hub}"`,
-          `"${fellow.supervisorName}"`,
+          `"${fellow.supervisorName ?? ""}"`,
           `"${formatMpesaNumber(fellow.mpesaNumber ?? "")}"`,
           `"${fellow.fellowMpesaName}"`,
           fellow.totalAmount,
