@@ -596,18 +596,28 @@ export async function createStudentClinicalCase(data: {
       if (!existing) {
         throw new Error("Student not found in the selected school");
       }
-      const openCase = await db.query.clinicalScreeningInfo.findFirst({
-        where: (c, { and, eq, ne }) =>
-          and(eq(c.studentId, studentId), ne(c.caseStatus, caseStatusOptions.Terminated)),
-        columns: { id: true },
-      });
-      if (openCase) {
-        return { success: false, message: "This student already has an open clinical case" };
-      }
     }
 
-    await db.transaction(async (tx) => {
+    const refusal = await db.transaction(async (tx) => {
       let studentId = data.studentId;
+      const existingStudentId = data.studentId;
+      if (existingStudentId) {
+        // Two cases added for one student at once each found no open case before either inserted.
+        // Locking the student makes the second wait and then find the first.
+        await tx
+          .select({ id: student.id })
+          .from(student)
+          .where(eq(student.id, existingStudentId))
+          .for("no key update");
+        const openCase = await tx.query.clinicalScreeningInfo.findFirst({
+          where: (c, { and, eq, ne }) =>
+            and(eq(c.studentId, existingStudentId), ne(c.caseStatus, caseStatusOptions.Terminated)),
+          columns: { id: true },
+        });
+        if (openCase) {
+          return "This student already has an open clinical case";
+        }
+      }
 
       if (data.newStudent) {
         const [created] = await tx
@@ -645,7 +655,11 @@ export async function createStudentClinicalCase(data: {
         sessionWhenCaseIsFlaggedId: data.sessionId,
         clinicalLeadId: actor.role === ImplementerRole.CLINICAL_LEAD ? actor.profileId : null,
       });
+      return null;
     });
+    if (refusal) {
+      return { success: false, message: refusal };
+    }
 
     refresh();
     return { success: true, message: "Clinical case created successfully" };

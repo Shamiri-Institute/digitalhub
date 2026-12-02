@@ -13,9 +13,11 @@ import {
 import { db } from "#/db/client";
 import { ImplementerRole, SessionStatus } from "#/db/enums";
 import {
+  hub as hubTable,
   interventionGroup,
   interventionSession,
   interventionSessionRating,
+  school,
   sessionComment,
   student,
   studentAttendance,
@@ -94,52 +96,64 @@ export async function createNewSession(data: z.infer<typeof ScheduleNewSessionSc
     if (parsedData.schoolId) {
       await requireSchoolInHub(parsedData.schoolId, callerHubId);
     }
-    if (
+    const isHubSession =
       hubSessionType.sessionType === "SUPERVISION" ||
       hubSessionType.sessionType === "TRAINING" ||
-      hubSessionType.sessionType === "SPECIAL"
-    ) {
-      const existingSession = await db.query.interventionSession.findFirst({
-        where: (s, { and, eq }) => and(eq(s.hubId, hub.id), eq(s.sessionId, parsedData.sessionId)),
-      });
-      if (existingSession) {
-        console.error(`This session already exists for hub ${hub.hubName}`);
-        return {
-          success: false,
-          data: existingSession,
-          message: "This session already exists for this hub",
-        };
-      }
-    } else {
-      const { schoolId } = parsedData;
-      if (!schoolId) {
-        throw new Error("A school is required for this session type.");
-      }
-      const existingSession = await db.query.interventionSession.findFirst({
-        where: (s, { and, eq }) =>
-          and(eq(s.schoolId, schoolId), eq(s.sessionId, parsedData.sessionId)),
-        with: { school: true },
-      });
-      if (existingSession) {
-        console.error(`This session already exists for ${existingSession?.school?.schoolName}`);
-        return {
-          success: false,
-          data: existingSession,
-          message: `This session already exists for ${existingSession?.school?.schoolName}`,
-        };
-      }
+      hubSessionType.sessionType === "SPECIAL";
+    const { schoolId } = parsedData;
+    if (!isHubSession && !schoolId) {
+      throw new Error("A school is required for this session type.");
     }
-    await db.insert(interventionSession).values({
-      id: objectId("isess"),
-      sessionId: parsedData.sessionId,
-      sessionDate: parsedData.sessionDate,
-      yearOfImplementation: parsedData.sessionDate.getFullYear() || new Date().getFullYear(),
-      schoolId: parsedData.schoolId !== "" ? parsedData.schoolId : undefined,
-      occurred: false,
-      projectId: hubSessionType.hub.projectId,
-      hubId: hub.id,
-      venue: parsedData.venue,
+    const clash = await db.transaction(async (tx) => {
+      // Two schedules of one session each found no session before either inserted. Locking the
+      // hub or school the session belongs to makes the second wait and then find the first.
+      if (isHubSession) {
+        await tx
+          .select({ id: hubTable.id })
+          .from(hubTable)
+          .where(eq(hubTable.id, hub.id))
+          .for("no key update");
+        const existingSession = await tx.query.interventionSession.findFirst({
+          where: (s, { and, eq }) =>
+            and(eq(s.hubId, hub.id), eq(s.sessionId, parsedData.sessionId)),
+        });
+        if (existingSession) {
+          return { existingSession, message: "This session already exists for this hub" };
+        }
+      } else if (schoolId) {
+        await tx
+          .select({ id: school.id })
+          .from(school)
+          .where(eq(school.id, schoolId))
+          .for("no key update");
+        const existingSession = await tx.query.interventionSession.findFirst({
+          where: (s, { and, eq }) =>
+            and(eq(s.schoolId, schoolId), eq(s.sessionId, parsedData.sessionId)),
+          with: { school: true },
+        });
+        if (existingSession) {
+          return {
+            existingSession,
+            message: `This session already exists for ${existingSession.school?.schoolName}`,
+          };
+        }
+      }
+      await tx.insert(interventionSession).values({
+        id: objectId("isess"),
+        sessionId: parsedData.sessionId,
+        sessionDate: parsedData.sessionDate,
+        yearOfImplementation: parsedData.sessionDate.getFullYear() || new Date().getFullYear(),
+        schoolId: schoolId !== "" ? schoolId : undefined,
+        occurred: false,
+        projectId: hubSessionType.hub.projectId,
+        hubId: hub.id,
+        venue: parsedData.venue,
+      });
+      return null;
     });
+    if (clash) {
+      return { success: false, data: clash.existingSession, message: clash.message };
+    }
     refresh();
 
     return {

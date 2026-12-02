@@ -14,6 +14,7 @@ import { objectId } from "#/lib/crypto";
 import { sessionDisplayName } from "#/lib/utils";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import {
+  raceOnRow,
   signableMember,
   signInWithEmail,
   required,
@@ -296,7 +297,7 @@ async function seedReferral(
       await tx.delete(student).where(eq(student.id, studentId));
     }),
   );
-  return { studentName, admissionNumber, triageEventId };
+  return { studentId, studentName, admissionNumber, triageEventId };
 }
 
 function requiresActionSection(page: Page) {
@@ -513,6 +514,51 @@ test("a supervisor's queue counts a referral, opens it and turns it into a clini
   await expect(studentCell).toHaveCount(0);
   await page.goto(getUrl("/sc/clinical"));
   await expect(await searchRows(page, pseudonym)).toContainText(/active/i);
+});
+
+test("a clinical case created from one referral in two tabs at once is saved once", async ({
+  page,
+  context,
+  undo,
+}) => {
+  test.slow();
+  const fixture = await pickReroute();
+  required(fixture, "a fellow's group with an occurred session, two supervisors and a lead");
+  const { studentId, studentName } = await seedReferral(fixture, undo);
+  const raceLabel = `e2e-triage-race-${uniqueSuffix()}`;
+  // seedReferral removes the student, so the cases must go first.
+  undo(() =>
+    db.delete(clinicalScreeningInfo).where(eq(clinicalScreeningInfo.studentId, studentId)),
+  );
+  await signInWithEmail(context, fixture.reviewerEmail);
+  const otherTab = await context.newPage();
+  async function fillCreateCase(tab: Page, pseudonym: string) {
+    await tab.goto(getUrl("/sc/triage"));
+    const queue = requiresActionSection(tab);
+    await chooseRowAction(tab, await rowWithCell(tab, queue, studentName), "Create clinical case");
+    const create = tab.getByRole("dialog", { name: "Create clinical case" });
+    await create.getByRole("textbox").fill(pseudonym);
+    return create.getByRole("button", { name: "Create case" });
+  }
+  const firstCreate = await fillCreateCase(page, `${raceLabel}-a`);
+  const secondCreate = await fillCreateCase(otherTab, `${raceLabel}-b`);
+
+  await raceOnRow("students", studentId, async (waitForWaiting) => {
+    await firstCreate.click();
+    await waitForWaiting(1);
+    await secondCreate.click();
+    await waitForWaiting(2);
+  });
+
+  const refusal = "A clinical case already exists for this student.";
+  await expect
+    .poll(
+      async () =>
+        (await page.getByText(refusal).count()) + (await otherTab.getByText(refusal).count()),
+    )
+    .toBeGreaterThan(0);
+  await page.goto(getUrl("/sc/clinical"));
+  await expect(await searchRows(page, raceLabel)).toHaveCount(1);
 });
 
 test("the triage form offers only the session hub's supervisors, and only fellows triage", async ({
