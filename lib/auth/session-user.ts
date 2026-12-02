@@ -1,6 +1,8 @@
-import type { ImplementerRole } from "#/db/enums";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "#/db/client";
+import { ImplementerRole } from "#/db/enums";
+import { fellow, supervisor } from "#/db/schema";
 import { getDefaultProjectId } from "#/lib/default-project-id";
 
 export interface JWTMembership {
@@ -47,8 +49,11 @@ export async function loadSessionUser(userId: string): Promise<SessionUser | nul
   }
 
   const activeProjectId = user.activeProjectId ?? defaultProjectId;
-  const inProject = user.memberships.filter((m) =>
-    m.implementer.hubs.some((h) => h.projectId === activeProjectId),
+  const droppedOutIds = await droppedOutProfileIds(user.memberships);
+  const inProject = user.memberships.filter(
+    (m) =>
+      m.implementer.hubs.some((h) => h.projectId === activeProjectId) &&
+      !(m.identifier && droppedOutIds.has(m.identifier)),
   );
 
   // Ordered by updatedAt desc; setActiveMembership bumps updatedAt, so the first row is active.
@@ -70,4 +75,30 @@ export async function loadSessionUser(userId: string): Promise<SessionUser | nul
     memberships,
     activeProjectId,
   };
+}
+
+// A fellow or supervisor who drops out keeps their membership, so undoing the dropout gives their
+// access back, but cannot act through it meanwhile. Fellow and supervisor ids differ by prefix.
+async function droppedOutProfileIds(
+  memberships: { role: ImplementerRole; identifier: string | null }[],
+) {
+  const profileIdsOf = (role: ImplementerRole) =>
+    memberships.flatMap((m) => (m.role === role && m.identifier ? [m.identifier] : []));
+  const fellowIds = profileIdsOf(ImplementerRole.FELLOW);
+  const supervisorIds = profileIdsOf(ImplementerRole.SUPERVISOR);
+  const [droppedFellows, droppedSupervisors] = await Promise.all([
+    fellowIds.length === 0
+      ? []
+      : db
+          .select({ id: fellow.id })
+          .from(fellow)
+          .where(and(inArray(fellow.id, fellowIds), eq(fellow.droppedOut, true))),
+    supervisorIds.length === 0
+      ? []
+      : db
+          .select({ id: supervisor.id })
+          .from(supervisor)
+          .where(and(inArray(supervisor.id, supervisorIds), eq(supervisor.droppedOut, true))),
+  ]);
+  return new Set([...droppedFellows, ...droppedSupervisors].map((profile) => profile.id));
 }
