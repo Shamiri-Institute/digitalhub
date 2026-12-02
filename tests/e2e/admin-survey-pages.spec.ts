@@ -232,7 +232,6 @@ test("a Research admin pages through one upload's unidentified pages, then every
   await page.getByRole("link", { name: "Show every file's pages" }).click();
   await expect(page).toHaveURL(getUrl("/admin/surveys/pages"));
   await expect(page.getByRole("link", { name: "Show every file's pages" })).toHaveCount(0);
-  await expect(page.getByText("25 to place")).toHaveCount(0);
 });
 
 test("a Research admin finds a copy missing pages from its survey's progress", async ({

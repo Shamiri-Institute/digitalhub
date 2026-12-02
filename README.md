@@ -168,7 +168,6 @@ APP_ENV="development"
 DEBUG="0"        # Set to 1 to log every SQL statement Drizzle runs
 
 # Feature flags
-NEXT_PUBLIC_ENABLE_PERF_PROFILER="0"  # Set to 1 to enable the performance profiler
 
 # ====================================
 # RECORDING TRANSCRIPTION

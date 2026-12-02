@@ -34,4 +34,3 @@ export const constants = (() => {
 
 export const NEXT_PUBLIC_ENV = validate(constants.NEXT_PUBLIC_ENV, "NEXT_PUBLIC_ENV");
 export const GENDER_OPTIONS = ["Male", "Female", "Other"] as const;
-export const ENABLE_PERF_PROFILER = process.env.NEXT_PUBLIC_ENABLE_PERF_PROFILER === "true";

@@ -18,35 +18,6 @@ import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/utils";
 import type { supervisor } from "#/db/schema";
 
-const schoolsCSVHeaders = [
-  "school_name",
-  "numbers_expected",
-  "school_demographics",
-  "boardingorday",
-  "school_type",
-  "school_county",
-  "school_subcounty",
-  "principal_name",
-  "principal_phone",
-  "point_person_name",
-  "point_person_phone",
-  "latitude",
-  "longitude",
-  "presession_date",
-];
-
-export const handleSchoolsCSVTemplateDownload = () => {
-  // oxlint-disable-next-line prefer-template -- need for proper formatting for csv data type download
-  const csvContent = "data:text/csv;charset=utf-8," + schoolsCSVHeaders.join(",") + "\n";
-  const encodedUri = encodeURI(csvContent);
-
-  const link = document.createElement("a");
-  link.setAttribute("href", encodedUri);
-  link.setAttribute("download", "schools-upload-template.csv");
-  document.body.appendChild(link);
-  link.click();
-};
-
 type OpenSchoolDialog = { kind: "add" } | { kind: SchoolDialogKind; schoolId: string };
 
 export default function SchoolsDatatable({

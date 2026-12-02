@@ -75,5 +75,3 @@ export const ProfileSchema = z
       }
     }
   });
-
-export type ProfileType = z.infer<typeof ProfileSchema>;

@@ -1,6 +1,6 @@
 import type { ImplementerRole, TicketPriorityLevel, TicketStatus } from "#/db/enums";
 import type { BadgeProps } from "#/components/ui/badge";
-import type { TicketActions, TicketPerson } from "#/lib/actions/ticket/types";
+import type { TicketPerson } from "#/lib/actions/ticket/types";
 import { enumLabel } from "#/lib/utils";
 
 export const prioritiesLowToHigh: TicketPriorityLevel[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -36,10 +36,3 @@ export function personName(person: TicketPerson, viewerId?: string | null) {
   if (viewerId && person.userId === viewerId) return "You";
   return person.name ?? "Unknown";
 }
-
-export const hasHolderActions = (actions: TicketActions) =>
-  actions.canStart ||
-  actions.canResolve ||
-  actions.canEscalate ||
-  actions.canReassign ||
-  actions.canChangePriority;
