@@ -167,8 +167,6 @@ NEXT_PUBLIC_ENV="development"
 APP_ENV="development"
 DEBUG="0"        # Set to 1 to log every SQL statement Drizzle runs
 
-# Feature flags
-
 # ====================================
 # RECORDING TRANSCRIPTION
 # ====================================
