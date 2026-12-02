@@ -23,6 +23,7 @@ import {
   weeklyTeamMeetingReport,
 } from "#/db/schema";
 import { ImplementerRole } from "#/db/enums";
+import { moveProfileLoginEmail } from "#/lib/actions/admin/members";
 import { requireHubRole } from "#/lib/auth/require-hub-role";
 import { objectId } from "#/lib/crypto";
 import { requireEvaluationEditable } from "#/lib/evaluation-edit-window";
@@ -195,32 +196,16 @@ export async function updateSupervisorDetails(data: z.infer<typeof EditSuperviso
     } = EditSupervisorSchema.parse(data);
     await checkSupervisorInHub(supervisorId);
 
-    const supervisorMember = await db.query.implementerMember.findFirst({
-      where: (m, { and, eq }) => and(eq(m.identifier, supervisorId), eq(m.role, "SUPERVISOR")),
-      columns: { userId: true },
-    });
-
-    if (!supervisorMember) {
-      return {
-        success: false,
-        message: "Something went wrong. Supervisor user record not found",
-      };
-    }
-
-    const existingUser = await db.query.user.findFirst({
-      where: (u, { and, eq, ne }) =>
-        and(eq(u.email, personalEmail), ne(u.id, supervisorMember.userId)),
-    });
-
-    if (existingUser) {
-      return {
-        success: false,
-        message: "Something went wrong. A user with this email already exists",
-      };
-    }
-
     await db.transaction(async (tx) => {
-      const updated = await tx
+      const [previous] = await tx
+        .select({ personalEmail: supervisor.personalEmail })
+        .from(supervisor)
+        .where(eq(supervisor.id, supervisorId))
+        .for("update");
+      if (!previous) {
+        throw new Error(`Supervisor ${supervisorId} not found`);
+      }
+      await tx
         .update(supervisor)
         .set({
           supervisorName,
@@ -234,19 +219,14 @@ export async function updateSupervisorDetails(data: z.infer<typeof EditSuperviso
           idNumber,
           dateOfBirth,
         })
-        .where(eq(supervisor.id, supervisorId))
-        .returning({ id: supervisor.id });
-      if (updated.length === 0) {
-        throw new Error(`Supervisor ${supervisorId} not found`);
-      }
+        .where(eq(supervisor.id, supervisorId));
 
-      const updatedUsers = await tx
-        .update(user)
-        .set({ email: personalEmail })
-        .where(eq(user.id, supervisorMember.userId))
-        .returning({ id: user.id });
-      if (updatedUsers.length === 0) {
-        throw new Error(`User ${supervisorMember.userId} not found`);
+      if (previous.personalEmail !== personalEmail) {
+        await moveProfileLoginEmail(
+          tx,
+          { identifier: supervisorId, role: ImplementerRole.SUPERVISOR, name: supervisorName },
+          personalEmail,
+        );
       }
     });
 

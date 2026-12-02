@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { fellow, supervisor, user } from "#/db/schema";
+import { fellow, implementerMember, supervisor, user } from "#/db/schema";
 import { objectId } from "#/lib/crypto";
 import {
   addFellowWithLogin,
@@ -66,6 +66,34 @@ test("a fellow's new email is their login email too", async ({ page, context, un
   const reopened = await openFellowEdit(page, editedFellow.fellowName);
   await expect(reopened.locator('input[name="fellowEmail"]')).toHaveValue(newEmail);
   expect(await loginEmailOf(editedFellow.userId)).toBe(newEmail);
+});
+
+// Google sign-in links to the user with the same email, so moving a login that also opens another
+// role would hand that role to whoever owns the new address.
+test("a fellow whose login opens another role keeps their email", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const supervised = await createSupervisedSession(undo);
+  const editedFellow = await addFellowWithLogin(supervised, undo);
+  await db.insert(implementerMember).values({
+    implementerId: supervised.implementerId,
+    userId: editedFellow.userId,
+    role: "SUPERVISOR",
+    identifier: supervised.supervisorId,
+  });
+  await signInWithEmail(context, supervised.coordinatorEmail);
+
+  const edit = await openFellowEdit(page, editedFellow.fellowName);
+  await edit.locator('input[name="fellowEmail"]').fill(`taken-${editedFellow.fellowEmail}`);
+  await edit.getByRole("button", { name: "Update & Save" }).click();
+  await expect(page.getByText("sign-in is shared, so only an admin").first()).toBeVisible();
+
+  await page.reload();
+  const reopened = await openFellowEdit(page, editedFellow.fellowName);
+  await expect(reopened.locator('input[name="fellowEmail"]')).toHaveValue(editedFellow.fellowEmail);
+  expect(await loginEmailOf(editedFellow.userId)).toBe(editedFellow.fellowEmail);
 });
 
 test("a fellow moved to another hub while their details are open is not changed", async ({
