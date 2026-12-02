@@ -90,6 +90,7 @@
     "commit-and-tag-version": "^12.5.1",
     "dotenv-cli": "^11.0.0",
     "drizzle-kit": "0.31.10",
+    "fast-check": "^4.11.0",
     "jsdom": "^29.1.1",
     "jsqr": "^1.4.0",
     "oxfmt": "^0.68.0",
