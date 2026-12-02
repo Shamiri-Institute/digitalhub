@@ -238,15 +238,33 @@ function entryIssues(question: QuestionItem): FormIssue[] {
       })),
     );
   }
-  if (
-    question.kind === "number" &&
-    question.min !== undefined &&
-    question.max !== undefined &&
-    question.min > question.max
-  ) {
-    issues.push({ itemId: question.id, field: "max", message: "Use a maximum above the minimum" });
+  if (question.kind === "number") {
+    issues.push(...rangeIssues(question));
   }
   return issues;
+}
+
+/**
+ * A number is written in digit boxes, which hold a whole number from 0 to 9…9. A range no such
+ * number meets would flag every answer, and review would then refuse every correction.
+ */
+function rangeIssues(question: Extract<QuestionItem, { kind: "number" }>): FormIssue[] {
+  const { id: itemId, digits, min, max } = question;
+  if (min !== undefined && max !== undefined && min > max) {
+    return [{ itemId, field: "max", message: "Use a maximum above the minimum" }];
+  }
+  const largest = 10 ** digits - 1;
+  const boxes = digits === 1 ? "1 digit box holds" : `${digits} digit boxes hold`;
+  if (min !== undefined && Math.ceil(min) > largest) {
+    return [{ itemId, field: "min", message: `${boxes} at most ${largest}` }];
+  }
+  if (max !== undefined && max < 0) {
+    return [{ itemId, field: "max", message: "Digit boxes can't hold a number below 0" }];
+  }
+  if (min !== undefined && max !== undefined && Math.ceil(min) > Math.floor(max)) {
+    return [{ itemId, field: "max", message: "Use a range that holds a whole number" }];
+  }
+  return [];
 }
 
 function lockIssues(question: QuestionItem, locked: LockedQuestion[]): FormIssue[] {
