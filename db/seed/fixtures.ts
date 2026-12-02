@@ -15,11 +15,6 @@ const arsenalStaffDetails = {
   gender: "Male",
 };
 
-const arsenalBankDetails = {
-  bankName: "Arsenal Bank",
-  bankBranch: "Emirates Branch",
-};
-
 export const arsenalCoordinators = [
   {
     ...arsenalStaffDetails,
@@ -46,12 +41,8 @@ export const arsenalCoordinators = [
 export const arsenalSupervisors = [
   {
     ...arsenalStaffDetails,
-    ...arsenalBankDetails,
     supervisorName: "Martin Ødegaard",
     supervisorEmail: "martin.odegaard@test.com",
-    bankAccountNumber: "41000003",
-    bankAccountName: "Martin Ødegaard",
-    kra: "A123456789B",
     dateOfBirth: new Date(1998, 11, 17),
     cellNumber: "254710000003",
     mpesaNumber: "254720000003",
@@ -59,12 +50,8 @@ export const arsenalSupervisors = [
   },
   {
     ...arsenalStaffDetails,
-    ...arsenalBankDetails,
     supervisorName: "Declan Rice",
     supervisorEmail: "declan.rice@test.com",
-    bankAccountNumber: "41000004",
-    bankAccountName: "Declan Rice",
-    kra: "B234567890C",
     dateOfBirth: new Date(1999, 0, 14),
     cellNumber: "254710000004",
     mpesaNumber: "254720000004",
@@ -72,12 +59,8 @@ export const arsenalSupervisors = [
   },
   {
     ...arsenalStaffDetails,
-    ...arsenalBankDetails,
     supervisorName: "William Saliba",
     supervisorEmail: "william.saliba@test.com",
-    bankAccountNumber: "41000005",
-    bankAccountName: "William Saliba",
-    kra: "C345678901D",
     dateOfBirth: new Date(2001, 2, 24),
     cellNumber: "254710000005",
     mpesaNumber: "254720000005",

@@ -4,14 +4,6 @@ import { z } from "zod";
 import { GENDER_OPTIONS } from "#/lib/constants";
 import { stringValidation } from "#/lib/utils";
 
-const bankFieldsSchema = z.object({
-  bankName: stringValidation("Please enter your bank name"),
-  bankBranch: stringValidation("Please enter your bank branch"),
-  bankAccountNumber: stringValidation("Please enter your bank account number"),
-  bankAccountName: stringValidation("Please enter your bank account name"),
-  kra: stringValidation("Please enter your KRA PIN"),
-});
-
 const mpesaFieldsSchema = z.object({
   mpesaNumber: z
     .string()
@@ -19,8 +11,6 @@ const mpesaFieldsSchema = z.object({
     .refine((val) => !val || isValidPhoneNumber(val, "KE"), "Invalid Kenyan phone number"),
   mpesaName: stringValidation("Please enter your M-pesa name"),
 });
-
-const bankRoles = [ImplementerRole.SUPERVISOR, ImplementerRole.CLINICAL_LEAD] as const;
 
 export const ProfileSchema = z
   .object({
@@ -37,11 +27,6 @@ export const ProfileSchema = z
     gender: z.enum(GENDER_OPTIONS),
     county: stringValidation("County is required"),
     subCounty: stringValidation("Sub-county is required"),
-    bankName: z.string().optional(),
-    bankBranch: z.string().optional(),
-    bankAccountNumber: z.string().optional(),
-    bankAccountName: z.string().optional(),
-    kra: z.string().optional(),
     role: z.enum(ImplementerRole),
   })
   .superRefine((data, ctx) => {
@@ -49,19 +34,6 @@ export const ProfileSchema = z
       const mpesaResult = mpesaFieldsSchema.safeParse(data);
       if (!mpesaResult.success) {
         mpesaResult.error.issues.forEach((issue) => {
-          ctx.addIssue({
-            code: "custom",
-            message: issue.message,
-            path: issue.path,
-          });
-        });
-      }
-    }
-
-    if (bankRoles.includes(data.role as (typeof bankRoles)[number])) {
-      const bankResult = bankFieldsSchema.safeParse(data);
-      if (!bankResult.success) {
-        bankResult.error.issues.forEach((issue) => {
           ctx.addIssue({
             code: "custom",
             message: issue.message,
