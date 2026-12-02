@@ -40,6 +40,7 @@ import {
   requireHubRole,
   requireSchoolInHub,
 } from "#/lib/auth/require-hub-role";
+import { moveProfileLoginEmail } from "#/lib/actions/admin/members";
 import { objectId } from "#/lib/crypto";
 import { requireEvaluationEditable } from "#/lib/evaluation-edit-window";
 import { DISPLAY_DATE } from "#/lib/date-utils";
@@ -134,31 +135,17 @@ export async function submitFellowDetails(data: z.infer<typeof FellowDetailsSche
       if (!fellowInCallerScope) {
         throw new Error("Fellow not found");
       }
-      const fellowMember = await db.query.implementerMember.findFirst({
-        where: (m, { and, eq }) => and(eq(m.identifier, id), eq(m.role, "FELLOW")),
-        columns: { userId: true },
-      });
-
-      if (!fellowMember) {
-        return {
-          success: false,
-          message: "Something went wrong. Fellow user record not found",
-        };
-      }
-
-      const existingUser = await db.query.user.findFirst({
-        where: (u, { and, eq, ne }) => and(eq(u.email, fellowEmail), ne(u.id, fellowMember.userId)),
-      });
-
-      if (existingUser) {
-        return {
-          success: false,
-          message: "Something went wrong. A user with this email already exists",
-        };
-      }
 
       await db.transaction(async (tx) => {
-        const updated = await tx
+        const [previous] = await tx
+          .select({ fellowEmail: fellow.fellowEmail })
+          .from(fellow)
+          .where(eq(fellow.id, id))
+          .for("update");
+        if (!previous) {
+          throw new Error(`Fellow ${id} not found`);
+        }
+        await tx
           .update(fellow)
           .set({
             fellowName,
@@ -172,19 +159,14 @@ export async function submitFellowDetails(data: z.infer<typeof FellowDetailsSche
             idNumber,
             dateOfBirth,
           })
-          .where(eq(fellow.id, id))
-          .returning({ id: fellow.id });
-        if (updated.length === 0) {
-          throw new Error(`Fellow ${id} not found`);
-        }
+          .where(eq(fellow.id, id));
 
-        const updatedUsers = await tx
-          .update(user)
-          .set({ email: fellowEmail })
-          .where(eq(user.id, fellowMember.userId))
-          .returning({ id: user.id });
-        if (updatedUsers.length === 0) {
-          throw new Error(`User ${fellowMember.userId} not found`);
+        if (previous.fellowEmail !== fellowEmail) {
+          await moveProfileLoginEmail(
+            tx,
+            { identifier: id, role: ImplementerRole.FELLOW, name: fellowName },
+            fellowEmail,
+          );
         }
       });
 
