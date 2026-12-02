@@ -2225,8 +2225,10 @@ export const payoutStatements = pgTable(
       .primaryKey()
       .notNull()
       .$defaultFn(() => objectId("payout")),
+    // When the row is written, not when its transaction began: the latest statement decides what an
+    // attendance change writes, and a transaction that began first can write after another.
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .default(sql`CURRENT_TIMESTAMP`)
+      .default(sql`clock_timestamp()`)
       .notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
