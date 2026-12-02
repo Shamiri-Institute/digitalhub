@@ -539,11 +539,28 @@ export async function transferStudentToGroup(id: string, groupId: string) {
     }
 
     const updated = await db.transaction(async (tx) => {
+      // A move to another school or an archive that committed since the checks above would put the
+      // student in a group at another school or an archived group, so both are read again here,
+      // locked: the student, then the group, as moveStudentToSchool locks them.
       const [previous] = await tx
-        .select({ assignedGroupId: student.assignedGroupId })
+        .select({ assignedGroupId: student.assignedGroupId, schoolId: student.schoolId })
         .from(student)
         .where(eq(student.id, id))
         .for("update");
+      const [lockedGroup] = await tx
+        .select({
+          schoolId: interventionGroup.schoolId,
+          archivedAt: interventionGroup.archivedAt,
+        })
+        .from(interventionGroup)
+        .where(eq(interventionGroup.id, groupId))
+        .for("share");
+      if (!previous || !lockedGroup || previous.schoolId !== lockedGroup.schoolId) {
+        throw new Error("Student or group not found");
+      }
+      if (lockedGroup.archivedAt) {
+        throw new Error(`Group ${targetGroup.groupName} is archived.`);
+      }
       const [moved] = await tx
         .update(student)
         .set({ assignedGroupId: groupId })
@@ -648,6 +665,26 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
     }
 
     await db.transaction(async (tx) => {
+      // A transfer or an archive that committed since the reads above would leave the trail naming
+      // the wrong group or the student in an archived one, so both are read again here, locked: the
+      // student, then the group, as transferStudentToGroup locks them.
+      const [previous] = await tx
+        .select({ assignedGroupId: student.assignedGroupId, schoolId: student.schoolId })
+        .from(student)
+        .where(eq(student.id, studentRow.id))
+        .for("update");
+      const [lockedGroup] = await tx
+        .select({ archivedAt: interventionGroup.archivedAt })
+        .from(interventionGroup)
+        .where(eq(interventionGroup.id, group.id))
+        .for("share");
+      if (!previous || previous.schoolId !== studentRow.schoolId || !lockedGroup) {
+        throw new Error(`Student ${studentId} not found`);
+      }
+      if (lockedGroup.archivedAt) {
+        throw new Error(`Group ${group.groupName} is archived.`);
+      }
+
       await tx.delete(studentAttendance).where(eq(studentAttendance.studentId, studentRow.id));
 
       await tx
@@ -661,7 +698,7 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
       await tx.insert(studentGroupTransferTrail).values({
         studentId: studentRow.id,
         currentGroupId: group.id,
-        fromGroupId: studentRow.assignedGroupId,
+        fromGroupId: previous.assignedGroupId,
       });
     });
     refresh();
