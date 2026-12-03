@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
@@ -10,7 +10,7 @@ import { survey, surveyVersion } from "#/db/schema";
 import { requireSurveyScope } from "#/lib/auth/admin-access";
 import { recordSurveyEvent, SurveyAuditAction, SurveyAuditEntity } from "#/lib/survey/audit";
 import { checkForm, type FormIssue, lockedQuestions } from "#/lib/survey/check-form";
-import { EMPTY_FORM, summarizeForm } from "#/lib/survey/form";
+import { EMPTY_FORM, SurveyFormSchema, summarizeForm } from "#/lib/survey/form";
 import { publishDraftVersion, type PublishVersionResult } from "#/lib/survey/publish-version";
 import type { ActionResponse } from "#/types/actions.types";
 import { failure, invalid, SurveyError } from "./respond";
@@ -267,27 +267,28 @@ export async function saveDraftForm(
         return { outcome: "saved", revision };
       }
 
-      // The draft moved on. If the one save since is this tab's own, whose reply was lost, it is
-      // not a change made elsewhere: a retry of the same form is already saved, and a newer form
-      // goes on top of it.
+      // Parsed like `form`, which drops unknown keys, so each compares with what a save stores.
+      const unconfirmed = parsed.unconfirmedForms.flatMap((sent) => {
+        const result = SurveyFormSchema.safeParse(sent);
+        return result.success ? [result.data] : [];
+      });
+
+      // The draft moved on. If it holds a form this tab sent but never heard back about, nothing
+      // made elsewhere is lost by writing over it: this tab only ever writes on the revision it
+      // loaded or on its own forms. A retry of the same form is already saved, and a newer form
+      // goes on top. How many saves were lost doesn't matter, only what the draft holds.
       const [current] = await tx
         .select({
           revision: surveyVersion.revision,
-          isThisForm: sql<boolean>`${surveyVersion.form} = ${JSON.stringify(form)}::jsonb`,
-          isUnconfirmed:
-            parsed.unconfirmedForm === undefined
-              ? sql<boolean>`false`
-              : sql<boolean>`${surveyVersion.form} = ${JSON.stringify(parsed.unconfirmedForm)}::jsonb`,
+          isThisForm: eq(surveyVersion.form, form).mapWith(Boolean),
+          isUnconfirmed: inArray(surveyVersion.form, unconfirmed).mapWith(Boolean),
         })
         .from(surveyVersion)
         .where(eq(surveyVersion.id, version.id));
-      if (current?.revision !== parsed.revision + 1) {
-        return { outcome: "stale" };
-      }
-      if (current.isThisForm) {
+      if (current?.isThisForm) {
         return { outcome: "saved", revision: current.revision };
       }
-      const onTop = current.isUnconfirmed ? await write(current.revision) : undefined;
+      const onTop = current?.isUnconfirmed ? await write(current.revision) : undefined;
       return onTop === undefined ? { outcome: "stale" } : { outcome: "saved", revision: onTop };
     });
 

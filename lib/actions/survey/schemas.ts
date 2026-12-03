@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { SurveyVersionPrefill } from "#/db/enums";
+import { MAX_UNCONFIRMED_FORMS } from "#/lib/survey/form";
 import { MAX_SCAN_BYTES, SCAN_CONTENT_TYPES } from "#/lib/survey/scan-files";
 import { MAX_COPIES_PER_RUN } from "#/lib/survey/serial";
 import { formatBytes, stringValidation } from "#/lib/utils";
@@ -25,15 +26,25 @@ export const CreateDraftVersionSchema = z.object({
   fromVersionId: stringValidation("Missing version"),
 });
 
-export const SaveDraftFormSchema = z.object({
-  versionId: stringValidation("Missing version"),
-  /** The revision the editor loaded; the save is refused if the draft has moved on. */
-  revision: z.int().min(0),
-  // Checked by checkForm, which also needs the survey's published questions.
-  form: z.unknown(),
-  /** A form this editor sent earlier whose reply was lost, so it may be the stored revision. */
-  unconfirmedForm: z.unknown().optional(),
-});
+export const SaveDraftFormSchema = z
+  .object({
+    versionId: stringValidation("Missing version"),
+    /** The revision the editor loaded; the save is refused if the draft has moved on. */
+    revision: z.int().min(0),
+    // Checked by checkForm, which also needs the survey's published questions.
+    form: z.unknown(),
+    /** Forms this editor sent since its last confirmed save whose replies were lost; any may be stored. */
+    unconfirmedForms: z.array(z.unknown()).max(MAX_UNCONFIRMED_FORMS).default([]),
+    // Sent by a builder tab opened before unconfirmedForms replaced it. It can go a release after.
+    unconfirmedForm: z.unknown().optional(),
+  })
+  .transform(({ unconfirmedForm, ...input }) => ({
+    ...input,
+    unconfirmedForms:
+      unconfirmedForm === undefined
+        ? input.unconfirmedForms
+        : [...input.unconfirmedForms, unconfirmedForm],
+  }));
 
 export const PublishVersionSchema = z.object({
   versionId: stringValidation("Missing version"),

@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, Plus, RefreshCw } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { type Dispatch, useReducer, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { type Dispatch, useReducer, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
@@ -15,6 +15,7 @@ import {
   currentPage,
   hasUnsavedChanges,
   initBuilder,
+  shownIssues,
 } from "#/lib/survey/builder";
 import { checkForm, indexIssues } from "#/lib/survey/check-form";
 import { describeProblem, layOutForm, sampleCopy, samplePages } from "#/lib/survey/layout";
@@ -56,14 +57,24 @@ export default function SurveyBuilder({
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
 
+  // The state after every action dispatched so far, as every dispatch goes through
+  // dispatchAndShowPage. A save's reply is dispatched after an await, when `state` from the render
+  // that started the save may be behind the page on screen.
+  const latestBuilderState = useRef(state);
+  const builderPathname = usePathname();
+
   const pageIndex = currentPage(state.form, state.selection);
   // Any change that moves to another page, not only picking a tab, also writes that page to the
   // URL, so a reload or a shared link opens the page on screen.
   const dispatchAndShowPage: Dispatch<BuilderAction> = (action) => {
-    const next = builderReducer(state, action);
+    const before = latestBuilderState.current;
+    const next = builderReducer(before, action);
+    latestBuilderState.current = next;
     dispatch(action);
     const nextPageIndex = currentPage(next.form, next.selection);
-    if (nextPageIndex !== pageIndex) {
+    // A save's reply can arrive after the user has left the builder for another page.
+    const builderShown = window.location.pathname === builderPathname;
+    if (builderShown && nextPageIndex !== currentPage(before.form, before.selection)) {
       const url = new URL(window.location.href);
       url.searchParams.set("page", String(nextPageIndex + 1));
       window.history.replaceState(null, "", url);
@@ -77,9 +88,11 @@ export default function SurveyBuilder({
 
   // Once Save has shown the problems, they are checked again as the form changes, so a message
   // clears as soon as its field is fixed. Before that, typing runs no checks.
-  const issues = state.showIssues ? checkForm(state.form, locked).issues : [];
+  const issues = shownIssues(state, locked);
   const messages = indexIssues(issues);
   const itemsWithIssues = new Set(issues.flatMap((issue) => issue.itemId ?? []));
+  const formMessages = [...new Set(issues.flatMap((issue) => (issue.itemId ? [] : issue.message)))];
+  const toFixCount = itemsWithIssues.size + formMessages.length;
 
   const handleSave = async () => {
     const check = checkForm(state.form, locked);
@@ -101,7 +114,7 @@ export default function SurveyBuilder({
         versionId: version.id,
         revision: state.revision,
         form: sent,
-        unconfirmedForm: state.unconfirmed ?? undefined,
+        unconfirmedForms: state.unconfirmed,
       });
       const result = response.data;
       if (response.success && result?.outcome === "saved") {
@@ -111,6 +124,9 @@ export default function SurveyBuilder({
       }
       if (result?.outcome === "stale") {
         setStale(true);
+      }
+      if (result?.outcome === "invalid") {
+        dispatchAndShowPage({ type: "refused", issues: result.issues, form: sent });
       }
       toast({ variant: "destructive", description: response.message });
     } catch {
@@ -155,8 +171,8 @@ export default function SurveyBuilder({
               : unsaved
                 ? "Unsaved changes"
                 : "All changes saved"}
-            {itemsWithIssues.size > 0 && (
-              <span className="font-medium text-red-base"> · {itemsWithIssues.size} to fix</span>
+            {toFixCount > 0 && (
+              <span className="font-medium text-red-base"> · {toFixCount} to fix</span>
             )}
           </p>
           {editable && (
@@ -209,6 +225,18 @@ export default function SurveyBuilder({
             <RefreshCw className="h-4 w-4" />
             Reload
           </Button>
+        </Alert>
+      )}
+
+      {formMessages.length > 0 && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <ul className="space-y-1">
+              {formMessages.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </AlertDescription>
         </Alert>
       )}
 
