@@ -1,7 +1,10 @@
 // @vitest-environment node
 // The contract test for the extraction pipeline's endpoints: signed requests to the real route
-// handlers, against Postgres and the local S3. No page shows upload state, scan pages or page
-// images yet, so the tests read those from the database.
+// handlers, against Postgres and the local S3. The scans page shows an upload's state, which
+// tests/e2e/admin-scan-uploads.spec.ts checks; these tests read the bookkeeping behind it, and the
+// scan pages and page images no page shows, from the database. A stop the pipeline reports as
+// retryable is sent to reportUploadStatus itself: its route notifies the pipeline with after(),
+// which runs only inside a request.
 import { createHash } from "node:crypto";
 
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
@@ -37,6 +40,7 @@ import {
   TIMESTAMP_HEADER,
 } from "#/lib/survey/pipeline-signing";
 import { issuePrintFile, recordPrintRun } from "#/lib/survey/print-run";
+import { reportUploadStatus } from "#/lib/survey/pipeline-api";
 import { rerunScanUpload } from "#/lib/survey/pipeline-jobs";
 import { pageQrText } from "#/lib/survey/print-qr";
 import { scanPageImageKey } from "#/lib/survey/scan-files";
@@ -936,10 +940,13 @@ describe("upload state", () => {
   it("runs an upload the pipeline stopped again once, and leaves a second stop for a person", async () => {
     const uploadId = await createUpload();
     const stopped = { status: "FAILED", error: "the pipeline stopped", retryable: true };
+    const reportStop = (attempt: number) =>
+      reportUploadStatus(uploadId, JSON.stringify({ attempt, ...stopped }));
 
-    expect(await reportStatus(uploadId, { attempt: 1, ...stopped })).toEqual({
-      status: 200,
+    expect(await reportStop(1)).toEqual({
+      ok: true,
       body: { status: "UPLOADED", pageCount: null },
+      nextAttemptStarted: true,
     });
     expect(await uploadState(uploadId)).toEqual({
       status: "UPLOADED",
@@ -947,10 +954,15 @@ describe("upload state", () => {
       error: null,
       rerunAutomatically: true,
     });
-    // The stopped attempt is over: its late reports are refused as stale.
+    // The stopped attempt is over: its late reports, and a repeat of the stop, are refused as stale.
     expect(
       await reportStatus(uploadId, { attempt: 1, status: "PROCESSING", pageCount: 2 }),
     ).toEqual({ status: 409, body: { error: "stale-attempt", currentAttempt: 2 } });
+    expect(await reportStop(1)).toEqual({
+      ok: false,
+      refused: "stale-attempt",
+      currentAttempt: 2,
+    });
     // History: the stop as reported, then SDH's re-run.
     const events = await db
       .select({ action: surveyAuditEvent.action, actor: surveyAuditEvent.actorKind })
@@ -966,10 +978,7 @@ describe("upload state", () => {
       .update(surveyUpload)
       .set({ status: "PROCESSING", pageCount: 2 })
       .where(eq(surveyUpload.id, uploadId));
-    expect(await reportStatus(uploadId, { attempt: 2, ...stopped })).toEqual({
-      status: 200,
-      body: { status: "FAILED", pageCount: 2 },
-    });
+    expect(await reportStop(2)).toEqual({ ok: true, body: { status: "FAILED", pageCount: 2 } });
     expect(await uploadState(uploadId)).toMatchObject({ status: "FAILED", attempt: 2 });
   });
 
@@ -988,12 +997,15 @@ describe("upload state", () => {
     expect(await uploadState(uploadId)).toMatchObject({ attempt: 3, rerunAutomatically: false });
     await db.update(surveyUpload).set({ status: "QUEUED" }).where(eq(surveyUpload.id, uploadId));
 
-    await reportStatus(uploadId, {
-      attempt: 3,
-      status: "FAILED",
-      error: "the pipeline stopped",
-      retryable: true,
-    });
+    await reportUploadStatus(
+      uploadId,
+      JSON.stringify({
+        attempt: 3,
+        status: "FAILED",
+        error: "the pipeline stopped",
+        retryable: true,
+      }),
+    );
 
     expect(await uploadState(uploadId)).toMatchObject({ status: "UPLOADED", attempt: 4 });
   });
