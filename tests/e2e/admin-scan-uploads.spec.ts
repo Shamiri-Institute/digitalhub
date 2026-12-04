@@ -44,7 +44,7 @@ test("R-SURV-UPLOAD: a Research admin uploads a scan for a hub they choose, and 
   await expect(row).toContainText("Uploaded");
 });
 
-test("a Research admin sees an upload the pipeline stopped run again automatically", async ({
+test("a Research admin sees an interrupted upload restarted automatically", async ({
   page,
   context,
   undo,
@@ -97,5 +97,5 @@ test("a Research admin sees an upload the pipeline stopped run again automatical
 
   const row = page.getByRole("row").filter({ hasText: fileName });
   await expect(row).toContainText("Uploaded");
-  await expect(row).toContainText("Attempt 2, run again automatically after the pipeline stopped");
+  await expect(row).toContainText("Attempt 2 · restarted automatically after an interruption");
 });

@@ -205,7 +205,7 @@ function UploadStatusCell({
       {upload.attempt > 1 && (
         <p className="text-xs text-shamiri-text-grey">
           Attempt {upload.attempt}
-          {upload.rerunAutomatically && ", run again automatically after the pipeline stopped"}
+          {upload.rerunAutomatically && " · restarted automatically after an interruption"}
         </p>
       )}
       {reason && (
