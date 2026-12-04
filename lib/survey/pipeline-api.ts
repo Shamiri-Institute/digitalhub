@@ -29,6 +29,7 @@ import {
 } from "#/lib/survey/ingest-pages";
 import { rejectionOfPrintedPage } from "#/lib/survey/ingest-rules";
 import { StuckAfter } from "#/lib/survey/pipeline-deadlines";
+import { startNextAttempt } from "#/lib/survey/pipeline-jobs";
 import { pageIdFromQrText } from "#/lib/survey/print-qr";
 import { scanPageImageKey } from "#/lib/survey/scan-files";
 import {
@@ -121,6 +122,7 @@ async function lockUpload(tx: Transaction, uploadId: string, attempt: number) {
       status: surveyUpload.status,
       attempt: surveyUpload.attempt,
       pageCount: surveyUpload.pageCount,
+      rerunAutomatically: surveyUpload.rerunAutomatically,
     })
     .from(surveyUpload)
     .where(eq(surveyUpload.id, uploadId))
@@ -539,6 +541,9 @@ const StatusReportSchema = z.discriminatedUnion("status", [
     status: z.literal(SurveyUploadStatus.FAILED),
     // Stored as it can be, as a failed page's error is: no NUL or broken Unicode.
     error: PipelineErrorText,
+    // The pipeline stopped before reading every page (a deploy), not because of the scan: running
+    // it again should work.
+    retryable: z.boolean().optional(),
   }),
 ]);
 
@@ -548,7 +553,9 @@ type UploadState = { status: SurveyUploadStatus; pageCount: number | null };
  * Moves an upload forward on the pipeline's report. Status only moves forward, so a late or
  * repeated report about a finished upload changes nothing and answers its current state. The first
  * PROCESSING sets the page count, which can't change after; later ones are heartbeats. PROCESSED
- * needs every page from 0 to pageCount − 1 stored, by this attempt or an earlier one.
+ * needs every page from 0 to pageCount − 1 stored, by this attempt or an earlier one. A retryable
+ * FAILED (the pipeline stopped, say for a deploy) starts the next attempt at once, unless SDH
+ * started this one itself; the notify cron then hands it to the pipeline.
  */
 export async function reportUploadStatus(
   uploadId: string,
@@ -648,6 +655,19 @@ export async function reportUploadStatus(
           ...(report.status === SurveyUploadStatus.FAILED && { error: report.error }),
         },
       });
+    }
+    if (
+      report.status === SurveyUploadStatus.FAILED &&
+      report.retryable &&
+      !upload.rerunAutomatically
+    ) {
+      await startNextAttempt(tx, {
+        uploadId,
+        from: { status: updated.status, attempt: report.attempt, stuck: false },
+        actor: { kind: SurveyAuditActor.SYSTEM },
+        automatically: true,
+      });
+      return { ok: true, body: { status: SurveyUploadStatus.UPLOADED, pageCount: null } };
     }
     return { ok: true, body: updated };
   });

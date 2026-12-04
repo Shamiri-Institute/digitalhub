@@ -203,7 +203,10 @@ function UploadStatusCell({
         {upload.stuck && <Badge variant="destructive">Stuck</Badge>}
       </div>
       {upload.attempt > 1 && (
-        <p className="text-xs text-shamiri-text-grey">Attempt {upload.attempt}</p>
+        <p className="text-xs text-shamiri-text-grey">
+          Attempt {upload.attempt}
+          {upload.rerunAutomatically && ", run again automatically after the pipeline stopped"}
+        </p>
       )}
       {reason && (
         <p className="text-xs break-words whitespace-normal text-shamiri-text-grey">{reason}</p>
