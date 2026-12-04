@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { db } from "#/db/client";
+import { SurveyUploadStatus } from "#/db/enums";
 import { hub, project, surveyUpload } from "#/db/schema";
 import { researchAdminEmail } from "#/db/seed/fixtures";
 import { objectId } from "#/lib/crypto";
@@ -86,7 +87,7 @@ test("a Research admin sees an interrupted upload restarted automatically", asyn
     byteSize: 1000,
     // Where reportUploadStatus leaves an upload the pipeline stopped (tests/unit/
     // survey-pipeline-api.test.ts): a spec can't import server-only code to report the stop.
-    status: "UPLOADED",
+    status: SurveyUploadStatus.UPLOADED,
     attempt: 2,
     rerunAutomatically: true,
     uploadedAt: new Date(),
