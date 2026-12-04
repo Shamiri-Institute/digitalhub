@@ -4,7 +4,8 @@ import type { ImplementerRole } from "#/db/enums";
 import { Check, ChevronsUpDown, Filter } from "lucide-react";
 import { useState } from "react";
 import { selectPersonnel } from "#/app/actions";
-import { signOut } from "#/lib/auth-client";
+import { signOutAndLeave } from "#/lib/auth-client";
+import { confirmLeave } from "#/lib/hooks/use-leave-guard";
 import { Button } from "#/components/ui/button";
 import { toast } from "#/components/ui/use-toast";
 import {
@@ -42,6 +43,8 @@ export function RoleSwitcher({ loading, setLoading, user, implementerMembers }: 
   const activeMembership = user?.activeMembership ?? null;
 
   const handleRoleChange = async (member: Personnel) => {
+    const leave = confirmLeave();
+    if (!leave) return;
     setLoading(true);
     try {
       const data = await selectPersonnel({ identifier: member.id, role: member.role });
@@ -50,7 +53,7 @@ export function RoleSwitcher({ loading, setLoading, user, implementerMembers }: 
         throw new Error("Failed to update personnel");
       }
 
-      await signOut();
+      await signOutAndLeave(leave);
     } catch (error) {
       console.error("Failed to switch role:", error);
       toast({ variant: "destructive", description: "Could not switch role. Please try again." });
