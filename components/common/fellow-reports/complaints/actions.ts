@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq, inArray } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
@@ -96,8 +96,7 @@ export async function editFellowComplaint(complaintId: string, complaint: string
       throw new Error(`Complaint ${complaintId} not found`);
     }
 
-    const rolePrefix = caller.role === ImplementerRole.SUPERVISOR ? "sc" : "hc";
-    revalidatePath(`/${rolePrefix}/reporting/fellow-reports/complaints`);
+    refresh();
     return {
       success: true,
       message: "Complaint updated successfully",

@@ -1,0 +1,146 @@
+import { RuleTester } from "oxlint/plugins-dev";
+import { describe, it } from "vitest";
+import plugin from "#/lint/repo-policy.mjs";
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+
+const tester = new RuleTester();
+const jsx = { languageOptions: { parserOptions: { lang: "tsx" } } } as const;
+
+tester.run("repo-policy/design-tokens", plugin.rules["design-tokens"], {
+  valid: [
+    'const a = "bg-shamiri-new-blue text-red-base border-blue-border";',
+    'const a = cn("my-5 bg-shamiri-light-grey", open && "text-muted-foreground");',
+    'const a = "w-[120px] grid-cols-[1fr_2fr]";',
+    'const a = "text-red-50-percent";',
+  ],
+  invalid: [
+    { code: 'const a = "p-2 bg-red-500";', errors: [{ messageId: "palette" }] },
+    { code: 'const a = "hover:text-blue-600";', errors: 1 },
+    { code: "const a = `border-gray-200 ${x}`;", errors: 1 },
+    { code: 'const a = "my-5 bg-[#E8E8E8]";', errors: [{ messageId: "arbitrary" }] },
+    { code: 'const a = "text-[rgb(1,2,3)]";', errors: 1 },
+  ],
+});
+
+tester.run("repo-policy/no-static-inline-style", plugin.rules["no-static-inline-style"], {
+  valid: [
+    { code: "<div style={{ width: `${progress}%` }} />", ...jsx },
+    { code: '<FileInput style={{ display: "none" }} />', ...jsx },
+    { code: '<div className="text-center" />', ...jsx },
+  ],
+  invalid: [
+    { code: '<td style={{ textAlign: "center" }} />', ...jsx, errors: [{ messageId: "static" }] },
+    { code: "<div style={{ width: 10, height: `${h}px` }} />", ...jsx, errors: 1 },
+  ],
+});
+
+tester.run("repo-policy/no-count-in-extras", plugin.rules["no-count-in-extras"], {
+  valid: [
+    "db.select({ n: db.$count(student, eq(student.hubId, id)) }).from(hub);",
+    "db.query.school.findMany({ extras: (s) => ({ n: countOf(student.schoolId, s.id).as('n') }) });",
+  ],
+  invalid: [
+    {
+      code: "db.query.school.findMany({ extras: (s) => ({ n: db.$count(student, eq(student.schoolId, s.id)) }) });",
+      errors: [{ messageId: "count" }],
+    },
+  ],
+});
+
+const schemaImport = 'import { school, student } from "#/db/schema";\n';
+tester.run("repo-policy/query-callback-table", plugin.rules["query-callback-table"], {
+  valid: [
+    `${schemaImport}db.query.school.findMany({ where: (s, { eq }) => eq(s.hubId, id) });`,
+    `${schemaImport}db.query.school.findMany({ where: (s) => inArray(s.id, db.select({ id: student.schoolId }).from(student)) });`,
+    `${schemaImport}db.query.school.findMany({ extras: (s) => ({ n: countOf(student.schoolId, s.id).as("n") }) });`,
+    `${schemaImport}db.select().from(school).where(eq(school.hubId, id));`,
+    "const school = { id: 1 };\ndb.query.x.findMany({ where: (t) => eq(t.id, school.id) });",
+  ],
+  invalid: [
+    {
+      code: `${schemaImport}db.query.school.findMany({ where: (s, { eq }) => eq(school.hubId, id) });`,
+      errors: [{ messageId: "imported" }],
+    },
+    {
+      code: `${schemaImport}db.query.school.findMany({ with: { students: { orderBy: (t, { asc }) => [asc(student.admissionNumber)] } } });`,
+      errors: 1,
+    },
+  ],
+});
+
+tester.run("repo-policy/no-fixed-time-zone", plugin.rules["no-fixed-time-zone"], {
+  valid: ["toZonedTime(date, viewerZone);", "toZonedTime(date, SCHOOL_TIME_ZONE);"],
+  invalid: [
+    { code: 'toZonedTime(date, "Africa/Nairobi");', errors: [{ messageId: "fixed" }] },
+    { code: "sql`(${c} at time zone 'Africa/Nairobi')`;", errors: 1 },
+  ],
+});
+
+tester.run("repo-policy/action-refreshes", plugin.rules["action-refreshes"], {
+  valid: [
+    "export async function rename(id, name) { await db.update(hub).set({ name }).where(eq(hub.id, id)); refresh(); }",
+    '"use server";\nexport async function read(id) { return db.select().from(hub); }',
+    '"use server";\nexport async function rename(id, name) { await db.update(hub).set({ name }); refresh(); }',
+    '"use server";\nexport async function close(id) { await db.transaction(async (tx) => { await tx.delete(hub).where(x); }); refresh(); }',
+    '"use server";\n// no-refresh: the client signs out next\nexport async function pick(id) { await db.update(member).set({ id }); }',
+    '"use server";\nexport async function pick(id) { await db.update(member).set({ id }); redirect("/"); }',
+  ],
+  invalid: [
+    {
+      code: '"use server";\nexport async function rename(id, name) { await db.update(hub).set({ name }).where(eq(hub.id, id)); }',
+      errors: [{ messageId: "missing" }],
+    },
+    {
+      code: '"use server";\nexport async function rename(id, name) { await db.update(hub).set({ name }); revalidatePath("/hc"); }',
+      errors: 1,
+    },
+    {
+      code: '"use server";\nexport async function add(row) { await db.transaction(async (tx) => { await tx.insert(hub).values(row); }); }',
+      errors: 1,
+    },
+  ],
+});
+
+tester.run("repo-policy/unit-test-isolation", plugin.rules["unit-test-isolation"], {
+  valid: [
+    'vi.stubEnv("CRON_SECRET", "x");',
+    "const url = process.env.DATABASE_URL;",
+    "client.end();",
+  ],
+  invalid: [
+    { code: "afterAll(() => pool.end());", errors: [{ messageId: "poolEnd" }] },
+    { code: 'process.env.CRON_SECRET = "x";', errors: [{ messageId: "env" }] },
+    { code: "delete process.env.CRON_SECRET;", errors: 1 },
+  ],
+});
+
+tester.run("repo-policy/e2e-drives-ui", plugin.rules["e2e-drives-ui"], {
+  valid: ['if (response.request().headers()["next-action"]) failed.push(response.url());'],
+  invalid: [
+    {
+      code: 'await request.post("/hc/schools", { headers: { "Next-Action": id }, data });',
+      errors: [{ messageId: "action" }],
+    },
+  ],
+});
+
+tester.run("repo-policy/no-revalidate-path", plugin.rules["no-revalidate-path"], {
+  valid: [
+    'import { refresh, redirect } from "next/cache";',
+    'import { revalidatePath } from "./cache";',
+  ],
+  invalid: [
+    { code: 'import { revalidatePath } from "next/cache";', errors: [{ messageId: "revalidate" }] },
+    { code: 'import { refresh, revalidateTag } from "next/cache";', errors: 1 },
+  ],
+});
+
+tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
+  valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
+  invalid: [
+    { code: 'vi.mock("#/db", () => ({}));', errors: [{ messageId: "mock" }] },
+    { code: 'vi.doMock("next/cache");', errors: 1 },
+  ],
+});

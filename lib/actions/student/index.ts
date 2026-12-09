@@ -287,6 +287,7 @@ export async function markStudentAttendance(
   }
 }
 
+// no-refresh: the attendance dialog updates its marks from the result
 export async function markManyStudentsAttendance(
   ids: string[],
   data: z.infer<typeof MarkAttendanceSchema>,

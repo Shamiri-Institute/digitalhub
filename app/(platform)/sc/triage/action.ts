@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { currentSupervisor } from "#/app/auth";
 import { db } from "#/db/client";
 import { clinicalScreeningInfo, student, triageEvent } from "#/db/schema";
@@ -167,7 +167,7 @@ export async function createClinicalCaseFromTriage(triageEventId: string, pseudo
     });
   });
 
-  revalidatePath("/sc/triage");
+  refresh();
 }
 
 export async function markTriageReviewed(triageEventId: string, note: string) {
