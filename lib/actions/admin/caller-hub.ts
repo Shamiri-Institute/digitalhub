@@ -9,8 +9,8 @@ import { AdminActionError } from "./action-error";
 
 export async function lockCallerHub(tx: Transaction, hubId: string, implementerId: string) {
   const activeProjectId = await getActiveProjectId();
-  // Locks the project row too, so the current project cannot change before the transaction ends;
-  // "no key update" still lets other transactions insert rows that reference the hub or project.
+  // Locking the project row keeps the current project fixed until the transaction ends. "no key
+  // update" leaves inserts of rows that reference the hub or project unblocked.
   const [callerHub] = await tx
     .select({
       id: hub.id,
