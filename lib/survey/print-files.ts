@@ -7,6 +7,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import * as Sentry from "@sentry/nextjs";
 import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { after } from "next/server";
 
@@ -80,6 +81,7 @@ export function kickPrintQueue() {
       await drainPrintQueue();
     } catch (error) {
       console.error("Print queue drain failed", error);
+      Sentry.captureException(error);
     }
   });
 }
@@ -111,7 +113,7 @@ async function drain(printRunId: string | undefined, deadline: number): Promise<
 
 /** Files whose last attempt's worker died: their lease ran out with no attempts left. */
 async function failAbandonedFiles() {
-  await db
+  const abandoned = await db
     .update(surveyPrintFile)
     .set({
       status: SurveyPrintStatus.FAILED,
@@ -125,7 +127,21 @@ async function failAbandonedFiles() {
         lt(surveyPrintFile.leasedUntil, sql`now()`),
         sql`${surveyPrintFile.attempts} >= ${MAX_ATTEMPTS}`,
       ),
+    )
+    .returning({ id: surveyPrintFile.id, printRunId: surveyPrintFile.printRunId });
+  if (abandoned.length > 0) {
+    Sentry.captureMessage(
+      `Abandoned ${abandoned.length} print file(s) after ${MAX_ATTEMPTS} attempts`,
+      {
+        level: "error",
+        fingerprint: ["survey-print-files", "abandoned"],
+        extra: {
+          fileIds: abandoned.map((file) => file.id),
+          printRunIds: [...new Set(abandoned.map((file) => file.printRunId))],
+        },
+      },
     );
+  }
 }
 
 /**
@@ -134,98 +150,135 @@ async function failAbandonedFiles() {
  * after a large one is printed within a file or two, not after all of the large one's.
  */
 async function claim(printRunId: string | undefined): Promise<Lease | null> {
-  const leaseToken = objectId("printlease");
-  return db.transaction(async (tx) => {
-    // Claims take turns, so the cap on files rendering at once holds when workers claim together.
-    await tx.execute(sql`select pg_advisory_xact_lock(${CLAIM_LOCK})`);
-    const liveLeases = await tx.$count(
-      surveyPrintFile,
-      and(
-        eq(surveyPrintFile.status, SurveyPrintStatus.RENDERING),
-        sql`${surveyPrintFile.leasedUntil} > now()`,
-      ),
-    );
-    if (liveLeases >= MAX_LIVE_LEASES) {
-      return null;
-    }
-    const startedFilesOfRun = sql`(
+  return Sentry.startSpan({ name: "survey.print.claim", op: "queue.process" }, () => {
+    const leaseToken = objectId("printlease");
+    return db.transaction(async (tx) => {
+      // Claims take turns, so the cap on files rendering at once holds when workers claim together.
+      await tx.execute(sql`select pg_advisory_xact_lock(${CLAIM_LOCK})`);
+      const liveLeases = await tx.$count(
+        surveyPrintFile,
+        and(
+          eq(surveyPrintFile.status, SurveyPrintStatus.RENDERING),
+          sql`${surveyPrintFile.leasedUntil} > now()`,
+        ),
+      );
+      if (liveLeases >= MAX_LIVE_LEASES) {
+        return null;
+      }
+      const startedFilesOfRun = sql`(
       select count(*) from ${surveyPrintFile} as started
       where started.print_run_id = ${surveyPrintFile.printRunId} and started.status <> 'QUEUED'
     )`;
-    // Locked first, then updated by id: inside `IN (subquery)` Postgres may run the subquery more
-    // than once and claim a second file.
-    const [claimable] = await tx
-      .select({ id: surveyPrintFile.id })
-      .from(surveyPrintFile)
-      .where(
-        and(
-          or(
-            and(
-              eq(surveyPrintFile.status, SurveyPrintStatus.QUEUED),
-              or(isNull(surveyPrintFile.retryAfter), lt(surveyPrintFile.retryAfter, sql`now()`)),
+      // Locked first, then updated by id: inside `IN (subquery)` Postgres may run the subquery more
+      // than once and claim a second file.
+      const [claimable] = await tx
+        .select({ id: surveyPrintFile.id })
+        .from(surveyPrintFile)
+        .where(
+          and(
+            or(
+              and(
+                eq(surveyPrintFile.status, SurveyPrintStatus.QUEUED),
+                or(isNull(surveyPrintFile.retryAfter), lt(surveyPrintFile.retryAfter, sql`now()`)),
+              ),
+              and(
+                eq(surveyPrintFile.status, SurveyPrintStatus.RENDERING),
+                lt(surveyPrintFile.leasedUntil, sql`now()`),
+              ),
             ),
-            and(
-              eq(surveyPrintFile.status, SurveyPrintStatus.RENDERING),
-              lt(surveyPrintFile.leasedUntil, sql`now()`),
-            ),
+            lt(surveyPrintFile.attempts, MAX_ATTEMPTS),
+            printRunId === undefined ? undefined : eq(surveyPrintFile.printRunId, printRunId),
           ),
-          lt(surveyPrintFile.attempts, MAX_ATTEMPTS),
-          printRunId === undefined ? undefined : eq(surveyPrintFile.printRunId, printRunId),
-        ),
-      )
-      // A file being retried waits behind files not yet tried, so one that keeps failing can't
-      // hold up the rest.
-      .orderBy(
-        asc(surveyPrintFile.attempts),
-        asc(startedFilesOfRun),
-        asc(surveyPrintFile.createdAt),
-        asc(surveyPrintFile.firstSerialNumber),
-      )
-      .limit(1)
-      .for("update", { skipLocked: true });
-    if (!claimable) {
-      return null;
-    }
-    const [claimed] = await tx
-      .update(surveyPrintFile)
-      .set({
-        status: SurveyPrintStatus.RENDERING,
-        leaseToken,
-        leasedUntil: sql`now() + make_interval(secs => ${LEASE_SECONDS})`,
-        attempts: sql`${surveyPrintFile.attempts} + 1`,
-        retryAfter: null,
-      })
-      .where(eq(surveyPrintFile.id, claimable.id))
-      .returning({ fileId: surveyPrintFile.id, attempts: surveyPrintFile.attempts });
-    return claimed ? { ...claimed, leaseToken } : null;
+        )
+        // A file being retried waits behind files not yet tried, so one that keeps failing can't
+        // hold up the rest.
+        .orderBy(
+          asc(surveyPrintFile.attempts),
+          asc(startedFilesOfRun),
+          asc(surveyPrintFile.createdAt),
+          asc(surveyPrintFile.firstSerialNumber),
+        )
+        .limit(1)
+        .for("update", { skipLocked: true });
+      if (!claimable) {
+        return null;
+      }
+      const [claimed] = await tx
+        .update(surveyPrintFile)
+        .set({
+          status: SurveyPrintStatus.RENDERING,
+          leaseToken,
+          leasedUntil: sql`now() + make_interval(secs => ${LEASE_SECONDS})`,
+          attempts: sql`${surveyPrintFile.attempts} + 1`,
+          retryAfter: null,
+        })
+        .where(eq(surveyPrintFile.id, claimable.id))
+        .returning({ fileId: surveyPrintFile.id, attempts: surveyPrintFile.attempts });
+      return claimed ? { ...claimed, leaseToken } : null;
+    });
   });
 }
 
 /** Issues, renders and uploads one claimed file, and records how it went. */
 async function produce(lease: Lease): Promise<"ready" | "failed" | "retrying" | "lost-lease"> {
-  try {
-    await db.transaction((tx) => issuePrintFile(tx, lease.fileId));
-    const file = await loadPrintFile(lease.fileId);
-    const bytes = await renderCopiesPdf(file.layout, file.copies, await printFonts());
-    await putObject(printFileKey(file), "survey-print-files", bytes, "application/pdf");
-    return await finish(lease, "ready", {
-      status: SurveyPrintStatus.READY,
-      byteSize: bytes.length,
-      renderedAt: new Date(),
-      error: null,
-    });
-  } catch (error) {
-    console.error(`Print file ${lease.fileId} failed`, error);
-    // A copy the database refuses is refused again on a retry, so it fails the file at once.
-    const failed = isIntegrityViolation(error) || lease.attempts >= MAX_ATTEMPTS;
-    return finish(lease, failed ? "failed" : "retrying", {
-      status: failed ? SurveyPrintStatus.FAILED : SurveyPrintStatus.QUEUED,
-      retryAfter: failed
-        ? null
-        : new Date(Date.now() + RETRY_DELAY_SECONDS * lease.attempts * 1000),
-      error: failureReason(error),
-    });
-  }
+  return Sentry.startSpan(
+    {
+      name: "survey.print.produce",
+      op: "queue.process",
+      attributes: { "print.file_id": lease.fileId, "print.attempt": lease.attempts },
+    },
+    async (span) => {
+      try {
+        await Sentry.startSpan({ name: "survey.print.issue", op: "db.transaction" }, () =>
+          db.transaction((tx) => issuePrintFile(tx, lease.fileId)),
+        );
+        const file = await Sentry.startSpan({ name: "survey.print.load", op: "db.query" }, () =>
+          loadPrintFile(lease.fileId),
+        );
+        span.setAttribute("print.copy_count", file.copies.length);
+        const bytes = await Sentry.startSpan(
+          {
+            name: "survey.print.render_pdf",
+            op: "function",
+            attributes: { "print.copy_count": file.copies.length },
+          },
+          async () => renderCopiesPdf(file.layout, file.copies, await printFonts()),
+        );
+        span.setAttribute("print.byte_size", bytes.length);
+        await Sentry.startSpan(
+          {
+            name: "survey.print.upload",
+            op: "http.client",
+            attributes: { "print.byte_size": bytes.length },
+          },
+          () => putObject(printFileKey(file), "survey-print-files", bytes, "application/pdf"),
+        );
+        return await finish(lease, "ready", {
+          status: SurveyPrintStatus.READY,
+          byteSize: bytes.length,
+          renderedAt: new Date(),
+          error: null,
+        });
+      } catch (error) {
+        console.error(`Print file ${lease.fileId} failed`, error);
+        // A copy the database refuses is refused again on a retry, so it fails the file at once.
+        const failed = isIntegrityViolation(error) || lease.attempts >= MAX_ATTEMPTS;
+        if (failed) {
+          Sentry.captureException(error, {
+            tags: { print_file_id: lease.fileId },
+            extra: { attempt: lease.attempts },
+          });
+        }
+        return finish(lease, failed ? "failed" : "retrying", {
+          status: failed ? SurveyPrintStatus.FAILED : SurveyPrintStatus.QUEUED,
+          retryAfter: failed
+            ? null
+            : new Date(Date.now() + RETRY_DELAY_SECONDS * lease.attempts * 1000),
+          error: failureReason(error),
+        });
+      }
+    },
+  );
 }
 
 /**

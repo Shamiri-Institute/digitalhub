@@ -45,9 +45,9 @@ const PRINT_FONTS = ["./public/fonts/figtree/*.ttf"];
 const nextConfig = {
   // CI's E2E build skips the type check its typecheck job runs on the same commit.
   typescript: { ignoreBuildErrors: process.env.CI_TYPES_CHECKED_ELSEWHERE === "1" },
-  // ffmpeg-static locates its binary beside its own files, so it is loaded at runtime, and the
-  // binary and the transcription and rating prompts are traced into the route that runs them.
-  serverExternalPackages: ["ffmpeg-static"],
+  // ffmpeg-static locates its binary beside its own files; @google/genai and @aws-sdk/client-s3
+  // stay external so Sentry's OpenTelemetry integrations can hook them at module load.
+  serverExternalPackages: ["ffmpeg-static", "@google/genai", "@aws-sdk/client-s3"],
   outputFileTracingIncludes: {
     "/api/cron/transcriptions": [
       "./node_modules/ffmpeg-static/ffmpeg",

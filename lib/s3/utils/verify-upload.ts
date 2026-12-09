@@ -1,5 +1,7 @@
 import "server-only";
 
+import * as Sentry from "@sentry/nextjs";
+
 import { deleteObject, headObject } from "#/lib/s3/s3.service";
 import { base64Checksum } from "#/lib/s3/utils/checksum";
 import type { S3Bucket } from "#/lib/s3/s3.types";
@@ -8,6 +10,7 @@ import { type UploadClaim, verifyUploadToken } from "#/lib/s3/utils/upload-token
 export async function discardOrphanedUpload(key: string, bucket: S3Bucket): Promise<void> {
   await deleteObject({ Key: key }, bucket).catch((error) => {
     console.error("Failed to delete orphaned upload:", bucket, key, error);
+    Sentry.captureException(error, { tags: { s3_bucket: bucket } });
   });
 }
 

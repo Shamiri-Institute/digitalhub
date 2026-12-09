@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { ZodError } from "zod";
 
 import { ForbiddenRoleError, UnauthenticatedError } from "#/lib/auth/require-auth-role";
@@ -17,5 +18,6 @@ export function actionFailure(error: unknown, fallback: string): ActionResponse<
     return { success: false, message: error.message };
   }
   console.error(error);
+  Sentry.captureException(error);
   return { success: false, message: fallback };
 }

@@ -6,6 +6,7 @@
 
 import "server-only";
 
+import * as Sentry from "@sentry/nextjs";
 import { and, asc, eq, gte, inArray, isNull, lt, lte, type SQL, sql } from "drizzle-orm";
 import { after } from "next/server";
 
@@ -87,6 +88,7 @@ export function notifyPipelineSoon(uploadId: string) {
       await notifyPipeline({ uploadIds: [uploadId] });
     } catch (error) {
       console.error("Notifying the pipeline failed", error);
+      Sentry.captureException(error, { extra: { uploadId } });
     }
   });
 }

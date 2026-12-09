@@ -1,6 +1,7 @@
 // How the survey actions answer a refused or failed request. Kept out of the "use server" files,
 // where every export would be a public endpoint.
 
+import * as Sentry from "@sentry/nextjs";
 import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
@@ -33,6 +34,7 @@ export function failure<T>(error: unknown, fallback: string): ActionResponse<T> 
     return { success: false, message: error.message };
   }
   console.error(error);
+  Sentry.captureException(error);
   return { success: false, message: fallback };
 }
 
