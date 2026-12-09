@@ -96,17 +96,33 @@
     "react/set-state-in-effect": "error",
     "react/no-deriving-state-in-effects": "error",
     "react/no-unstable-nested-components": "error",
-    "jsx-a11y/no-autofocus": ["error", { "ignoreNonDOM": true }],
+    "jsx-a11y/no-autofocus": [
+      "error",
+      {
+        "ignoreNonDOM": true
+      }
+    ],
     "hooks-policy/justify": [
       "error",
       {
         "hooks": ["useEffect", "useLayoutEffect", "useMemo", "useCallback"]
       }
     ],
-    "hooks-policy/no-form-reset-in-effect": "error"
+    "hooks-policy/no-form-reset-in-effect": "error",
+    "repo-policy/no-count-in-extras": "error",
+    "repo-policy/query-callback-table": "error"
   },
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
+    {
+      "files": ["app/**", "lib/**", "components/**"],
+      "rules": {
+        "repo-policy/no-fixed-time-zone": "error",
+        "repo-policy/action-refreshes": "error",
+        "repo-policy/design-tokens": "error",
+        "repo-policy/no-static-inline-style": "error"
+      }
+    },
     {
       "files": ["app/**", "lib/**"],
       "rules": {
@@ -140,7 +156,26 @@
       "rules": {
         "typescript/require-await": "off"
       }
+    },
+    {
+      "files": ["tests/unit/**"],
+      "rules": {
+        "repo-policy/unit-test-isolation": "error"
+      }
+    },
+    {
+      "files": ["tests/e2e/**", "tests/*.ts"],
+      "rules": {
+        "repo-policy/e2e-drives-ui": "error"
+      }
+    },
+    {
+      "files": ["lint/**"],
+      "rules": {
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off"
+      }
     }
   ],
-  "jsPlugins": ["./lint/hooks-policy.mjs"]
+  "jsPlugins": ["./lint/hooks-policy.mjs", "./lint/repo-policy.mjs"]
 }

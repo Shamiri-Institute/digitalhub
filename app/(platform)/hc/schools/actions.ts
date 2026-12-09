@@ -24,6 +24,7 @@ import {
   requireSchoolInHub,
 } from "#/lib/auth/require-hub-role";
 import { objectId } from "#/lib/crypto";
+import { SCHOOL_TIME_ZONE } from "#/lib/schedule-view";
 import { getSchoolInitials } from "#/lib/utils";
 import {
   AddSchoolSchema,
@@ -207,6 +208,7 @@ export async function undoDropoutSchool(schoolId: string) {
   }
 }
 
+// no-refresh: no page reads weekly hub reports
 export async function submitWeeklyHubReport(data: z.infer<typeof WeeklyHubReportSchema>) {
   try {
     const coordinator = await requireHubRole(ImplementerRole.HUB_COORDINATOR);
@@ -483,7 +485,7 @@ export async function addSchool(data: z.infer<typeof AddSchoolSchema>) {
     const sessionDatesBySchool = new Map<string, Set<string>>();
     for (const { schoolId, sessionDate } of sessionDates) {
       if (!schoolId) continue;
-      const dateStr = format(toZonedTime(sessionDate, "Africa/Nairobi"), "yyyy-MM-dd");
+      const dateStr = format(toZonedTime(sessionDate, SCHOOL_TIME_ZONE), "yyyy-MM-dd");
       const dates = sessionDatesBySchool.get(schoolId) ?? new Set<string>();
       dates.add(dateStr);
       sessionDatesBySchool.set(schoolId, dates);
@@ -503,7 +505,7 @@ export async function addSchool(data: z.infer<typeof AddSchoolSchema>) {
     const availableFellows = fellows.filter((fellow) => {
       const fellowDates = fellowSessionDates.get(fellow.id);
       return !fellowDates?.has(
-        format(toZonedTime(parsedData.preSessionDate, "Africa/Nairobi"), "yyyy-MM-dd"),
+        format(toZonedTime(parsedData.preSessionDate, SCHOOL_TIME_ZONE), "yyyy-MM-dd"),
       );
     });
 
@@ -583,13 +585,13 @@ export async function addSchool(data: z.infer<typeof AddSchoolSchema>) {
 
       const interventionSessions: (typeof interventionSession.$inferInsert)[] = [];
 
-      const currentDate = toZonedTime(parsedData.preSessionDate, "Africa/Nairobi");
+      const currentDate = toZonedTime(parsedData.preSessionDate, SCHOOL_TIME_ZONE);
       currentDate.setHours(16, 0, 0, 0); // Set to 4 PM Nairobi time
 
       for (const sessionName of sessionNames) {
         interventionSessions.push({
           id: objectId("session"),
-          sessionDate: fromZonedTime(currentDate, "Africa/Nairobi"),
+          sessionDate: fromZonedTime(currentDate, SCHOOL_TIME_ZONE),
           status: "Scheduled",
           sessionType: sessionName.sessionName,
           sessionId: sessionName.id,
