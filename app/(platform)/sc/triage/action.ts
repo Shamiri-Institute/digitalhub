@@ -140,7 +140,7 @@ export async function createClinicalCaseFromTriage(triageEventId: string, pseudo
   const schoolId = event.student.schoolId;
   if (!schoolId) throw new Error("Student has no school assigned.");
 
-  await db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     // Two cases opened from one student's triage at once each found no case before either
     // inserted. Locking the student makes the second wait and then find the first.
     await tx
@@ -152,7 +152,7 @@ export async function createClinicalCaseFromTriage(triageEventId: string, pseudo
       where: (c, { eq }) => eq(c.studentId, event.studentId),
       columns: { id: true },
     });
-    if (existing) throw new Error("A clinical case already exists for this student.");
+    if (existing) return false;
 
     await tx.insert(clinicalScreeningInfo).values({
       studentId: event.studentId,
@@ -165,9 +165,15 @@ export async function createClinicalCaseFromTriage(triageEventId: string, pseudo
       riskStatus: event.riskScreenOutcome === "ANY_YES" ? "High" : "No",
       caseStatus: "Active",
     });
+    return true;
   });
+  // Returned, not thrown: production builds replace a thrown action error's message.
+  if (!created) {
+    return { success: false, message: "A clinical case already exists for this student." };
+  }
 
   refresh();
+  return { success: true, message: "Clinical case created." };
 }
 
 export async function markTriageReviewed(triageEventId: string, note: string) {
