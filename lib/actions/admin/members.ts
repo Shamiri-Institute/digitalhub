@@ -3,7 +3,7 @@ import { and, eq, ne, or, sql } from "drizzle-orm";
 import type { Transaction } from "#/db/client";
 import type { ImplementerRole } from "#/db/enums";
 import { implementerMember, user } from "#/db/schema";
-import { AdminActionError } from "./action-error";
+import { ActionError } from "#/lib/actions/action-error";
 
 // `email` must already be lowercase.
 export async function addImplementerMember(
@@ -22,7 +22,7 @@ export async function addImplementerMember(
     with: { memberships: { columns: { id: true }, limit: 1 } },
   });
   if (existingUser?.archivedAt) {
-    throw new AdminActionError("This user has been archived");
+    throw new ActionError("This user has been archived");
   }
 
   let userId = existingUser?.id;

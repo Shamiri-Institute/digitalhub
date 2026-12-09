@@ -11,7 +11,7 @@ import { getActiveProjectId } from "#/lib/active-project-id";
 import { requireSuperAdmin } from "#/lib/auth/admin-access";
 import { objectId } from "#/lib/crypto";
 import type { ActionResponse } from "#/types/actions.types";
-import { actionFailure, AdminActionError } from "./action-error";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { CreateHubManagerSchema, HubManagerRefSchema } from "./hub-manager-schemas";
 import { addImplementerMember } from "./members";
 
@@ -25,7 +25,7 @@ async function findCallerHub(tx: Transaction, hubId: string, implementerId: stri
     columns: { id: true },
   });
   if (!callerHub) {
-    throw new AdminActionError("Hub not found");
+    throw new ActionError("Hub not found");
   }
   return callerHub;
 }
@@ -54,10 +54,10 @@ async function assertHubManagerEmailIsFree(tx: Transaction, email: string, imple
     return;
   }
   if (clashing.implementerId !== implementerId) {
-    throw new AdminActionError("This email belongs to another organisation's hub manager");
+    throw new ActionError("This email belongs to another organisation's hub manager");
   }
   const hubName = clashing.assignedHub?.hubName ?? "another hub";
-  throw new AdminActionError(
+  throw new ActionError(
     clashing.archivedAt
       ? `This email belongs to a hub manager archived from ${hubName}. Restore them there instead.`
       : `This email already belongs to a hub manager of ${hubName}`,
@@ -126,7 +126,7 @@ export async function archiveHubManager(
         )
         .returning({ coordinatorName: hubCoordinator.coordinatorName });
       if (!archivedManager) {
-        throw new AdminActionError(NOT_FOUND_MESSAGE);
+        throw new ActionError(NOT_FOUND_MESSAGE);
       }
 
       await removeHubAccess(tx, implementerId, parsed.hubManagerId);
@@ -165,10 +165,10 @@ export async function restoreHubManager(
           coordinatorEmail: hubCoordinator.coordinatorEmail,
         });
       if (!restoredManager) {
-        throw new AdminActionError(NOT_FOUND_MESSAGE);
+        throw new ActionError(NOT_FOUND_MESSAGE);
       }
       if (!restoredManager.coordinatorEmail) {
-        throw new AdminActionError("This hub manager has no email to sign in with");
+        throw new ActionError("This hub manager has no email to sign in with");
       }
 
       // A membership left from an archive outside the app would otherwise show the role twice.
