@@ -98,7 +98,9 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   undo(() => deleteTriageEvents(fixture.studentId));
   const fellowResponses: string[] = [];
   // A server action's request names it in this header. Its response is read on its way to the
-  // page, since the browser can discard a body before the test asks for it.
+  // page, since the browser can discard a body before the test asks for it. Saving also starts a
+  // read that is still in this handler when the form closes, so stop with `behavior: "wait"`: a
+  // navigation would cancel the request under it and its fulfill would throw.
   async function recordFellowResponses(route: Route) {
     if (!route.request().headers()["next-action"]) return route.fallback();
     const response = await route.fetch();
@@ -136,7 +138,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await page.getByRole("option", { name: "Warm handoff completed (same day)" }).click();
   await form.getByRole("button", { name: "Save triage" }).click();
   await expect(form).toBeHidden();
-  await page.unroute("**/*", recordFellowResponses);
+  await page.unrouteAll({ behavior: "wait" });
 
   await signInWithEmail(context, fixture.supervisorEmail);
   const requiresAction = page.locator("div.space-y-3", {
@@ -161,7 +163,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await chooseAction("Provided peer counselling");
   await form.getByRole("button", { name: "Save triage" }).click();
   await expect(form).toBeHidden();
-  await page.unroute("**/*", recordFellowResponses);
+  await page.unrouteAll({ behavior: "wait" });
   // Saving and reopening the referral returns the event, whose rows name the student; none of it
   // may carry the referred supervisor's personal details.
   const fellowBodies = fellowResponses.join("\n");
