@@ -103,10 +103,17 @@
         "hooks": ["useEffect", "useLayoutEffect", "useMemo", "useCallback"]
       }
     ],
-    "hooks-policy/no-form-reset-in-effect": "error"
+    "hooks-policy/no-form-reset-in-effect": "error",
+    "repo-policy/no-db-count-in-extras": "error"
   },
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
+    {
+      "files": ["app/**", "components/**"],
+      "rules": {
+        "repo-policy/no-default-tailwind-palette": "error"
+      }
+    },
     {
       "files": ["app/**", "lib/**"],
       "rules": {
@@ -116,7 +123,15 @@
     {
       "files": ["tests/**"],
       "rules": {
-        "typescript/unbound-method": "off"
+        "typescript/unbound-method": "off",
+        "repo-policy/no-module-mocks-in-tests": "error"
+      }
+    },
+    {
+      "files": ["tests/unit/**"],
+      "rules": {
+        "repo-policy/no-pool-end-in-unit-tests": "error",
+        "repo-policy/no-direct-env-mutation-in-tests": "error"
       }
     },
     {
@@ -142,5 +157,5 @@
       }
     }
   ],
-  "jsPlugins": ["./lint/hooks-policy.mjs"]
+  "jsPlugins": ["./lint/hooks-policy.mjs", "./lint/repo-policy.mjs"]
 }
