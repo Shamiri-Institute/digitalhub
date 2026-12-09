@@ -26,6 +26,7 @@ import {
   studentGroupTransferTrail,
   studentReportingNotes,
 } from "#/db/schema";
+import { actionFailure, ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { fetchSessionAttendances } from "#/lib/actions/session/session";
 import { requireHubRole, requireSchoolInHub } from "#/lib/auth/require-hub-role";
 import { objectId } from "#/lib/crypto";
@@ -55,7 +56,7 @@ async function requireStudentAccess(studentId: string, ...roles: StudentRole[]) 
       ? targetStudent?.assignedGroup?.leaderId === caller.profileId
       : targetStudent?.school?.hubId === caller.hubId;
   if (!targetStudent || !callerMayChangeStudent) {
-    throw new Error("Student not found");
+    throw new ActionError("Student not found");
   }
   return { caller, student: targetStudent };
 }
@@ -79,7 +80,7 @@ async function requireCallerAtSchool(
     columns: { id: true },
   });
   if (!ledGroup) {
-    throw new Error("School not found");
+    throw new ActionError("School not found");
   }
 }
 
@@ -91,7 +92,7 @@ async function requireSession(sessionId: string) {
     where: (s, { eq }) => eq(s.id, sessionId),
   });
   if (!session) {
-    throw new Error(`Intervention session ${sessionId} not found`);
+    throw new ActionError(`Intervention session ${sessionId} not found`);
   }
   return session;
 }
@@ -117,7 +118,7 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
 
     if (mode === "edit") {
       if (!id) {
-        throw new Error("Student id is required to edit a student");
+        throw new ActionError("Student id is required to edit a student");
       }
       const { student: studentToEdit } = await requireStudentAccess(id, ...STUDENT_WRITE_ROLES);
       if (
@@ -125,7 +126,7 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
         studentToEdit.admissionNumber &&
         admissionNumber !== studentToEdit.admissionNumber
       ) {
-        throw new Error("Only a hub coordinator can change a student's admission number.");
+        throw new ActionError("Only a hub coordinator can change a student's admission number.");
       }
       const updated = await db
         .update(student)
@@ -143,7 +144,7 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
         .where(eq(student.id, id))
         .returning({ id: student.id });
       if (updated.length === 0) {
-        throw new Error(`Student ${id} not found`);
+        throw new ActionError(`Student ${id} not found`);
       }
       refresh();
       return {
@@ -152,7 +153,7 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
       };
     }
     if (!assignedGroupId || !schoolId) {
-      throw new Error("A group and a school are required to add a student");
+      throw new ActionError("A group and a school are required to add a student");
     }
     await requireCallerAtSchool(caller, schoolId);
     const [group, schoolRow] = await Promise.all([
@@ -167,10 +168,10 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
       group?.schoolId === schoolId &&
       (caller.role !== ImplementerRole.FELLOW || group.leaderId === caller.profileId);
     if (!group || !callerMayUseGroup) {
-      throw new Error(`Group ${assignedGroupId} not found`);
+      throw new ActionError(`Group ${assignedGroupId} not found`);
     }
     if (!schoolRow) {
-      throw new Error(`School ${schoolId} not found`);
+      throw new ActionError(`School ${schoolId} not found`);
     }
 
     const [created] = await db
@@ -201,11 +202,7 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
       data: created,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not update student information.",
-    };
+    return actionFailure(err, "Sorry, could not update student information.");
   }
 }
 
@@ -228,7 +225,7 @@ export async function markStudentAttendance(
     }
 
     if (!id) {
-      throw new Error("Student id is required");
+      throw new ActionError("Student id is required");
     }
     await requireStudentAccess(id, ...STUDENT_WRITE_ROLES);
     const studentRow = await db.query.student.findFirst({
@@ -236,7 +233,7 @@ export async function markStudentAttendance(
       with: { assignedGroup: true },
     });
     if (!studentRow || studentRow.schoolId !== session.schoolId) {
-      throw new Error(`Student ${id} not found`);
+      throw new ActionError(`Student ${id} not found`);
     }
 
     if (!studentRow.assignedGroup) {
@@ -278,12 +275,7 @@ export async function markStudentAttendance(
       attendances: await fetchSessionAttendances(sessionId),
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message:
-        (err as Error)?.message ?? "Sorry, an error occurred while marking student attendance.",
-    };
+    return actionFailure(err, "Sorry, an error occurred while marking student attendance.");
   }
 }
 
@@ -325,7 +317,7 @@ export async function markManyStudentsAttendance(
               ),
             );
     if (studentsInCallerScope.length !== uniqueIds.length) {
-      throw new Error("Student not found");
+      throw new ActionError("Student not found");
     }
 
     const status = attendedFlag(attended);
@@ -351,7 +343,7 @@ export async function markManyStudentsAttendance(
 
       students.forEach((row) => {
         if (!row.assignedGroup) {
-          throw new Error(`${row.studentName} has not been assigned to a group.`);
+          throw new ActionError(`${row.studentName} has not been assigned to a group.`);
         }
 
         createRecords.push({
@@ -391,12 +383,7 @@ export async function markManyStudentsAttendance(
       attendances: await fetchSessionAttendances(sessionId),
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message:
-        (err as Error)?.message ?? "Sorry, an error occurred while marking student attendance.",
-    };
+    return actionFailure(err, "Sorry, an error occurred while marking student attendance.");
   }
 }
 
@@ -419,7 +406,7 @@ export async function dropoutStudent(data: z.infer<typeof DropoutStudentSchema>)
       .where(eq(student.id, studentId))
       .returning({ studentName: student.studentName });
     if (!result) {
-      throw new Error(`Student ${studentId} not found`);
+      throw new ActionError(`Student ${studentId} not found`);
     }
     refresh();
 
@@ -431,7 +418,7 @@ export async function dropoutStudent(data: z.infer<typeof DropoutStudentSchema>)
           : `${result.studentName} successfully un-dropped.`,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: `Something went wrong while trying to ${data.mode === "dropout" ? "drop out student" : "undo drop out"}`,
@@ -449,7 +436,7 @@ export async function archiveStudent(data: z.infer<typeof ArchiveStudentSchema>)
       .where(eq(student.id, studentId))
       .returning({ studentName: student.studentName });
     if (!result) {
-      throw new Error(`Student ${studentId} not found`);
+      throw new ActionError(`Student ${studentId} not found`);
     }
     refresh();
 
@@ -458,7 +445,7 @@ export async function archiveStudent(data: z.infer<typeof ArchiveStudentSchema>)
       message: `${result.studentName} has been archived.`,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong while trying to archive student.",
@@ -485,11 +472,7 @@ export async function submitStudentReportingNotes(
       message: "Successfully submitted reporting notes",
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not submit reporting notes.",
-    };
+    return actionFailure(err, "Sorry, could not submit reporting notes.");
   }
 }
 
@@ -533,10 +516,10 @@ export async function transferStudentToGroup(id: string, groupId: string) {
         ? targetGroup.leaderId === caller.profileId
         : targetGroup.school.hubId === caller.hubId);
     if (!callerMayUseGroup) {
-      throw new Error("Student or group not found");
+      throw new ActionError("Student or group not found");
     }
     if (targetGroup.archivedAt) {
-      throw new Error(`Group ${targetGroup.groupName} is archived.`);
+      throw new ActionError(`Group ${targetGroup.groupName} is archived.`);
     }
 
     const updated = await db.transaction(async (tx) => {
@@ -551,7 +534,7 @@ export async function transferStudentToGroup(id: string, groupId: string) {
         .where(eq(student.id, id))
         .returning({ studentName: student.studentName });
       if (!previous || !moved) {
-        throw new Error(`Student ${id} not found`);
+        throw new ActionError(`Student ${id} not found`);
       }
       // The group transfer history is built from this trail, as moveStudentToSchool records it.
       if (previous.assignedGroupId !== groupId) {
@@ -570,12 +553,7 @@ export async function transferStudentToGroup(id: string, groupId: string) {
       message: `Successfully transferred ${updated.studentName} to group ${targetGroup.groupName}`,
     };
   } catch (error) {
-    console.error(error);
-    return {
-      success: false,
-      message:
-        (error as Error)?.message ?? "Something went wrong while adding student to the group.",
-    };
+    return actionFailure(error, "Something went wrong while adding student to the group.");
   }
 }
 
@@ -607,7 +585,7 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
     const hubCoordinator = await currentHubCoordinator();
     const hubId = hubCoordinator?.profile?.assignedHubId;
     if (!hubId) {
-      throw new Error("You are not authorized to move students between schools.");
+      throw new ActionError("You are not authorized to move students between schools.");
     }
 
     const { studentId, schoolId, assignedGroupId } = MoveStudentToSchoolSchema.parse(data);
@@ -619,7 +597,7 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
     });
     // The target group is checked against the hub below; the student must come from it too.
     if (!studentRow || studentRow.school?.hubId !== hubId) {
-      throw new Error(`Student ${studentId} not found`);
+      throw new ActionError(`Student ${studentId} not found`);
     }
 
     if (studentRow.schoolId === schoolId) {
@@ -645,7 +623,7 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
       },
     });
     if (!group) {
-      throw new Error(`Group ${assignedGroupId} not found in the selected school`);
+      throw new ActionError(`Group ${assignedGroupId} not found in the selected school`);
     }
 
     await db.transaction(async (tx) => {
@@ -672,11 +650,6 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
       message: `Successfully moved ${studentRow.studentName} to ${group.school.schoolName} (${group.leader.fellowName} · ${group.groupName})`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message:
-        (err as Error)?.message ?? "Sorry, could not move the student to the selected school.",
-    };
+    return actionFailure(err, "Sorry, could not move the student to the selected school.");
   }
 }

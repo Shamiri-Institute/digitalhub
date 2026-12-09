@@ -14,6 +14,8 @@ import {
   studentAttendance,
 } from "#/db/schema";
 import { getActiveProjectId } from "#/lib/active-project-id";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
+import { captureHandledError } from "#/lib/capture-error";
 import { deleteObject, getPresignedUrl } from "#/lib/s3/s3.service";
 import {
   discardOrphanedUpload,
@@ -112,16 +114,16 @@ export async function getAttendanceDocument(
         session.user.activeMembership?.role !== ImplementerRole.HUB_COORDINATOR &&
         session.user.activeMembership?.role !== ImplementerRole.ADMIN)
     )
-      throw new Error("The session has not been authenticated");
+      throw new ActionError("The session has not been authenticated");
 
     const { sessionId, groupId } = filters;
     if (!sessionId?.trim() || !groupId?.trim())
-      throw new Error("A sessionId and groupId are required");
+      throw new ActionError("A sessionId and groupId are required");
 
     const role = session.user.activeMembership?.role;
     const identifier = session.user.activeMembership?.identifier;
 
-    if (role !== ImplementerRole.ADMIN && !identifier) throw new Error("Forbidden");
+    if (role !== ImplementerRole.ADMIN && !identifier) throw new ActionError("Forbidden");
 
     const scopeFilter = buildAttendanceScopeFilter(
       role,
@@ -129,7 +131,7 @@ export async function getAttendanceDocument(
       session.user.activeMembership?.implementerId,
       await getActiveProjectId(),
     );
-    if (!scopeFilter) throw new Error("Forbidden");
+    if (!scopeFilter) throw new ActionError("Forbidden");
 
     const [group] = await db
       .select({ id: interventionGroup.id })
@@ -137,7 +139,7 @@ export async function getAttendanceDocument(
       .where(and(eq(interventionGroup.id, groupId), scopeFilter))
       .limit(1);
 
-    if (!group) throw new Error("Forbidden");
+    if (!group) throw new ActionError("Forbidden");
 
     const doc = await db.query.attendanceDocuments.findFirst({
       where: (d, { and, eq, isNull }) =>
@@ -145,7 +147,7 @@ export async function getAttendanceDocument(
       orderBy: (d, { desc }) => desc(d.createdAt),
     });
 
-    if (!doc) throw new Error(NO_ATTENDANCE_DOCUMENT_MESSAGE);
+    if (!doc) throw new ActionError(NO_ATTENDANCE_DOCUMENT_MESSAGE);
 
     const presignedUrl = await getPresignedUrl(doc.link, "student-attendance");
 
@@ -164,11 +166,7 @@ export async function getAttendanceDocument(
     };
     return response;
   } catch (error: unknown) {
-    const response: ActionResponse<AttendanceDoc> = {
-      success: false,
-      message: error instanceof Error ? error.message : "Unknown error",
-    };
-    return response;
+    return actionFailure(error, "Sorry, could not load the attendance file.");
   }
 }
 
@@ -178,12 +176,12 @@ export async function createAttendanceDocument(
 ): Promise<ActionResponse> {
   try {
     const session = await getCurrentUserSession();
-    if (!session) throw new Error("The session has not been authenticated");
+    if (!session) throw new ActionError("The session has not been authenticated");
     if (!session.user.id || session.user.activeMembership?.role !== ImplementerRole.FELLOW)
-      throw new Error("The session has not been authenticated");
+      throw new ActionError("The session has not been authenticated");
 
     if (!payload.groupId || !payload.sessionId)
-      throw new Error("No groupId or sessionId was provided");
+      throw new ActionError("No groupId or sessionId was provided");
 
     const userId = session.user.id;
 
@@ -193,13 +191,13 @@ export async function createAttendanceDocument(
       key: payload.link,
     });
     if (claim?.bucket !== "student-attendance") {
-      throw new Error("Upload not authorized");
+      throw new ActionError("Upload not authorized");
     }
 
     const ctx = claim.context;
     if (ctx.groupId !== payload.groupId || ctx.sessionId !== payload.sessionId) {
       await discardOrphanedUpload(payload.link, "student-attendance");
-      throw new Error("Upload does not match authorized scope");
+      throw new ActionError("Upload does not match authorized scope");
     }
 
     const [markedStudentCount, verified] = await Promise.all([
@@ -216,14 +214,14 @@ export async function createAttendanceDocument(
 
     if (markedStudentCount < 2) {
       await discardOrphanedUpload(payload.link, "student-attendance");
-      throw new Error("At least 2 students must have attendance marked before uploading");
+      throw new ActionError("At least 2 students must have attendance marked before uploading");
     }
 
     if (verified.status === "not-found") {
-      throw new Error("Uploaded file not found");
+      throw new ActionError("Uploaded file not found");
     }
     if (verified.status === "error") {
-      throw new Error("Could not verify the uploaded file. Please try again.");
+      throw new ActionError("Could not verify the uploaded file. Please try again.");
     }
 
     const supersededLinks: string[] = [];
@@ -283,6 +281,7 @@ export async function createAttendanceDocument(
         .map((link) =>
           deleteObject({ Key: link }, "student-attendance").catch((error) => {
             console.error("Failed to delete superseded attendance file:", link, error);
+            captureHandledError(error, "student-attendance-file");
           }),
         ),
     );
@@ -301,10 +300,7 @@ export async function createAttendanceDocument(
         message: "Another upload for this session is in progress. Please try again.",
       };
     }
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Unknown error",
-    };
+    return actionFailure(error, "Sorry, could not save the attendance file.");
   }
 }
 
@@ -313,10 +309,10 @@ export async function deleteAttendanceFile(documentId: string): Promise<ActionRe
   try {
     const session = await getCurrentUserSession();
     if (!session?.user.id || session.user.activeMembership?.role !== ImplementerRole.FELLOW)
-      throw new Error("The session has not been authenticated");
+      throw new ActionError("The session has not been authenticated");
 
     const fellowId = session.user.activeMembership?.identifier;
-    if (!fellowId) throw new Error("Forbidden");
+    if (!fellowId) throw new ActionError("Forbidden");
 
     const doc = await db.query.attendanceDocuments.findFirst({
       where: (d, { and, eq, inArray }) =>
@@ -332,7 +328,7 @@ export async function deleteAttendanceFile(documentId: string): Promise<ActionRe
         ),
       columns: { id: true, link: true },
     });
-    if (!doc) throw new Error("Forbidden");
+    if (!doc) throw new ActionError("Forbidden");
 
     await db
       .update(attendanceDocuments)
@@ -343,6 +339,7 @@ export async function deleteAttendanceFile(documentId: string): Promise<ActionRe
       const link = doc.link;
       await deleteObject({ Key: link }, "student-attendance").catch((error) => {
         console.error("Failed to delete archived attendance file:", link, error);
+        captureHandledError(error, "student-attendance-file");
       });
     }
     const response: ActionResponse = {
@@ -351,14 +348,6 @@ export async function deleteAttendanceFile(documentId: string): Promise<ActionRe
     };
     return response;
   } catch (error: unknown) {
-    console.error(error);
-    const response: ActionResponse = {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Something went wrong deleting the attendance file",
-    };
-    return response;
+    return actionFailure(error, "Something went wrong deleting the attendance file");
   }
 }

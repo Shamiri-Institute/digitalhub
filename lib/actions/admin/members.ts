@@ -3,7 +3,7 @@ import { and, eq, ne, or, sql } from "drizzle-orm";
 import type { Transaction } from "#/db/client";
 import type { ImplementerRole } from "#/db/enums";
 import { implementerMember, user } from "#/db/schema";
-import { AdminActionError } from "./action-error";
+import { ActionError } from "#/lib/actions/action-error";
 
 // `email` must already be lowercase.
 export async function addImplementerMember(
@@ -22,7 +22,7 @@ export async function addImplementerMember(
     with: { memberships: { columns: { id: true }, limit: 1 } },
   });
   if (existingUser?.archivedAt) {
-    throw new AdminActionError("This user has been archived");
+    throw new ActionError("This user has been archived");
   }
 
   let userId = existingUser?.id;
@@ -69,9 +69,9 @@ export async function moveProfileLoginEmail(
   const profileUserIds = new Set(members.map((member) => member.userId));
   const [profileUserId] = profileUserIds;
   if (profileUserId === undefined) {
-    throw new Error(`${profile.name} has no user to sign in with`);
+    throw new ActionError(`${profile.name} has no user to sign in with`);
   }
-  const signsInForOthers = new Error(
+  const signsInForOthers = new ActionError(
     `${profile.name}'s sign-in is shared, so only an admin can change its email`,
   );
   if (profileUserIds.size > 1) {
@@ -99,7 +99,7 @@ export async function moveProfileLoginEmail(
     columns: { id: true },
   });
   if (emailOwner) {
-    throw new Error("A user with this email already exists");
+    throw new ActionError("A user with this email already exists");
   }
 
   const movedUsers = await tx

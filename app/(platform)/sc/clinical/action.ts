@@ -29,6 +29,7 @@ import {
   student,
   supervisor,
 } from "#/db/schema";
+import { ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { latestRisk } from "#/lib/actions/clinical/cases";
 import { objectId } from "#/lib/crypto";
 import { DISPLAY_DATE } from "#/lib/date-utils";
@@ -51,7 +52,7 @@ async function requireClinicalActor() {
   const role = session?.user.activeMembership?.role;
   const identifier = session?.user.activeMembership?.identifier;
   if (!userId || !identifier) {
-    throw new Error("Unauthorized");
+    throw new ActionError("Unauthorized");
   }
 
   if (role === ImplementerRole.SUPERVISOR) {
@@ -74,7 +75,7 @@ async function requireClinicalActor() {
     }
   }
 
-  throw new Error("Unauthorized");
+  throw new ActionError("Unauthorized");
 }
 
 /**
@@ -162,7 +163,7 @@ async function requireCaseSessionAccess(caseId: string, sessionId: string) {
     columns: { id: true, attendanceStatus: true },
   });
   if (!caseSession) {
-    throw new Error("Clinical session not found");
+    throw new ActionError("Clinical session not found");
   }
   return { ...access, caseSession };
 }
@@ -171,7 +172,7 @@ async function requireCaseSessionAccess(caseId: string, sessionId: string) {
 async function requireSupervisorCaseAccess(caseId: string) {
   const access = await requireCaseAccess(caseId);
   if (access.actor.role !== ImplementerRole.SUPERVISOR) {
-    throw new Error("Only a supervisor can do this");
+    throw new ActionError("Only a supervisor can do this");
   }
   return access;
 }
@@ -349,7 +350,7 @@ export async function updateClinicalSessionAttendance(
       message: "Attendance updated successfully",
     };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Failed to update attendance",
@@ -381,7 +382,7 @@ export async function referClinicalCaseToSupervisor(data: {
     refresh();
     return referred ? { success: true } : { success: false, message: TERMINATED_CASE_REFERRAL };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false };
   }
 }
@@ -519,7 +520,7 @@ async function initialReferrerId(
           columns: { id: true },
         }));
       if (!referrer) {
-        throw new Error("Select the fellow who made first contact");
+        throw new ActionError("Select the fellow who made first contact");
       }
       return referrer.id;
     }
@@ -532,7 +533,7 @@ async function initialReferrerId(
           columns: { id: true },
         }));
       if (!referrer) {
-        throw new Error("Select the supervisor who made first contact");
+        throw new ActionError("Select the supervisor who made first contact");
       }
       return referrer.id;
     }
@@ -570,21 +571,21 @@ export async function createStudentClinicalCase(data: {
     const actor = await requireClinicalActor();
     const { hubId } = actor;
     if (!hubId) {
-      throw new Error("You have no assigned hub");
+      throw new ActionError("You have no assigned hub");
     }
     const school = await db.query.school.findFirst({
       where: (s, { and, eq }) => and(eq(s.id, data.schoolId), eq(s.hubId, hubId)),
       columns: { id: true },
     });
     if (!school) {
-      throw new Error("School not found in your hub");
+      throw new ActionError("School not found in your hub");
     }
     const flaggedSession = await db.query.interventionSession.findFirst({
       where: (s, { and, eq }) => and(eq(s.id, data.sessionId), eq(s.schoolId, school.id)),
       columns: { id: true },
     });
     if (!flaggedSession) {
-      throw new Error("Session not found in the selected school");
+      throw new ActionError("Session not found in the selected school");
     }
     const initialReferredFrom = await initialReferrerId(data, hubId);
     if (data.studentId) {
@@ -594,7 +595,7 @@ export async function createStudentClinicalCase(data: {
         columns: { id: true },
       });
       if (!existing) {
-        throw new Error("Student not found in the selected school");
+        throw new ActionError("Student not found in the selected school");
       }
     }
 
@@ -664,7 +665,7 @@ export async function createStudentClinicalCase(data: {
     refresh();
     return { success: true, message: "Clinical case created successfully" };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Something went wrong, please try again",
@@ -716,7 +717,7 @@ export async function createTreatmentPlan(
     refresh();
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false };
   }
 }
@@ -760,7 +761,7 @@ export async function updateStudentInfo(data: EditStudentInfoFormValues) {
       message: "Student information updated successfully",
     };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Failed to update student information",
@@ -807,7 +808,7 @@ export async function updateClinicalCasePresentingIssues(data: {
     refresh();
     return { success: true, message: null };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false, message: "Failed to update presenting issues" };
   }
 }
@@ -821,7 +822,7 @@ export async function terminateClinicalCase(data: {
   try {
     const { actor, caseSession } = await requireCaseSessionAccess(data.caseId, data.sessionId);
     if (caseSession.attendanceStatus !== true) {
-      throw new Error("A case is terminated at a session the student attended");
+      throw new ActionError("A case is terminated at a session the student attended");
     }
 
     await db.transaction(async (tx) => {
@@ -836,7 +837,7 @@ export async function terminateClinicalCase(data: {
         )
         .returning({ id: clinicalScreeningInfo.id });
       if (!terminated) {
-        throw new Error("The case is already terminated");
+        throw new ActionError("The case is already terminated");
       }
 
       const termination = requireUpdated(
@@ -859,7 +860,7 @@ export async function terminateClinicalCase(data: {
     refresh();
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false };
   }
 }
@@ -868,11 +869,11 @@ export async function unterminateClinicalCase(data: { caseId: string; reason: st
   try {
     const { actor } = await requireCaseAccess(data.caseId);
     if (actor.role !== ImplementerRole.CLINICAL_LEAD) {
-      throw new Error("You are not authorized to un-terminate this case");
+      throw new ActionError("You are not authorized to un-terminate this case");
     }
     const reason = data.reason.trim();
     if (!reason) {
-      throw new Error("Reopening a case needs a reason");
+      throw new ActionError("Reopening a case needs a reason");
     }
 
     await db.transaction(async (tx) => {
@@ -887,7 +888,7 @@ export async function unterminateClinicalCase(data: { caseId: string; reason: st
         )
         .returning({ id: clinicalScreeningInfo.id });
       if (!reopened) {
-        throw new Error("The case is not terminated");
+        throw new ActionError("The case is not terminated");
       }
 
       const [termination] = await tx
@@ -914,7 +915,7 @@ export async function unterminateClinicalCase(data: { caseId: string; reason: st
     refresh();
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false };
   }
 }
@@ -949,10 +950,10 @@ export async function createClinicalCaseNotes(data: {
       data.sessionId,
     );
     if (clinicalCase.caseStatus === caseStatusOptions.Terminated) {
-      throw new Error("The case is terminated");
+      throw new ActionError("The case is terminated");
     }
     if (caseSession.attendanceStatus !== true) {
-      throw new Error("Case notes need a session the student attended");
+      throw new ActionError("Case notes need a session the student attended");
     }
 
     await db.insert(clinicalCaseNotes).values({
@@ -974,7 +975,7 @@ export async function createClinicalCaseNotes(data: {
     refresh();
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false };
   }
 }
@@ -991,7 +992,7 @@ export async function updateClinicalCaseAttendance(data: {
       throw new Error("Unknown clinical session");
     }
     if (data.session.startsWith("F") && clinicalCase.caseStatus !== caseStatusOptions.FollowUp) {
-      throw new Error("Follow-up sessions need a case in follow-up");
+      throw new ActionError("Follow-up sessions need a case in follow-up");
     }
     if (data.attendanceStatus && (await attendedSessionExists(data.caseId, data.session))) {
       return { error: `${data.session} is already attended on this case` };
@@ -1012,7 +1013,7 @@ export async function updateClinicalCaseAttendance(data: {
     if (isUniqueViolation(error)) {
       return { error: "This session is already marked for that date" };
     }
-    console.error(error);
+    reportUnexpected(error);
     return { error: "Something went wrong" };
   }
 }
@@ -1049,7 +1050,7 @@ export async function referClinicalCaseToClinicalLead(data: {
     refresh();
     return referred ? { success: true } : { success: false, message: TERMINATED_CASE_REFERRAL };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false };
   }
 }
@@ -1059,7 +1060,7 @@ export type CaseReferredToMe = Awaited<ReturnType<typeof getCasesReferredToMe>>[
 async function requireClinicalLeadActor() {
   const actor = await requireClinicalActor();
   if (actor.role !== ImplementerRole.CLINICAL_LEAD) {
-    throw new Error("Only a clinical lead can review cases");
+    throw new ActionError("Only a clinical lead can review cases");
   }
   return actor;
 }
@@ -1109,7 +1110,7 @@ export async function markClinicalCaseReviewed(reviewId: string) {
     refresh();
     return { success: true, message: null };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false, message: "Failed to mark the case reviewed" };
   }
 }
@@ -1186,20 +1187,21 @@ async function answerReferral(caseId: string, decision: "Approved" | "Declined")
       ? { ...closeReferral, ...takeCase, acceptCase: true, referralStatus: null }
       : { ...closeReferral, acceptCase: false, referralStatus: decision };
   await db.transaction(async (tx) => {
-    requireUpdated(
-      await tx
-        .update(clinicalScreeningInfo)
-        .set(caseChanges)
-        .where(
-          and(
-            eq(clinicalScreeningInfo.id, caseId),
-            eq(pendingRecipientColumn, recipient.profileId),
-            eq(clinicalScreeningInfo.acceptCase, false),
-          ),
-        )
-        .returning({ id: clinicalScreeningInfo.id }),
-      "Clinical case",
-    );
+    const [answered] = await tx
+      .update(clinicalScreeningInfo)
+      .set(caseChanges)
+      .where(
+        and(
+          eq(clinicalScreeningInfo.id, caseId),
+          eq(pendingRecipientColumn, recipient.profileId),
+          eq(clinicalScreeningInfo.acceptCase, false),
+        ),
+      )
+      .returning({ id: clinicalScreeningInfo.id });
+    // An answered or withdrawn referral is expected, so it is not reported.
+    if (!answered) {
+      throw new ActionError("Clinical case not found");
+    }
     const trail = await latestTransferTrail(tx, caseId);
     await tx
       .update(clinicalCaseTransferTrail)
@@ -1214,7 +1216,7 @@ export async function acceptReferredClinicalCase(caseId: string) {
     await answerReferral(caseId, "Approved");
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false, error: "Something went wrong" };
   }
 }
@@ -1224,7 +1226,7 @@ export async function rejectReferredClinicalCase(caseId: string) {
     await answerReferral(caseId, "Declined");
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false, error: "Something went wrong" };
   }
 }
@@ -1244,7 +1246,7 @@ export async function flagClinicalCaseForFollowUp(data: { caseId: string; reason
     refresh();
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false, error: "Something went wrong" };
   }
 }
@@ -1263,13 +1265,13 @@ export async function triggerCaseStatusToFollowup(data: { caseId: string }) {
       )
       .returning({ id: clinicalScreeningInfo.id });
     if (!movedToFollowUp) {
-      throw new Error("Only an active case can move to follow-up");
+      throw new ActionError("Only an active case can move to follow-up");
     }
 
     refresh();
     return { success: true };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false };
   }
 }

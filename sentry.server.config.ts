@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 
+import { redactDatabaseErrors } from "./lib/sentry-redact";
 import { dataCollection } from "./sentry.shared";
 
 Sentry.init({
@@ -10,4 +11,6 @@ Sentry.init({
   debug: false,
 
   dataCollection,
+
+  beforeSend: redactDatabaseErrors,
 });
