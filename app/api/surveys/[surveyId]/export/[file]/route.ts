@@ -1,5 +1,5 @@
 import { ImplementerRole } from "#/db/enums";
-import { requireSurveyScope } from "#/lib/auth/admin-access";
+import { requireSurveyReadScope } from "#/lib/auth/admin-access";
 import {
   ForbiddenRoleError,
   requireAuthRole,
@@ -26,7 +26,7 @@ export async function GET(
   }
   try {
     await requireAuthRole(ImplementerRole.ADMIN);
-    const scope = await requireSurveyScope();
+    const scope = await requireSurveyReadScope();
     const { surveyId, file } = await params;
     if (!isSurveyExportFile(file)) {
       return new Response("Not found", { status: 404 });
