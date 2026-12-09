@@ -109,7 +109,7 @@ export async function voidQuestionnaire(
 /** For the print form, when it opens: the hubs the caller may print for, from their session. */
 export async function listPrintableHubs(): Promise<ActionResponse<PrintableHubs>> {
   try {
-    const viewer = await requireSurveyViewer();
+    const viewer = await requireSurveyViewer("read");
     return { success: true, message: "", data: await fetchPrintableHubs(viewer) };
   } catch (error) {
     return failure(error, "Sorry, could not load the hubs.");
@@ -121,7 +121,7 @@ export async function listPrintableStudents(
   data: z.infer<typeof ListPrintableStudentsSchema>,
 ): Promise<ActionResponse<PrintableStudents>> {
   try {
-    const viewer = await requireSurveyViewer();
+    const viewer = await requireSurveyViewer("read");
     const input = ListPrintableStudentsSchema.safeParse(data);
     if (!input.success) {
       return invalid(input.error);

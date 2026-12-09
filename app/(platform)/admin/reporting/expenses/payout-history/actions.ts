@@ -12,7 +12,11 @@ import {
   payoutStatements,
   supervisor,
 } from "#/db/schema";
-import { requirePayoutScope } from "#/lib/auth/admin-access";
+import {
+  CLOSED_PROJECT_MESSAGE,
+  isCurrentProject,
+  requirePayoutScope,
+} from "#/lib/auth/admin-access";
 import { implementerHubsInProject } from "#/lib/auth/require-hub-role";
 
 export type ImplementerPayoutHistoryType = Awaited<
@@ -97,6 +101,9 @@ export async function loadImplementerPayoutHistory() {
 export async function triggerPayoutAction() {
   const { implementerId: adminImplementerId, projectId: adminProjectId } =
     await requirePayoutScope();
+  if (!(await isCurrentProject(adminProjectId))) {
+    return { success: false, message: CLOSED_PROJECT_MESSAGE };
+  }
   const implementerHubIds = implementerHubsInProject(adminImplementerId, adminProjectId);
   const currentTime = new Date();
 
@@ -216,6 +223,9 @@ export async function confirmPayoutAction(executedAt: Date) {
     implementerId: adminImplementerId,
     projectId: adminProjectId,
   } = await requirePayoutScope();
+  if (!(await isCurrentProject(adminProjectId))) {
+    return { success: false, message: CLOSED_PROJECT_MESSAGE };
+  }
   const implementerHubIds = implementerHubsInProject(adminImplementerId, adminProjectId);
   const currentTime = new Date();
 

@@ -2,10 +2,11 @@ import type { Page } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { plainAdminEmail } from "#/db/seed/fixtures";
+import { ImplementerRole } from "#/db/enums";
+import { plainAdminEmail, superAdminEmail } from "#/db/seed/fixtures";
 import { fellow, hub, interventionSession, school, sessionName, user } from "#/db/schema";
 import { objectId } from "#/lib/crypto";
-import { createProjectWithHub } from "#/tests/access-helpers";
+import { createProjectWithHub, createSuperAdminCopy } from "#/tests/access-helpers";
 import { expect, test } from "#/tests/fixtures";
 import { createAdminCopy, required, signInWithEmail, uniqueSuffix } from "#/tests/helpers";
 import { getUrl, rowWithCell, scheduleUrl } from "#/tests/pages/helpers";
@@ -188,4 +189,50 @@ test("an admin cannot switch to a project that no longer holds a hub of their im
   await page.reload();
   await expect(headerButton(page, activeProject.name)).toBeVisible();
   await expect(headerButton(page, otherProject.projectName)).toHaveCount(0);
+});
+
+test("a super admin cannot change a hub in a project that is not the current one", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const seededSuperAdmin = await db.query.user.findFirst({
+    where: (u, { eq }) => eq(u.email, superAdminEmail),
+    columns: {},
+    with: {
+      memberships: {
+        where: (m, { eq }) => eq(m.role, ImplementerRole.ADMIN),
+        columns: { implementerId: true },
+      },
+    },
+  });
+  const superAdminImplementerId = seededSuperAdmin?.memberships[0]?.implementerId;
+  required(superAdminImplementerId, `${superAdminEmail} with an ADMIN membership`);
+  const pastProject = await createProjectWithHub(superAdminImplementerId);
+  undo(pastProject.remove);
+  await db.insert(sessionName).values({
+    hubId: pastProject.hubId,
+    sessionName: "s1",
+    sessionLabel: "Session 1",
+    sessionType: "INTERVENTION",
+    amount: 1500,
+  });
+  undo(() => db.delete(sessionName).where(eq(sessionName.hubId, pastProject.hubId)));
+  const admin = await createSuperAdminCopy(pastProject.projectId);
+  undo(admin.remove);
+
+  await signInWithEmail(context, admin.email);
+  await page.goto(getUrl(`/admin/hubs/${pastProject.hubId}/settings`));
+  await page.getByLabel("Hub name").fill(`${pastProject.hubName} renamed`);
+  await page.getByLabel("s1 amount").fill("1800");
+  await page.getByRole("button", { name: "Review and save" }).click();
+  await page
+    .getByRole("dialog", { name: "Save changes to hub?" })
+    .getByRole("button", { name: "Save changes" })
+    .click();
+  await expect(page.getByText("This project is closed").first()).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel("Hub name")).toHaveValue(pastProject.hubName);
+  await expect(page.getByLabel("s1 amount")).toHaveValue("1500");
 });

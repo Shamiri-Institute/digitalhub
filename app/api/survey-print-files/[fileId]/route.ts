@@ -8,7 +8,7 @@ import { printFileDownloadUrl } from "#/lib/survey/print-files";
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ fileId: string }> }) {
   try {
-    const viewer = await requireSurveyViewer();
+    const viewer = await requireSurveyViewer("read");
     const url = await printFileDownloadUrl(viewer, (await params).fileId);
     if (!url) {
       return new Response("Not found", { status: 404 });

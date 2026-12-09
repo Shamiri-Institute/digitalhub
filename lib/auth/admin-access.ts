@@ -6,6 +6,7 @@ import { db } from "#/db/client";
 import { AdminTeam, ImplementerRole } from "#/db/enums";
 import { hub, implementerMember } from "#/db/schema";
 import { getActiveProjectId } from "#/lib/active-project-id";
+import { getDefaultProjectId } from "#/lib/default-project-id";
 import { ForbiddenRoleError, requireAuthRole } from "#/lib/auth/require-auth-role";
 
 /**
@@ -61,6 +62,13 @@ export const payoutScope = cache(() => teamScope(canManagePayouts));
 
 /** For server actions: the survey scope, or a ForbiddenRoleError the action reports. */
 export async function requireSurveyScope() {
+  const scope = await requireSurveyReadScope();
+  await requireCurrentProject(scope.projectId);
+  return scope;
+}
+
+/** For reads that stay open in past projects, such as downloading a print file. */
+export async function requireSurveyReadScope() {
   const scope = await surveyScope();
   if (!scope) {
     throw new ForbiddenRoleError(
@@ -78,6 +86,20 @@ export async function requirePayoutScope() {
     );
   }
   return scope;
+}
+
+export const CLOSED_PROJECT_MESSAGE =
+  "This project is closed, so it can't be changed. Switch to the current project to make changes.";
+
+/** Writes go only to the current (default) project; once a phase ends, its data is read-only. */
+export async function isCurrentProject(projectId: string) {
+  return projectId === (await getDefaultProjectId());
+}
+
+export async function requireCurrentProject(projectId: string) {
+  if (!(await isCurrentProject(projectId))) {
+    throw new ForbiddenRoleError(CLOSED_PROJECT_MESSAGE);
+  }
 }
 
 export function projectsAdministeredBy(userId: string) {
