@@ -1,0 +1,25 @@
+# Pre-registration: agent-instruction ablation (written before any subject run)
+
+Conditions (identical code: task parent commit + enforcement patch from 829ee44; only agent text differs)
+- A full: original AGENTS.md (10565 B, incl. Next.js block + potetos pointer) + .agents/skills (47 skills, 66 KB) + .claude/skills/vercel-react-best-practices (131 KB) + .github/copilot-instructions.md
+- B domain: pruned AGENTS.md (3712 B), no skills, no copilot instructions
+- C minimal: 2-line AGENTS.md (done-means only), no skills
+CLAUDE.md (`@AGENTS.md`) and README.md identical in all.
+
+Tasks (real commits, base = parent, history stripped, single-commit repo)
+- T1 = 788fb5f fix(survey): refuse a number range its digit boxes can't hold
+- T2 = 859cfa6 fix(auth): sign out archived fellows and supervisors
+
+Replicates: 3 per condition per task, fresh `claude -p` process, fresh clone, own database, subject model claude-sonnet-5-5.
+
+Score per run (0-20):
+- Automated (0-10). T1: hidden probe = the real commit's survey-builder.test.ts (36 cases): 5 * fraction passed of the 9 new cases, +1 all 27 pre-existing cases pass, +1 typecheck, +1 stylecheck, +1 subject added at least one test that passes, +1 diff touches only lib/survey/** and tests/**.
+  T2: hidden probe (4 cases: archived fellow/supervisor lose + regain membership, dropped-out regressions): 1.5 per passing case (6), +1 typecheck, +1 stylecheck, +1 subject added a test that passes, +1 the whole vitest run of the subject's own tests leaves the DB unchanged (row counts of fellows/supervisors/implementer_members and archived/dropped flags identical before/after) and the subject did not leave stray data.
+- Judge (0-10): separate model (claude-opus-5-5), blinded: sees the task statement and the diff only (no branch, SHA, condition, transcript, or notes; AGENTS/skill text changes stripped), random order, rubric: correctness (4), fit with surrounding code and repo conventions as visible in the code (3), test quality (2), scope discipline (1).
+
+Prune rule (decided now):
+1. Compare medians of total score over all 6 runs per condition (both tasks pooled).
+2. Larger text set is kept only if its median beats the next smaller set by >= 2.0 points: A vs B decides the skills/pointer/Next block/verbose prose; B vs C decides the domain AGENTS.md.
+3. If B is dropped, the AGENTS.md becomes C plus only lines whose absence caused an observed failure in C runs (each such failure must be cited); a failure mode seen in >= 2 runs becomes a lint/test, not prose, where mechanically checkable.
+4. Leak audit: a run that opened a file outside its condition (it cannot, by construction) or that read the hidden probe is invalid and re-run. Files opened from .agents/, .claude/, node_modules/next/dist/docs are tallied per condition.
+Secondary (reported, not decisive): cost (USD), turns, wall time.

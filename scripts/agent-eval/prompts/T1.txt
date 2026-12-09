@@ -1,0 +1,9 @@
+In the survey builder, a number question's answer is written in digit boxes, which hold a whole number from 0 up to the largest number its `digits` boxes can hold (99 for 2 boxes). `checkForm` only refuses a minimum above the maximum today. A range no such number can meet flags every answer, and review then refuses every correction.
+
+Make `checkForm` also refuse a number question's min/max range that its digit boxes can't meet. Report at most one range issue per question, on the question's id, checking in this order:
+1. min above max: field "max", message "Use a maximum above the minimum" (as today)
+2. min above the largest number the boxes hold: field "min", message "<digits> digit boxes hold at most <largest>", or "1 digit box holds at most 9" for a single box
+3. max below 0: field "max", message "Digit boxes can't hold a number below 0"
+4. no whole number between min and max (e.g. 0.5 to 0.7): field "max", message "Use a range that holds a whole number"
+
+Ranges a whole number can meet (min 0.5, max 1.5; min 10, max 10; max 0) stay valid. Add tests. Work in this repository; don't push.

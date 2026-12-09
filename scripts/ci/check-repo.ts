@@ -16,8 +16,9 @@ const tracked = execFileSync("git", ["ls-files", "--cached", "--others", "--excl
   .split("\n")
   .filter((file) => file && existsSync(path.join(root, file)));
 
-// The agent instructions stay short enough to be read in full; what a check can catch goes in a check.
-const AGENTS_MD_BUDGET_BYTES = 6000;
+// An ablation (2026-12) found no task where a longer AGENTS.md beat this one; grow it only with
+// evidence that the new text changes outcomes, and put what a check can catch in a check.
+const AGENTS_MD_BUDGET_BYTES = 1024;
 
 function stylesheets() {
   return tracked
@@ -54,7 +55,7 @@ function agentInstructions() {
   const bytes = Buffer.byteLength(text);
   if (bytes > AGENTS_MD_BUDGET_BYTES) {
     problems.push(
-      `AGENTS.md is ${bytes} bytes, over its ${AGENTS_MD_BUDGET_BYTES}: turn a rule into a lint, test or type instead of adding prose`,
+      `AGENTS.md is ${bytes} bytes, over its ${AGENTS_MD_BUDGET_BYTES}: turn a rule into a lint, test, type or hook instead of adding prose`,
     );
   }
   // A path the instructions name must exist, so they cannot drift from the tree.

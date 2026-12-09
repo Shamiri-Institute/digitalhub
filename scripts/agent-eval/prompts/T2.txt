@@ -1,0 +1,3 @@
+Archived fellows and supervisors (their `archivedAt` is set) can still sign in and act through their membership. A fellow or supervisor who drops out already loses access while keeping their membership, so undoing the dropout gives access back. Treat archiving the same way: while a fellow's or supervisor's profile is archived they lose access through that membership, and unarchiving gives it back. Archiving happens outside the app.
+
+Fix it and add a test that covers it. Work in this repository; don't push.
