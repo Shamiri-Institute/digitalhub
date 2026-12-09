@@ -69,9 +69,9 @@ export async function moveProfileLoginEmail(
   const profileUserIds = new Set(members.map((member) => member.userId));
   const [profileUserId] = profileUserIds;
   if (profileUserId === undefined) {
-    throw new Error(`${profile.name} has no user to sign in with`);
+    throw new ActionError(`${profile.name} has no user to sign in with`);
   }
-  const signsInForOthers = new Error(
+  const signsInForOthers = new ActionError(
     `${profile.name}'s sign-in is shared, so only an admin can change its email`,
   );
   if (profileUserIds.size > 1) {
@@ -99,7 +99,7 @@ export async function moveProfileLoginEmail(
     columns: { id: true },
   });
   if (emailOwner) {
-    throw new Error("A user with this email already exists");
+    throw new ActionError("A user with this email already exists");
   }
 
   const movedUsers = await tx

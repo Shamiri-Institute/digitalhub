@@ -4,6 +4,7 @@ import { cache } from "react";
 import { db, type Transaction } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { fellow, hub, interventionGroup, school, supervisor } from "#/db/schema";
+import { ActionError } from "#/lib/actions/action-error";
 import { getActiveProjectId } from "#/lib/active-project-id";
 import { ForbiddenRoleError, NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
 
@@ -92,7 +93,9 @@ export async function requireFellowsMayLeadGroups(tx: Transaction, fellowIds: st
           .for("share");
   const droppedOutFellow = leaders.find((leader) => leader.droppedOut === true);
   if (droppedOutFellow) {
-    throw new Error(`${droppedOutFellow.fellowName} has dropped out, so they cannot lead a group.`);
+    throw new ActionError(
+      `${droppedOutFellow.fellowName} has dropped out, so they cannot lead a group.`,
+    );
   }
 }
 

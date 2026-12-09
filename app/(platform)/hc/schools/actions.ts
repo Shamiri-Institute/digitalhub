@@ -3,7 +3,7 @@
 import { format } from "date-fns";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { eq, sql } from "drizzle-orm";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
@@ -18,6 +18,7 @@ import {
   weeklyHubReport,
 } from "#/db/schema";
 import { fetchSchoolsTableRows } from "#/components/common/schools/queries";
+import { actionFailure, ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import {
   requireFellowsMayLeadGroups,
   requireHubRole,
@@ -174,7 +175,7 @@ export async function dropoutSchool(schoolId: string, dropoutReason: string) {
       data: result,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong while trying to drop out the school",
@@ -200,7 +201,7 @@ export async function undoDropoutSchool(schoolId: string) {
       data: result,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong while trying to update school drop out status",
@@ -225,7 +226,7 @@ export async function submitWeeklyHubReport(data: z.infer<typeof WeeklyHubReport
       message: "Successfully submitted the weekly report",
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return { success: false, message: "Something went wrong" };
   }
 }
@@ -383,7 +384,7 @@ export async function editSchoolInformation(
       .where(eq(school.id, schoolId))
       .returning({ schoolName: school.schoolName });
     if (!updated) {
-      throw new Error(`School ${schoolId} not found`);
+      throw new ActionError(`School ${schoolId} not found`);
     }
     refresh();
     return {
@@ -391,11 +392,7 @@ export async function editSchoolInformation(
       message: `Successfully updated school information for ${updated.schoolName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not update the school details",
-    };
+    return actionFailure(err, "Sorry, could not update the school details");
   }
 }
 
@@ -425,10 +422,10 @@ export async function assignSchoolPointSupervisor(
       columns: { supervisorName: true, droppedOut: true },
     });
     if (!supervisorInCoordinatorHub) {
-      throw new Error("Supervisor not found");
+      throw new ActionError("Supervisor not found");
     }
     if (supervisorInCoordinatorHub.droppedOut) {
-      throw new Error(
+      throw new ActionError(
         `${supervisorInCoordinatorHub.supervisorName} has dropped out, so they cannot be assigned.`,
       );
     }
@@ -439,7 +436,7 @@ export async function assignSchoolPointSupervisor(
       .where(eq(school.id, schoolId))
       .returning({ schoolName: school.schoolName });
     if (!updated) {
-      throw new Error(`School ${schoolId} not found`);
+      throw new ActionError(`School ${schoolId} not found`);
     }
     refresh();
     return {
@@ -447,11 +444,7 @@ export async function assignSchoolPointSupervisor(
       message: `Successfully updated point supervisor for ${updated.schoolName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not assign the school point supervisor",
-    };
+    return actionFailure(err, "Sorry, could not assign the school point supervisor");
   }
 }
 
@@ -459,7 +452,7 @@ export async function addSchool(data: z.infer<typeof AddSchoolSchema>) {
   try {
     const hubCoordinator = await currentHubCoordinator();
     if (!hubCoordinator) {
-      throw new Error("User not authorized to perform this function");
+      throw new ActionError("User not authorized to perform this function");
     }
 
     const hubId = hubCoordinator.profile?.assignedHubId;
@@ -617,11 +610,6 @@ export async function addSchool(data: z.infer<typeof AddSchoolSchema>) {
     refresh();
     return result;
   } catch (error) {
-    unstable_rethrow(error);
-    console.error("Error adding school:", error);
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Failed to add school",
-    };
+    return actionFailure(error, "Failed to add school");
   }
 }

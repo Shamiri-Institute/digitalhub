@@ -7,6 +7,7 @@ import type { WeeklyEvaluationFormValues } from "#/components/common/fellow-repo
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { weeklyFellowRatings } from "#/db/schema";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { fellowsInCallerScope, requireHubRole } from "#/lib/auth/require-hub-role";
 import { requireEvaluationEditable } from "#/lib/evaluation-edit-window";
 
@@ -31,7 +32,7 @@ export const updateWeeklyEvaluation = async (
       columns: { createdAt: true },
     });
     if (!saved) {
-      throw new Error(`Weekly evaluation ${evaluationId} not found`);
+      throw new ActionError(`Weekly evaluation ${evaluationId} not found`);
     }
     requireEvaluationEditable(saved, new Date());
 
@@ -55,7 +56,7 @@ export const updateWeeklyEvaluation = async (
       )
       .returning({ id: weeklyFellowRatings.id });
     if (updated.length === 0) {
-      throw new Error(`Weekly evaluation ${evaluationId} not found`);
+      throw new ActionError(`Weekly evaluation ${evaluationId} not found`);
     }
 
     refresh();
@@ -64,10 +65,6 @@ export const updateWeeklyEvaluation = async (
       message: "Weekly evaluation updated successfully",
     };
   } catch (error) {
-    console.error(error);
-    return {
-      success: false,
-      message: (error as Error)?.message ?? "Something went wrong",
-    };
+    return actionFailure(error, "Something went wrong");
   }
 };

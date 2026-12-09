@@ -8,6 +8,7 @@ import { MarkAttendanceSchema } from "#/app/(platform)/hc/schemas";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { supervisor, supervisorAttendance } from "#/db/schema";
+import { actionFailure, ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { requireHubRole } from "#/lib/auth/require-hub-role";
 
 async function upsertSupervisorAttendances(
@@ -36,18 +37,18 @@ async function upsertSupervisorAttendances(
           ),
   ]);
   if (!session || session.hubId !== coordinator.hubId) {
-    throw new Error(`Intervention session ${sessionId} not found`);
+    throw new ActionError(`Intervention session ${sessionId} not found`);
   }
   if (!session.occurred) {
-    throw new Error("This session has not occurred yet.");
+    throw new ActionError("This session has not occurred yet.");
   }
   if (!session.projectId) {
-    throw new Error(
+    throw new ActionError(
       "Session has no project. Ensure the session is linked to a hub with a project.",
     );
   }
   if (supervisorsInHub.length !== uniqueSupervisorIds.length) {
-    throw new Error("Supervisor not found in your hub");
+    throw new ActionError("Supervisor not found in your hub");
   }
 
   const attendanceStatus = attended === "attended" ? true : attended === "missed" ? false : null;
@@ -84,7 +85,7 @@ async function upsertSupervisorAttendances(
 export async function markSupervisorAttendance(data: z.infer<typeof MarkAttendanceSchema>) {
   try {
     if (!data.id) {
-      throw new Error("Supervisor id is required");
+      throw new ActionError("Supervisor id is required");
     }
     const [marked] = await upsertSupervisorAttendances([data.id], data);
     refresh();
@@ -93,11 +94,7 @@ export async function markSupervisorAttendance(data: z.infer<typeof MarkAttendan
       message: `Successfully marked attendance for ${marked?.supervisorName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not mark supervisor attendance.",
-    };
+    return actionFailure(err, "Sorry, could not mark supervisor attendance.");
   }
 }
 
@@ -113,7 +110,7 @@ export async function markManySupervisorAttendance(
       message: `Successfully marked attendances for ${ids.length} supervisors.`,
     };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Something went wrong while updating supervisor attendance",

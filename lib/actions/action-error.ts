@@ -7,9 +7,9 @@ import {
   UnauthenticatedError,
 } from "#/lib/auth/require-auth-role";
 import { captureHandledError } from "#/lib/capture-error";
+import { ActionError } from "#/lib/errors";
 
-/** An expected failure whose message is safe to show the user. Not reported to Sentry. */
-export class ActionError extends Error {}
+export { ActionError };
 
 function isExpected(error: unknown): error is Error {
   return (
