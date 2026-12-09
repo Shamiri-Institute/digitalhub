@@ -104,3 +104,20 @@ tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks
     },
   ],
 });
+
+tester.run("repo-policy/no-revalidate-path", plugin.rules["no-revalidate-path"], {
+  valid: [
+    `import { refresh } from "next/cache";`,
+    `import { revalidatePath } from "some-other-lib";`,
+  ],
+  invalid: [
+    {
+      code: `import { revalidatePath } from "next/cache";`,
+      errors: [{ messageId: "useRefresh" }],
+    },
+    {
+      code: `import { refresh, revalidateTag } from "next/cache";`,
+      errors: [{ messageId: "useRefresh" }],
+    },
+  ],
+});

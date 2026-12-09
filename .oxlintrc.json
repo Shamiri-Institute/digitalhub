@@ -104,7 +104,8 @@
       }
     ],
     "hooks-policy/no-form-reset-in-effect": "error",
-    "repo-policy/no-db-count-in-extras": "error"
+    "repo-policy/no-db-count-in-extras": "error",
+    "repo-policy/no-revalidate-path": "error"
   },
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
@@ -148,6 +149,18 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "app/(platform)/hc/schools/actions.ts",
+        "app/(platform)/sc/reporting/recordings/actions.ts",
+        "app/(platform)/sc/triage/action.ts",
+        "components/common/fellow-reports/complaints/actions.ts",
+        "lib/actions/session/session.ts"
+      ],
+      "rules": {
+        "repo-policy/no-revalidate-path": "off"
       }
     },
     {

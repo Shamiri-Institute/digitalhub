@@ -272,6 +272,40 @@ const noModuleMocksInTests = {
   },
 };
 
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noRevalidatePath = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Use refresh() from next/cache instead of revalidatePath/revalidateTag",
+    },
+    messages: {
+      useRefresh:
+        "Use `refresh()` from `next/cache` after a mutation commits instead of `{{name}}`; this app has no server cache.",
+    },
+  },
+  create(context) {
+    return {
+      ImportDeclaration(node) {
+        if (node.source?.value !== "next/cache") return;
+        for (const spec of node.specifiers) {
+          if (
+            spec.type === "ImportSpecifier" &&
+            spec.imported?.type === "Identifier" &&
+            (spec.imported.name === "revalidatePath" || spec.imported.name === "revalidateTag")
+          ) {
+            context.report({
+              node: spec,
+              messageId: "useRefresh",
+              data: { name: spec.imported.name },
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -280,5 +314,6 @@ export default {
     "no-pool-end-in-unit-tests": noPoolEndInUnitTests,
     "no-direct-env-mutation-in-tests": noDirectEnvMutationInTests,
     "no-module-mocks-in-tests": noModuleMocksInTests,
+    "no-revalidate-path": noRevalidatePath,
   },
 };
