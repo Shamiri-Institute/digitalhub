@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.17.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.16.0...v2.17.0) (2026-12-09)
+
+### Features
+
+- **survey:** place unidentified pages by their printed code, and list missing pages ([#1116](https://github.com/Shamiri-Institute/digitalhub/issues/1116)) ([1bac67f](https://github.com/Shamiri-Institute/digitalhub/commit/1bac67fb833bd04546caf3cf9072248ff92820c1))
+- **survey:** run an upload the pipeline stopped again once, automatically ([#1144](https://github.com/Shamiri-Institute/digitalhub/issues/1144)) ([4784059](https://github.com/Shamiri-Institute/digitalhub/commit/4784059aa32412a50b1f558bad68173a877143ba))
+- **survey:** set aside scanned pages that aren't survey pages, and name people in copy history ([#1117](https://github.com/Shamiri-Institute/digitalhub/issues/1117)) ([6f500e0](https://github.com/Shamiri-Institute/digitalhub/commit/6f500e0ee80e75926c76bee2ccb3a944b9f9d14a))
+- **survey:** show progress by hub and school, and export chosen versions and copies as CSV ([#1111](https://github.com/Shamiri-Institute/digitalhub/issues/1111)) ([9ffcfc9](https://github.com/Shamiri-Institute/digitalhub/commit/9ffcfc99a7d709a94df6b4a8fd68600016cdc12a))
+- **survey:** verify and reopen a copy from its own page ([#1115](https://github.com/Shamiri-Institute/digitalhub/issues/1115)) ([b51f1eb](https://github.com/Shamiri-Institute/digitalhub/commit/b51f1eb5d190e13da87bd9dc8febfbda574accdb))
+
+### Bug Fixes
+
+- **auth:** sign out archived fellows and supervisors ([#1133](https://github.com/Shamiri-Institute/digitalhub/issues/1133)) ([859cfa6](https://github.com/Shamiri-Institute/digitalhub/commit/859cfa647bd44a228dc8a09acb4fbbe8c5fb315d))
+- **auth:** sign out fellows and supervisors who drop out ([#1131](https://github.com/Shamiri-Institute/digitalhub/issues/1131)) ([f9e7d33](https://github.com/Shamiri-Institute/digitalhub/commit/f9e7d33924511c21c1b7521498106443d20308e0))
+- **auth:** stop profile edits from moving a shared login's email ([#1126](https://github.com/Shamiri-Institute/digitalhub/issues/1126)) ([299748b](https://github.com/Shamiri-Institute/digitalhub/commit/299748bd10c1df8cb35632a2d2369f06dc16da6a))
+- **db:** fail db:check when the migration journal is out of order ([#1129](https://github.com/Shamiri-Institute/digitalhub/issues/1129)) ([97f8a81](https://github.com/Shamiri-Institute/digitalhub/commit/97f8a811bb41c36ccab347a6d8db67970f5c3795))
+- **payouts:** list fellows with no supervisor in a payout's breakdown ([#1128](https://github.com/Shamiri-Institute/digitalhub/issues/1128)) ([edb504d](https://github.com/Shamiri-Institute/digitalhub/commit/edb504d07dce8cd2b8141bb1a40af3a6017bccee))
+- **schedule:** keep calendar navigation buttons in place across periods ([#1112](https://github.com/Shamiri-Institute/digitalhub/issues/1112)) ([1d06350](https://github.com/Shamiri-Institute/digitalhub/commit/1d0635064f4f163642e02539935402f6d08b2472))
+- **sessions,clinical:** stop two submits at once from saving duplicates ([#1134](https://github.com/Shamiri-Institute/digitalhub/issues/1134)) ([9f3a4d7](https://github.com/Shamiri-Institute/digitalhub/commit/9f3a4d77566061da6c3da98518202e98ce72120a))
+- **survey:** refuse a number range its digit boxes can't hold ([#1137](https://github.com/Shamiri-Institute/digitalhub/issues/1137)) ([788fb5f](https://github.com/Shamiri-Institute/digitalhub/commit/788fb5f03262f0059356796ee7bbe4844dc8728b))
+- **triage:** stop sending fellows the referred supervisor's record ([#1127](https://github.com/Shamiri-Institute/digitalhub/issues/1127)) ([2a0fa9b](https://github.com/Shamiri-Institute/digitalhub/commit/2a0fa9b4df3a43bd4c6338e84625609f51f9c6d2))
+- **ui:** keep menus, selects and popovers still while they open ([#1113](https://github.com/Shamiri-Institute/digitalhub/issues/1113)) ([0f94c89](https://github.com/Shamiri-Institute/digitalhub/commit/0f94c89ce624a26e988a31d747044eafed117247))
+
 ## [2.16.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.15.0...v2.16.0) (2026-11-26)
 
 ### Features
