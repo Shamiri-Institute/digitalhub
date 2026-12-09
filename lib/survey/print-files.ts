@@ -13,6 +13,7 @@ import { after } from "next/server";
 import { db, isIntegrityViolation, type Transaction } from "#/db/client";
 import { SurveyPrintStatus, SurveyQuestionnaireStatus } from "#/db/enums";
 import { surveyPrintFile } from "#/db/schema";
+import { captureHandledError } from "#/lib/capture-error";
 import type { SurveyViewer } from "#/lib/auth/survey-access";
 import { objectId } from "#/lib/crypto";
 import { getPresignedUrl, putObject } from "#/lib/s3/s3.service";
@@ -80,6 +81,7 @@ export function kickPrintQueue() {
       await drainPrintQueue();
     } catch (error) {
       console.error("Print queue drain failed", error);
+      captureHandledError(error, "survey-print-files");
     }
   });
 }
