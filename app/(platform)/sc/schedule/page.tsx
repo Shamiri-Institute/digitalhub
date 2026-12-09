@@ -54,7 +54,7 @@ export default async function SupervisorSchedulePage({
             },
           ]}
         />
-        <Separator className="my-5 bg-[#E8E8E8]" />
+        <Separator className="my-5 bg-shamiri-light-grey" />
         <ScheduleCalendar
           aria-label="Session schedule"
           sessions={schedule.sessions}

@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# Installed by `pnpm install` (the "prepare" script). Checks the subject line, as CI checks PR titles.
+set -eu
+scripts/ci/conventional-commit.sh "$(head -n 1 "$1")"

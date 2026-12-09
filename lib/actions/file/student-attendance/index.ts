@@ -172,6 +172,7 @@ export async function getAttendanceDocument(
   }
 }
 
+// no-refresh: the upload dialog updates from the result
 export async function createAttendanceDocument(
   payload: CreateStudentAttendanceDocPayload,
 ): Promise<ActionResponse> {
@@ -307,6 +308,7 @@ export async function createAttendanceDocument(
   }
 }
 
+// no-refresh: the document view updates from the result
 export async function deleteAttendanceFile(documentId: string): Promise<ActionResponse> {
   try {
     const session = await getCurrentUserSession();

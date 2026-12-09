@@ -28,6 +28,7 @@ import { requireHubRole } from "#/lib/auth/require-hub-role";
 import { objectId } from "#/lib/crypto";
 import { requireEvaluationEditable } from "#/lib/evaluation-edit-window";
 
+// no-refresh: no page reads team meeting reports
 export async function submitWeeklyTeamMeeting(data: z.infer<typeof WeeklyHubTeamMeetingSchema>) {
   try {
     const hubCoordinator = await checkAuth();
@@ -144,6 +145,7 @@ export async function undropSupervisor(supervisorId: string) {
   }
 }
 
+// no-refresh: no page reads supervisor complaints
 export async function submitSupervisorComplaint(data: z.infer<typeof SubmitComplaintSchema>) {
   try {
     const parsedData = SubmitComplaintSchema.parse(data);
