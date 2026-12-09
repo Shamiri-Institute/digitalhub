@@ -93,6 +93,10 @@ tester.run("repo-policy/action-refreshes", plugin.rules["action-refreshes"], {
       errors: [{ messageId: "missing" }],
     },
     {
+      code: '"use server";\nexport async function rename(id, name) { await db.update(hub).set({ name }); revalidatePath("/hc"); }',
+      errors: 1,
+    },
+    {
       code: '"use server";\nexport async function add(row) { await db.transaction(async (tx) => { await tx.insert(hub).values(row); }); }',
       errors: 1,
     },
@@ -119,5 +123,24 @@ tester.run("repo-policy/e2e-drives-ui", plugin.rules["e2e-drives-ui"], {
       code: 'await request.post("/hc/schools", { headers: { "Next-Action": id }, data });',
       errors: [{ messageId: "action" }],
     },
+  ],
+});
+
+tester.run("repo-policy/no-revalidate-path", plugin.rules["no-revalidate-path"], {
+  valid: [
+    'import { refresh, redirect } from "next/cache";',
+    'import { revalidatePath } from "./cache";',
+  ],
+  invalid: [
+    { code: 'import { revalidatePath } from "next/cache";', errors: [{ messageId: "revalidate" }] },
+    { code: 'import { refresh, revalidateTag } from "next/cache";', errors: 1 },
+  ],
+});
+
+tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
+  valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
+  invalid: [
+    { code: 'vi.mock("#/db", () => ({}));', errors: [{ messageId: "mock" }] },
+    { code: 'vi.doMock("next/cache");', errors: 1 },
   ],
 });

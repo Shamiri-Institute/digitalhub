@@ -1,7 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { currentSupervisor } from "#/app/auth";
 import { db, isUniqueViolation } from "#/db/client";
@@ -528,7 +528,7 @@ export async function updateSessionRecording(input: {
       }
     });
 
-    revalidatePath("/sc/reporting/recordings");
+    refresh();
 
     return { success: true, message: "Recording updated successfully" };
   } catch (error) {

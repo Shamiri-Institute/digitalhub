@@ -4,7 +4,7 @@ import { format } from "date-fns";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { eq, sql } from "drizzle-orm";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import { currentHubCoordinator } from "#/app/auth";
@@ -166,7 +166,7 @@ export async function dropoutSchool(schoolId: string, dropoutReason: string) {
       userId,
     );
 
-    revalidatePath("/hc/schools");
+    refresh();
 
     return {
       success: true,
@@ -192,7 +192,7 @@ export async function undoDropoutSchool(schoolId: string) {
       userId,
     );
 
-    revalidatePath("/hc/schools");
+    refresh();
 
     return {
       success: true,

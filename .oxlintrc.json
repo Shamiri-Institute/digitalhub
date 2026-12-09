@@ -110,7 +110,8 @@
     ],
     "hooks-policy/no-form-reset-in-effect": "error",
     "repo-policy/no-count-in-extras": "error",
-    "repo-policy/query-callback-table": "error"
+    "repo-policy/query-callback-table": "error",
+    "repo-policy/no-revalidate-path": "error"
   },
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
@@ -132,7 +133,8 @@
     {
       "files": ["tests/**"],
       "rules": {
-        "typescript/unbound-method": "off"
+        "typescript/unbound-method": "off",
+        "repo-policy/no-module-mocks-in-tests": "error"
       }
     },
     {

@@ -253,8 +253,7 @@ const actionRefreshes = {
         if (!node || typeof node.type !== "string") return;
         if (node.type === "CallExpression") {
           const name = calleeName(node);
-          if (name === "refresh" || name === "revalidatePath" || name === "redirect")
-            refreshes = true;
+          if (name === "refresh" || name === "redirect") refreshes = true;
           else if (
             name &&
             WRITES.has(name) &&
@@ -284,6 +283,62 @@ const actionRefreshes = {
         if (writes && !refreshes) {
           context.report({ node: fn.id, messageId: "missing", data: { name: fn.id.name } });
         }
+      },
+    };
+  },
+};
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noRevalidatePath = {
+  meta: {
+    type: "problem",
+    docs: { description: "Refresh the router with refresh(), not path or tag revalidation" },
+    messages: {
+      revalidate:
+        "Use `refresh()` from `next/cache` after a mutation commits instead of `{{name}}`; this app has no server cache.",
+    },
+  },
+  create(context) {
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== "next/cache") return;
+        for (const spec of node.specifiers) {
+          if (spec.type !== "ImportSpecifier") continue;
+          const name =
+            spec.imported.type === "Identifier" ? spec.imported.name : spec.imported.value;
+          if (name === "revalidatePath" || name === "revalidateTag")
+            context.report({ node: spec, messageId: "revalidate", data: { name } });
+        }
+      },
+    };
+  },
+};
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noModuleMocksInTests = {
+  meta: {
+    type: "problem",
+    docs: { description: "Tests run against real local services; only server-only may be mocked" },
+    messages: {
+      mock: "Do not mock `{{target}}`; test against real local Postgres and SeaweedFS (only `server-only` may be mocked).",
+    },
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type !== "MemberExpression" ||
+          callee.object.type !== "Identifier" ||
+          callee.object.name !== "vi" ||
+          callee.property.type !== "Identifier" ||
+          (callee.property.name !== "mock" && callee.property.name !== "doMock")
+        )
+          return;
+        const [arg] = node.arguments;
+        const target = arg?.type === "Literal" && typeof arg.value === "string" ? arg.value : null;
+        if (target === "server-only") return;
+        context.report({ node, messageId: "mock", data: { target: target ?? "modules" } });
       },
     };
   },
@@ -361,6 +416,8 @@ export default {
     "query-callback-table": queryCallbackTable,
     "no-fixed-time-zone": noFixedTimeZone,
     "action-refreshes": actionRefreshes,
+    "no-revalidate-path": noRevalidatePath,
+    "no-module-mocks-in-tests": noModuleMocksInTests,
     "unit-test-isolation": unitTestIsolation,
     "e2e-drives-ui": e2eDrivesUi,
   },

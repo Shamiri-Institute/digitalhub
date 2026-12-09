@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq, inArray, isNotNull, isNull, ne, or, type SQL } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import {
@@ -257,7 +257,7 @@ export async function submitQualitativeFeedback({
       content: notes,
       userId,
     });
-    revalidatePath("/sc/reporting/school-reports/session");
+    refresh();
     return { success: true, message: "Notes submitted successfully" };
   } catch (error) {
     console.error(error);
