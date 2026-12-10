@@ -24,8 +24,6 @@ export default function SessionReportTableSkeleton() {
     avgAdminSupport: 0,
     avgWorkload: 0,
     session: [],
-    sessionRatings: [],
-    count: 0,
   }));
 
   return (

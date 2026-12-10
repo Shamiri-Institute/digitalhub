@@ -137,6 +137,23 @@ tester.run("repo-policy/no-revalidate-path", plugin.rules["no-revalidate-path"],
   ],
 });
 
+tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
+  valid: ["const count = 1;", "// count is the tally, not part of the report\nconst count = 1;"],
+  invalid: [
+    {
+      // The directive #969 removed, and the one that came back in 7ef55d57.
+      code: "// @ts-expect-error\ndelete school.count;",
+      errors: [{ messageId: "suppress" }],
+    },
+    {
+      code: "// @ts-expect-error: the delete operand must be optional\ndelete school.count;",
+      errors: [{ messageId: "suppress" }],
+    },
+    { code: "// @ts-ignore\nconst row = data;", errors: 1 },
+    { code: "/* @ts-nocheck */\nconst row = data;", errors: 1 },
+  ],
+});
+
 tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
   valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
   invalid: [
