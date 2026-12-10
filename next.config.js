@@ -39,6 +39,11 @@ const s3RegionOrigins = [
   .map((region) => `https://*.s3.${region}.amazonaws.com`)
   .join(" ");
 
+// Recordings play in the transcript dialog from signed links to their bucket.
+const recordingsOrigin = process.env.S3_RECORDINGS_REGION
+  ? `https://*.s3.${process.env.S3_RECORDINGS_REGION}.amazonaws.com`
+  : "";
+
 const PRINT_FONTS = ["./public/fonts/figtree/*.ttf"];
 
 /** @type {import('next').NextConfig} */
@@ -96,6 +101,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'; " +
               // Scanned page images are shown from signed S3 links, as uploads are sent to them.
               `img-src 'self' data: blob: https://lh3.googleusercontent.com ${s3EndpointOrigin} ${s3RegionOrigins} https://*.s3.amazonaws.com; ` +
+              `media-src 'self' ${s3EndpointOrigin} ${recordingsOrigin}; ` +
               "font-src 'self'; " +
               `connect-src 'self' ${sentryIngestOrigin} ${s3EndpointOrigin} ${s3RegionOrigins} https://*.s3.amazonaws.com; ` +
               "frame-src https://dash.shamiri.institute; " +
