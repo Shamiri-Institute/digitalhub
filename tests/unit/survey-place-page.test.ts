@@ -19,6 +19,7 @@ import {
 import type { HubSurveyScope, SurveyViewer } from "#/lib/auth/survey-access";
 import { reviewAnswer } from "#/lib/survey/answer-review";
 import { applyCopyCommand, loadCopy } from "#/lib/survey/copy/copy";
+import { reportUploadStatus } from "#/lib/survey/pipeline-api";
 import { rerunScanUpload } from "#/lib/survey/pipeline-jobs";
 import { voidCopy } from "#/lib/survey/print-run";
 import { fetchMissingPages } from "#/lib/survey/scan-pages/missing";
@@ -458,6 +459,32 @@ describe("placing an unidentified page", () => {
       total: 0,
       pages: [],
     });
+  });
+
+  it("forgets a page past the count of a rerun that counted fewer pages", async () => {
+    const { questionnaireId } = await copy({ reads: CLEAN_PRINT_FORM_READS, pageNumbers: [1] });
+    const serial = await serialOf(questionnaireId);
+    const { uploadId, scanPageIds } = await unidentifiedUpload(admin, "miscounted.pdf", 2);
+    const [keptPageId, extraPageId] = scanPageIds;
+    if (!keptPageId || !extraPageId) throw new Error("Two unidentified pages weren't stored");
+    await db
+      .update(surveyUpload)
+      .set({ status: "FAILED", error: "The pipeline counted the pages wrong" })
+      .where(eq(surveyUpload.id, uploadId));
+    await rerunScanUpload(admin, uploadId);
+    // As the pipeline does once it is told to read the file again.
+    await db.update(surveyUpload).set({ status: "QUEUED" }).where(eq(surveyUpload.id, uploadId));
+    const report = (body: object) =>
+      reportUploadStatus(uploadId, JSON.stringify({ attempt: 2, ...body }));
+    expect(await report({ status: "PROCESSING", pageCount: 1 })).toMatchObject({ ok: true });
+    expect(await report({ status: "PROCESSED" })).toMatchObject({ ok: true });
+
+    const listed = await fetchUnidentifiedPages(admin, { uploadId }, 1);
+    expect(listed.pages.map((page) => page.id)).toEqual([keptPageId]);
+    expect(await place(admin, extraPageId, `${serial}-P2`)).toEqual({ kind: "not-found" });
+    expect(await setAside(admin, extraPageId)).toEqual({ kind: "not-found" });
+    expect(await storedScan(extraPageId)).toMatchObject({ status: "UNIDENTIFIED" });
+    expect(await place(admin, keptPageId, `${serial}-P2`)).toMatchObject({ kind: "placed" });
   });
 
   it("says a page that a rerun set aside is no longer waiting", async () => {

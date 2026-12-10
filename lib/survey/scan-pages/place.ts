@@ -86,11 +86,18 @@ function standingOf(scan: {
 /**
  * Locks the scan's upload, scoped by the hub it was uploaded for, then reads the scan. Every
  * change to an unplaced scan takes this lock first, as ingest does. Null when the scan is missing
- * or outside the viewer's scope, alike.
+ * or outside the viewer's scope, alike, and when it lies past the page count of the upload's
+ * current attempt: an earlier attempt posted it before a re-run counted fewer pages, so the file
+ * has no such page.
  */
 export async function lockScanPage(tx: Transaction, viewer: SurveyViewer, scanPageId: string) {
   const [upload] = await tx
-    .select({ id: surveyUpload.id, hubId: surveyUpload.hubId, status: surveyUpload.status })
+    .select({
+      id: surveyUpload.id,
+      hubId: surveyUpload.hubId,
+      status: surveyUpload.status,
+      pageCount: surveyUpload.pageCount,
+    })
     .from(surveyScanPage)
     .innerJoin(surveyUpload, eq(surveyUpload.id, surveyScanPage.uploadId))
     .where(and(eq(surveyScanPage.id, scanPageId), uploadHubInScope(viewer, surveyUpload.hubId)))
@@ -108,7 +115,7 @@ export async function lockScanPage(tx: Transaction, viewer: SurveyViewer, scanPa
     })
     .from(surveyScanPage)
     .where(eq(surveyScanPage.id, scanPageId));
-  if (!scan) {
+  if (!scan || (upload.pageCount !== null && scan.pageIndex >= upload.pageCount)) {
     return null;
   }
   return {
