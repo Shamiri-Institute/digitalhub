@@ -6,7 +6,7 @@ import {
   fetchFellowDropoutReasons,
   fetchFellowSessionRatingAverages,
 } from "#/app/(platform)/hc/fellows/actions";
-import FellowsCharts from "#/app/(platform)/hc/fellows/components/fellow-charts";
+import FellowsCharts from "#/app/(platform)/hc/fellows/components/lazy-fellow-charts";
 import { db } from "#/db/client";
 import { interventionSession, school } from "#/db/schema";
 

@@ -533,6 +533,13 @@
       "when": 1796884918114,
       "tag": "0075_payout_statements_created_at_clock",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796905558949,
+      "tag": "0076_add_schedule_and_admin_email_indexes",
+      "breakpoints": true
     }
   ]
 }

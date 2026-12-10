@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import SessionsDatatable from "#/components/common/session/sessions-datatable";
 import { db } from "#/db/client";
 import type { ImplementerRole } from "#/db/enums";
-import { interventionSession, school } from "#/db/schema";
+import { interventionSession } from "#/db/schema";
 import { fetchHubFellowRatings, fetchScheduleSupervisors } from "#/lib/actions/schedule-data";
 import { visibleSchoolIds } from "#/lib/auth/require-hub-role";
 
@@ -30,10 +30,7 @@ export default async function SchoolSessionsPage({
   }
   const hubId = schoolRow.hubId ?? "";
 
-  const schoolSessions = inArray(
-    interventionSession.schoolId,
-    db.select({ id: school.id }).from(school).where(eq(school.visibleId, visibleId)),
-  );
+  const schoolSessions = eq(interventionSession.schoolId, schoolRow.id);
   const [rawSessions, supervisors, fellowRatings] = await Promise.all([
     db.query.interventionSession.findMany({
       where: schoolSessions,
