@@ -25,31 +25,30 @@ export type SessionUser = {
 };
 
 export async function loadSessionUser(userId: string): Promise<SessionUser | null> {
-  const [defaultProjectId, user] = await Promise.all([
-    getDefaultProjectId(),
-    db.query.user.findFirst({
-      where: (u, { and, eq, isNull }) => and(eq(u.id, userId), isNull(u.archivedAt)),
-      columns: { id: true, email: true, name: true, image: true, activeProjectId: true },
-      with: {
-        memberships: {
-          columns: { id: true, role: true, identifier: true, updatedAt: true },
-          orderBy: (m, { sql }) => sql`${m.updatedAt} desc nulls last`,
-          with: {
-            implementer: {
-              columns: { id: true, implementerName: true },
-              with: { hubs: { columns: { projectId: true } } },
-            },
+  const user = await db.query.user.findFirst({
+    where: (u, { and, eq, isNull }) => and(eq(u.id, userId), isNull(u.archivedAt)),
+    columns: { id: true, email: true, name: true, image: true, activeProjectId: true },
+    with: {
+      memberships: {
+        columns: { id: true, role: true, identifier: true, updatedAt: true },
+        orderBy: (m, { sql }) => sql`${m.updatedAt} desc nulls last`,
+        with: {
+          implementer: {
+            columns: { id: true, implementerName: true },
+            with: { hubs: { columns: { projectId: true } } },
           },
         },
       },
-    }),
-  ]);
+    },
+  });
   if (!user) {
     return null;
   }
 
-  const activeProjectId = user.activeProjectId ?? defaultProjectId;
-  const inactiveIds = await inactiveProfileIds(user.memberships);
+  const [activeProjectId, inactiveIds] = await Promise.all([
+    user.activeProjectId ? Promise.resolve(user.activeProjectId) : getDefaultProjectId(),
+    inactiveProfileIds(user.memberships),
+  ]);
   const inProject = user.memberships.filter(
     (m) =>
       m.implementer.hubs.some((h) => h.projectId === activeProjectId) &&

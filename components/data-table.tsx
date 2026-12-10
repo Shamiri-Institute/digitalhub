@@ -20,10 +20,17 @@ import {
   useReactTable,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Settings,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, useState } from "react";
-import { Icons } from "#/components/icons";
+import { Fragment, type ReactNode, startTransition, useMemo, useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -71,7 +78,12 @@ declare module "@tanstack/react-table" {
 
 // oxlint-disable-next-line typescript/no-explicit-any -- FilterFn generic requires any for universal compatibility with all table data types
 const fuzzyFilter: FilterFn<any> = (row, columnId, value, addMeta) => {
-  const itemRank = rankItem(row.getValue<string>(columnId), String(value));
+  const query = String(value);
+  const cellValue = row.getValue<unknown>(columnId);
+  if (query !== "" && (cellValue == null || cellValue === "")) {
+    return false;
+  }
+  const itemRank = rankItem(cellValue as string, query);
   addMeta({ itemRank });
   return itemRank.passed;
 };
@@ -246,11 +258,14 @@ function DataTableContent<TData, TValue>({
     }
   };
 
+  // memo: avoids scanning data to derive row IDs on every render
+  const resolvedGetRowId = useMemo(() => getRowId ?? rowIdsFromOwnIds(data), [getRowId, data]);
+
   const table = useReactTable({
     data,
     columns,
     defaultColumn,
-    getRowId: getRowId ?? rowIdsFromOwnIds(data),
+    getRowId: resolvedGetRowId,
     getRowCanExpand,
     getCoreRowModel: getCoreRowModel(),
     sortDescFirst: false,
@@ -353,14 +368,17 @@ function DataTableContent<TData, TValue>({
         >
           {!disableSearch && (
             <div className="relative mr-1 lg:mr-0">
-              <Icons.search
+              <Search
                 className="absolute inset-y-0 left-3 my-auto h-4 w-4 text-muted-foreground"
                 strokeWidth={1.75}
               />
               <Input
                 onChange={(e) => {
-                  table.setGlobalFilter(String(e.target.value));
-                  table.firstPage();
+                  const nextFilter = String(e.target.value);
+                  startTransition(() => {
+                    table.setGlobalFilter(nextFilter);
+                    table.firstPage();
+                  });
                 }}
                 placeholder="Search..."
                 aria-label={title ? `Search ${title}` : "Search table"}
@@ -374,7 +392,7 @@ function DataTableContent<TData, TValue>({
               <DropdownMenuTrigger
                 render={<Button variant="outline" className="flex gap-1 bg-white" />}
               >
-                <Icons.settings className="h-4 w-4 text-shamiri-text-grey" />
+                <Settings className="h-4 w-4 text-shamiri-text-grey" />
                 <span>Edit columns</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align={"end"}>
@@ -520,7 +538,7 @@ function DataTableContent<TData, TValue>({
                   onClick={() => table.previousPage()}
                   disabled={!table.getCanPreviousPage()}
                 >
-                  <Icons.chevronLeft aria-hidden className="h-5 w-5" />
+                  <ChevronLeft aria-hidden className="h-5 w-5" />
                 </button>
                 {table.getCanPreviousPage() && (
                   <button type="button" className="pagination" onClick={() => table.previousPage()}>
@@ -542,7 +560,7 @@ function DataTableContent<TData, TValue>({
                   onClick={() => table.nextPage()}
                   disabled={!table.getCanNextPage()}
                 >
-                  <Icons.chevronRight aria-hidden className="h-5 w-5" />
+                  <ChevronRight aria-hidden className="h-5 w-5" />
                 </button>
               </nav>
             )}

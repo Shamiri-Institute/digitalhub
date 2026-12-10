@@ -1,7 +1,19 @@
 "use server";
 
+import { asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { currentSupervisor } from "#/app/auth";
 import { db } from "#/db/client";
+import {
+  fellow,
+  fellowAttendance,
+  hub,
+  interventionGroup,
+  interventionSession,
+  payoutStatements,
+  school,
+  sessionName,
+  supervisor,
+} from "#/db/schema";
 import { supervisedFellowIds } from "#/lib/auth/require-hub-role";
 
 export type SupervisorFellowsAttendancesType = Awaited<
@@ -16,111 +28,87 @@ export async function loadSupervisorFellowAttendance() {
   }
 
   const supervisorId = currentSupervisorData.profile.id;
-  const fellows = await db.query.fellow.findMany({
-    where: (f, { inArray }) => inArray(f.id, supervisedFellowIds(supervisorId)),
-    with: {
-      hub: { columns: { hubName: true } },
-      supervisor: { columns: { supervisorName: true } },
-      fellowAttendances: {
-        with: {
-          session: { with: { session: true, school: { columns: { schoolName: true } } } },
-          group: true,
-          PayoutStatements: { orderBy: (p, { asc }) => asc(p.createdAt) },
-        },
-      },
-    },
-    orderBy: (f, { asc }) => [asc(f.fellowName), asc(f.id)],
-  });
+  const fellowIds = supervisedFellowIds(supervisorId);
 
-  return fellows.map((fellow) => {
-    const { totalAmount, totalPaidAmount } = calculateAmounts(fellow.fellowAttendances);
-
-    const { preCount, mainCount, supervisionCount, trainingCount } = calculateSessionCounts(
-      fellow.fellowAttendances,
-    );
-
-    const payoutStatements = fellow.fellowAttendances.flatMap((attendance) =>
-      attendance.PayoutStatements.map((payout) => ({
+  const [fellows, payouts] = await Promise.all([
+    db
+      .select({
+        id: fellow.id,
         fellowName: fellow.fellowName,
-        session: attendance?.session?.session?.sessionLabel,
-        mpesaNo: fellow.mpesaNumber,
-        schoolVenue: attendance.session?.school?.schoolName,
-        dateOfAttendance: attendance?.session?.sessionDate,
-        dateMarked: attendance?.updatedAt,
-        group: attendance.group?.groupName,
-        amount: payout.amount,
-        status: attendance.attended ? "Attended" : "Absent",
-        payoutReason: payout.reason,
-        payoutNotes: payout.notes,
-        executedAt: payout.executedAt,
-        confirmedAt: payout.confirmedAt,
-      })),
-    );
-    return {
-      id: fellow.id,
-      fellowName: fellow.fellowName,
-      hub: fellow?.hub?.hubName,
-      supervisorName: fellow.supervisor?.supervisorName,
-      specialSession: specialSessionCount(fellow.fellowAttendances),
-      preVsMain: `${preCount} - pre | ${mainCount} - main`,
-      trainingSupervision: `${trainingCount} - T | ${supervisionCount} - SV`,
-      paidAmount: totalPaidAmount,
-      totalAmount: totalAmount,
-      attendances: payoutStatements,
-    };
-  });
+        mpesaNumber: fellow.mpesaNumber,
+        hubName: hub.hubName,
+        supervisorName: supervisor.supervisorName,
+        specialSession: attendancesWhere(sql`${sessionName.sessionType} = 'SPECIAL'`),
+        preCount: attendancesWhere(sql`${sessionName.sessionName} = 's0'`),
+        mainCount: attendancesWhere(sql`${sessionName.sessionName} in ('s1', 's2', 's3', 's4')`),
+        trainingCount: attendancesWhere(sql`${sessionName.sessionType} = 'TRAINING'`),
+        supervisionCount: attendancesWhere(sql`${sessionName.sessionType} = 'SUPERVISION'`),
+        paidAmount: sql<number>`coalesce(sum(${payoutStatements.amount}) filter (where ${payoutStatements.confirmedAt} is not null), 0)::int`,
+        totalAmount: sql<number>`coalesce(sum(${payoutStatements.amount}), 0)::int`,
+      })
+      .from(fellow)
+      .leftJoin(hub, eq(hub.id, fellow.hubId))
+      .leftJoin(supervisor, eq(supervisor.id, fellow.supervisorId))
+      .leftJoin(fellowAttendance, eq(fellowAttendance.fellowId, fellow.id))
+      .leftJoin(interventionSession, eq(interventionSession.id, fellowAttendance.sessionId))
+      .leftJoin(sessionName, eq(sessionName.id, interventionSession.sessionId))
+      .leftJoin(payoutStatements, eq(payoutStatements.fellowAttendanceId, fellowAttendance.id))
+      .where(inArray(fellow.id, fellowIds))
+      .groupBy(fellow.id, hub.hubName, supervisor.supervisorName)
+      .orderBy(asc(fellow.fellowName), asc(fellow.id)),
+    db
+      .select({
+        fellowId: fellowAttendance.fellowId,
+        attended: fellowAttendance.attended,
+        payout: {
+          session: sessionName.sessionLabel,
+          schoolVenue: school.schoolName,
+          dateOfAttendance: interventionSession.sessionDate,
+          dateMarked: fellowAttendance.updatedAt,
+          group: interventionGroup.groupName,
+          amount: payoutStatements.amount,
+          payoutReason: payoutStatements.reason,
+          payoutNotes: payoutStatements.notes,
+          executedAt: payoutStatements.executedAt,
+          confirmedAt: payoutStatements.confirmedAt,
+        },
+      })
+      .from(payoutStatements)
+      .innerJoin(fellowAttendance, eq(fellowAttendance.id, payoutStatements.fellowAttendanceId))
+      .innerJoin(fellow, eq(fellow.id, fellowAttendance.fellowId))
+      .leftJoin(interventionSession, eq(interventionSession.id, fellowAttendance.sessionId))
+      .leftJoin(sessionName, eq(sessionName.id, interventionSession.sessionId))
+      .leftJoin(school, eq(school.id, interventionSession.schoolId))
+      .leftJoin(interventionGroup, eq(interventionGroup.id, fellowAttendance.groupId))
+      .where(inArray(fellow.id, fellowIds))
+      .orderBy(
+        asc(interventionSession.sessionDate),
+        asc(payoutStatements.createdAt),
+        asc(payoutStatements.id),
+      ),
+  ]);
+  const payoutsByFellow = Map.groupBy(payouts, (row) => row.fellowId);
+
+  return fellows.map((hubFellow) => ({
+    id: hubFellow.id,
+    fellowName: hubFellow.fellowName,
+    hub: hubFellow.hubName ?? undefined,
+    supervisorName: hubFellow.supervisorName,
+    specialSession: hubFellow.specialSession,
+    preVsMain: `${hubFellow.preCount} - pre | ${hubFellow.mainCount} - main`,
+    trainingSupervision: `${hubFellow.trainingCount} - T | ${hubFellow.supervisionCount} - SV`,
+    paidAmount: hubFellow.paidAmount,
+    totalAmount: hubFellow.totalAmount,
+    attendances: (payoutsByFellow.get(hubFellow.id) ?? []).map(({ attended, payout }) => ({
+      ...payout,
+      fellowName: hubFellow.fellowName,
+      mpesaNo: hubFellow.mpesaNumber,
+      status: attended ? "Attended" : "Absent",
+    })),
+  }));
 }
 
-function calculateAmounts(attendances: FellowAttendance[]) {
-  let totalAmount = 0;
-  let totalPaidAmount = 0;
-
-  attendances?.forEach((attendance) => {
-    attendance.PayoutStatements?.forEach((payout) => {
-      totalAmount += payout.amount;
-      if (payout.confirmedAt) {
-        totalPaidAmount += payout.amount;
-      }
-    });
-  });
-
-  return { totalAmount, totalPaidAmount };
+/** Attendances of the grouped fellow that match `condition`; the payout join repeats them. */
+function attendancesWhere(condition: SQL) {
+  return sql<number>`(count(distinct ${fellowAttendance.id}) filter (where ${condition}))::int`;
 }
-
-function specialSessionCount(attendances: FellowAttendance[]) {
-  return (
-    attendances.filter((attendance) => attendance.session?.session?.sessionType === "SPECIAL")
-      .length || 0
-  );
-}
-
-function calculateSessionCounts(fellowAttendances: FellowAttendance[]) {
-  const { preCount, mainCount, supervisionCount, trainingCount } = fellowAttendances.reduce(
-    (counts, attendance) => {
-      const sessionName = attendance.session?.session?.sessionName;
-      const sessionType = attendance.session?.session?.sessionType;
-
-      if (sessionName === "s0") {
-        counts.preCount += 1;
-      } else if (["s1", "s2", "s3", "s4"].includes(sessionName ?? "")) {
-        counts.mainCount += 1;
-      }
-
-      if (sessionType === "SUPERVISION") {
-        counts.supervisionCount += 1;
-      } else if (sessionType === "TRAINING") {
-        counts.trainingCount += 1;
-      }
-
-      return counts;
-    },
-    { preCount: 0, mainCount: 0, supervisionCount: 0, trainingCount: 0 },
-  );
-
-  return { preCount, mainCount, supervisionCount, trainingCount };
-}
-
-type FellowAttendance = {
-  session: { session: { sessionName: string; sessionType: string } | null } | null;
-  PayoutStatements: { amount: number; confirmedAt: Date | null }[];
-};

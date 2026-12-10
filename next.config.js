@@ -48,6 +48,15 @@ const nextConfig = {
   agentRules: false,
   // CI's E2E build skips the type check its typecheck job runs on the same commit.
   typescript: { ignoreBuildErrors: process.env.CI_TYPES_CHECKED_ELSEWHERE === "1" },
+  experimental: {
+    optimizePackageImports: [
+      "@base-ui/react",
+      "react-aria",
+      "react-aria-components",
+      "react-day-picker",
+      "date-fns-tz",
+    ],
+  },
   // ffmpeg-static locates its binary beside its own files; @google/genai and @aws-sdk/client-s3
   // stay external so Sentry's OpenTelemetry integrations can hook them at module load.
   serverExternalPackages: ["ffmpeg-static", "@google/genai", "@aws-sdk/client-s3"],

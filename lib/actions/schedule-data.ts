@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, type SQLWrapper, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import {
@@ -48,7 +48,7 @@ export function fetchScheduleSupervisors(hubIds: string[] | SQLWrapper, sessions
   const sessionIds = db
     .select({ id: interventionSession.id })
     .from(interventionSession)
-    .where(sessionsWhere);
+    .where(and(sessionsWhere, inArray(interventionSession.hubId, hubIds)));
   return db.query.supervisor.findMany({
     where: (s, { inArray }) => inArray(s.hubId, hubIds),
     columns: { id: true, hubId: true, supervisorName: true, cellNumber: true },
