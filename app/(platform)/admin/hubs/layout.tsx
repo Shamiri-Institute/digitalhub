@@ -7,5 +7,5 @@ export default async function SchoolsLayout({ children }: { children: React.Reac
   if (admin === null) {
     redirect("/login");
   }
-  return <div className="w-full self-stretch">{children}</div>;
+  return <div className="h-full">{children}</div>;
 }
