@@ -540,10 +540,10 @@ export async function transferStudentToGroup(id: string, groupId: string) {
         .where(eq(interventionGroup.id, groupId))
         .for("share");
       if (!previous || !lockedGroup || previous.schoolId !== lockedGroup.schoolId) {
-        throw new Error("Student or group not found");
+        throw new ActionError("Student or group not found");
       }
       if (lockedGroup.archivedAt) {
-        throw new Error(`Group ${targetGroup.groupName} is archived.`);
+        throw new ActionError(`Group ${targetGroup.groupName} is archived.`);
       }
       const [moved] = await tx
         .update(student)
@@ -658,10 +658,10 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
         .where(eq(interventionGroup.id, group.id))
         .for("share");
       if (!previous || previous.schoolId !== studentRow.schoolId || !lockedGroup) {
-        throw new Error(`Student ${studentId} not found`);
+        throw new ActionError(`Student ${studentId} not found`);
       }
       if (lockedGroup.archivedAt) {
-        throw new Error(`Group ${group.groupName} is archived.`);
+        throw new ActionError(`Group ${group.groupName} is archived.`);
       }
 
       await tx.delete(studentAttendance).where(eq(studentAttendance.studentId, studentRow.id));
