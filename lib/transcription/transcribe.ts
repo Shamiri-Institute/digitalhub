@@ -7,6 +7,7 @@ import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 import { FinishReason, GoogleGenAI, Type } from "@google/genai";
+import * as Sentry from "@sentry/nextjs";
 import ffmpegPath from "ffmpeg-static";
 import { z } from "zod";
 
@@ -279,7 +280,14 @@ export function placeSegments(segments: TranscriptSegment[], start: number, seco
 
 /** Transcribes the audio at `url`; throws UnusableAudioError when it is damaged or too long. */
 export async function transcribeAudio(url: string, signal: AbortSignal): Promise<Transcript> {
-  const { mp3, audioSeconds } = await prepareAudio(url, signal);
+  const { mp3, audioSeconds } = await Sentry.startSpan(
+    { name: "transcription.prepare_audio", op: "subprocess" },
+    async (span) => {
+      const prepared = await prepareAudio(url, signal);
+      span.setAttribute("transcription.audio_seconds", round(prepared.audioSeconds));
+      return prepared;
+    },
+  );
   if (audioSeconds > MAX_AUDIO_SECONDS) {
     const minutes = Math.round(audioSeconds / 60);
     throw new UnusableAudioError(
@@ -299,13 +307,29 @@ export async function transcribeAudio(url: string, signal: AbortSignal): Promise
   const failed = new AbortController();
   const chunkSignal = AbortSignal.any([signal, failed.signal]);
   const results = await inParallel(chunks, CHUNKS_IN_FLIGHT, async ({ start, seconds }) => {
-    try {
-      const audio = await cutChunk(mp3, start, seconds, chunkSignal);
-      return { start, end: start + seconds, result: await transcribeChunk(ai, audio, chunkSignal) };
-    } catch (error) {
-      failed.abort();
-      throw error;
-    }
+    return Sentry.startSpan(
+      {
+        name: "transcription.chunk",
+        op: "function",
+        attributes: {
+          "transcription.chunk_start": round(start),
+          "transcription.chunk_seconds": round(seconds),
+        },
+      },
+      async (span) => {
+        try {
+          const audio = await cutChunk(mp3, start, seconds, chunkSignal);
+          const result = await transcribeChunk(ai, audio, chunkSignal);
+          if ("gap" in result) {
+            span.setAttribute("transcription.gap_reason", result.gap);
+          }
+          return { start, end: start + seconds, result };
+        } catch (error) {
+          failed.abort();
+          throw error;
+        }
+      },
+    );
   });
 
   const transcript = {

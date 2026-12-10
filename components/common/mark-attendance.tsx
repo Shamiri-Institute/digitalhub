@@ -375,7 +375,9 @@ function MarkAttendanceContent({
 
 export function CustomIndicator({ className, label }: { className: string; label: string }) {
   return (
-    <div className="custom-indicator pointer-events-none absolute inset-0 flex h-20 items-center pl-6">
+    // z-10: the radio button after this overlay is `relative`, so without it the button's
+    // background paints over the label. pointer-events-none lets clicks reach the button.
+    <div className="custom-indicator pointer-events-none absolute inset-0 z-10 flex h-20 items-center pl-6">
       <div className="flex items-center gap-3">
         <div
           className={cn(

@@ -5,6 +5,10 @@ import * as Sentry from "@sentry/nextjs";
  * request hook sees only errors a request throws. Database errors are redacted by the server's
  * `beforeSend` (lib/sentry-redact.ts).
  */
-export function captureHandledError(error: unknown, area: string) {
-  Sentry.captureException(error, { tags: { area } });
+export function captureHandledError(
+  error: unknown,
+  area: string,
+  context: { tags?: Record<string, string>; extra?: Record<string, unknown> } = {},
+) {
+  Sentry.captureException(error, { tags: { ...context.tags, area }, extra: context.extra });
 }
