@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { interventionGroup, interventionGroupReport } from "#/db/schema";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { fellowsInCallerScope, requireHubRole } from "#/lib/auth/require-hub-role";
 import { requireEvaluationEditable } from "#/lib/evaluation-edit-window";
 
@@ -128,7 +129,7 @@ export async function editStudentGroupEvaluation(
       columns: { createdAt: true },
     });
     if (!saved) {
-      throw new Error(`Evaluation ${evaluationId} not found`);
+      throw new ActionError(`Evaluation ${evaluationId} not found`);
     }
     requireEvaluationEditable(saved, new Date());
 
@@ -143,13 +144,12 @@ export async function editStudentGroupEvaluation(
       )
       .returning({ id: interventionGroupReport.id });
     if (updated.length === 0) {
-      throw new Error(`Evaluation ${evaluationId} not found`);
+      throw new ActionError(`Evaluation ${evaluationId} not found`);
     }
 
     refresh();
     return { success: true, message: "Evaluation updated successfully" };
   } catch (error) {
-    console.error(error);
-    return { success: false, message: (error as Error)?.message ?? "Failed to update evaluation" };
+    return actionFailure(error, "Failed to update evaluation");
   }
 }

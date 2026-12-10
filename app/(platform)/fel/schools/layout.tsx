@@ -12,5 +12,5 @@ export default async function FellowSchoolLayout({ children }: { children: React
     return <div>Fellow has no assigned hub</div>;
   }
 
-  return <div className="w-full self-stretch">{children}</div>;
+  return <div className="h-full">{children}</div>;
 }

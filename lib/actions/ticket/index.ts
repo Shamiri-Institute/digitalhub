@@ -15,6 +15,7 @@ import {
   ticketEvents,
   tickets,
 } from "#/db/schema";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
 import { canViewTicket } from "#/lib/ticket-access";
 import { ticketTakesComments } from "#/lib/ticket-comments";
@@ -91,7 +92,7 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
     refresh();
     return { success: true, message: "Successfully created ticket" };
   } catch (error: unknown) {
-    return { success: false, message: error instanceof Error ? error.message : "Unknown error" };
+    return actionFailure(error, "Sorry, could not create the ticket.");
   }
 }
 
@@ -135,7 +136,7 @@ export async function getTicketAssignees(): Promise<ActionResponse<TicketAssigne
       ) as TicketAssignees,
     };
   } catch (error: unknown) {
-    return { success: false, message: error instanceof Error ? error.message : "Unknown error" };
+    return actionFailure(error, "Sorry, could not load the people who can take a ticket.");
   }
 }
 
@@ -155,7 +156,7 @@ export async function getAllTickets(filters: TicketFilters): Promise<ActionRespo
 
     return response;
   } catch (error) {
-    return { success: false, message: error instanceof Error ? error.message : "Unknown error" };
+    return actionFailure(error, "Sorry, could not load tickets.");
   }
 }
 
@@ -172,7 +173,7 @@ async function lockTicket(tx: Transaction, ticketId: string) {
     .from(tickets)
     .where(eq(tickets.id, ticketId))
     .for("update");
-  if (!ticket) throw new Error("Ticket not found");
+  if (!ticket) throw new ActionError("Ticket not found");
   return ticket;
 }
 
@@ -200,7 +201,7 @@ function isActiveTicketStatus(status: TicketStatus) {
 
 function assertActiveTicket(status: TicketStatus, outcome: string) {
   if (!isActiveTicketStatus(status)) {
-    throw new Error(`Only an open, in-progress or escalated ticket can ${outcome}`);
+    throw new ActionError(`Only an open, in-progress or escalated ticket can ${outcome}`);
   }
 }
 
@@ -213,13 +214,13 @@ function mayCancelTicket(ticket: { status: TicketStatus; category: TicketCategor
 
 function assertTicketHolder(holderId: string | null, callerUserId: string, action: string) {
   if (holderId !== callerUserId) {
-    throw new Error(`Only the ticket's current holder can ${action} it`);
+    throw new ActionError(`Only the ticket's current holder can ${action} it`);
   }
 }
 
 function assertTicketCreator(createdById: string, callerUserId: string, action: string) {
   if (createdById !== callerUserId) {
-    throw new Error(`Only the ticket's creator can ${action} it`);
+    throw new ActionError(`Only the ticket's creator can ${action} it`);
   }
 }
 
@@ -232,7 +233,7 @@ async function runTicketAction(
     refresh();
     return { success: true, message: successMessage };
   } catch (error) {
-    return { success: false, message: error instanceof Error ? error.message : "Unknown error" };
+    return actionFailure(error, "Sorry, could not update the ticket.");
   }
 }
 
@@ -252,13 +253,13 @@ export async function createEscalation(
 
     if (!isEscalationInitiatorRole(role)) throw new Error("The role cannot create escalations");
     if (await isTopTier(role, identifier)) {
-      throw new Error("The Tech team is the top tier, so reassign the ticket instead");
+      throw new ActionError("The Tech team is the top tier, so reassign the ticket instead");
     }
     const ticket = await db.query.tickets.findFirst({
       where: (t, { eq }) => eq(t.id, ticketId),
       columns: { category: true },
     });
-    if (!ticket) throw new Error("Ticket not found");
+    if (!ticket) throw new ActionError("Ticket not found");
 
     await assertRecipient(
       { userId: callerUserId, implementerId: activeImplementerId },
@@ -320,7 +321,7 @@ export async function startTicket(ticketId: string): Promise<ActionResponse> {
     await db.transaction(async (tx) => {
       const lockedTicket = await lockTicket(tx, ticketId);
       if (lockedTicket.status !== "OPEN" && lockedTicket.status !== "ESCALATED") {
-        throw new Error("Only an open or escalated ticket can be started");
+        throw new ActionError("Only an open or escalated ticket can be started");
       }
       assertTicketHolder(lockedTicket.holderId, callerUserId, "start");
 
@@ -348,7 +349,7 @@ export async function changeTicketPriority(
       assertActiveTicket(lockedTicket.status, "have its priority changed");
       assertTicketHolder(lockedTicket.holderId, callerUserId, "change the priority of");
       if (lockedTicket.priority === priority) {
-        throw new Error("The ticket already has this priority");
+        throw new ActionError("The ticket already has this priority");
       }
 
       await recordTicketEvent(
@@ -381,10 +382,10 @@ export async function reopenTicket(
       const lockedTicket = await lockTicket(tx, ticketId);
       assertTicketCreator(lockedTicket.createdById, callerUserId, "reopen");
       if (lockedTicket.status !== "RESOLVED") {
-        throw new Error("Only a resolved ticket can be reopened");
+        throw new ActionError("Only a resolved ticket can be reopened");
       }
       if (!mayReopenTicket(lockedTicket.resolvedAt, new Date())) {
-        throw new Error(
+        throw new ActionError(
           `Tickets can only be reopened within ${REOPEN_WINDOW_DAYS} days of being resolved`,
         );
       }
@@ -434,7 +435,7 @@ export async function cancelTicket(ticketId: string, reason: string): Promise<Ac
       assertTicketCreator(lockedTicket.createdById, callerUserId, "cancel");
       assertActiveTicket(lockedTicket.status, "be cancelled");
       if (!mayCancelTicket(lockedTicket)) {
-        throw new Error("A clinical ticket can only be cancelled before it is started");
+        throw new ActionError("A clinical ticket can only be cancelled before it is started");
       }
 
       await recordTicketEvent(
@@ -463,7 +464,7 @@ export async function reassignTicket(
       CreateTicketReassignmentSchema.parse(payload);
 
     if (reassignedTo === callerUserId) {
-      throw new Error("You cannot reassign a ticket to yourself");
+      throw new ActionError("You cannot reassign a ticket to yourself");
     }
 
     await db.transaction(async (tx) => {
@@ -643,7 +644,7 @@ async function assertReassignmentEligible(
   reassignedTo: string,
 ): Promise<void> {
   if (!(await listReassignmentRecipients(tx, actor)).includes(reassignedTo)) {
-    throw new Error(
+    throw new ActionError(
       actor.role === "ADMIN"
         ? "Choose another admin to take it over"
         : "Choose an active colleague in your hub to take it over",
@@ -1039,7 +1040,7 @@ async function assertRecipient(
 ) {
   const recipients = await routeRecipients(initiator, initiatorRole, category, escalating, q);
   if (!recipients.some((recipient) => recipient.userId === recipientId))
-    throw new Error("Choose someone who can take this ticket");
+    throw new ActionError("Choose someone who can take this ticket");
 }
 
 // Tickets climb to the Tech team, so its admins have no one above them to escalate to.

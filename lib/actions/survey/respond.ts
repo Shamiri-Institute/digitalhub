@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
 
+import { reportUnexpected } from "#/lib/actions/action-error";
 import { ForbiddenRoleError, NotFoundError } from "#/lib/auth/require-auth-role";
 import { SurveyQuestionnaireStatus } from "#/db/enums";
 import type { CopyCommandResult } from "#/lib/survey/copy/copy";
@@ -32,7 +33,7 @@ export function failure<T>(error: unknown, fallback: string): ActionResponse<T> 
   ) {
     return { success: false, message: error.message };
   }
-  console.error(error);
+  reportUnexpected(error);
   return { success: false, message: fallback };
 }
 

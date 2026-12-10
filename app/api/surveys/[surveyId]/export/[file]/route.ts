@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 import { ImplementerRole } from "#/db/enums";
 import { requireSurveyScope } from "#/lib/auth/admin-access";
 import {
@@ -35,7 +37,20 @@ export async function GET(
     if (!options) {
       return new Response("Choose the versions, cell values and copies to export", { status: 400 });
     }
-    const exported = await exportSurvey(scope, surveyId, file, options);
+    const exported = await Sentry.startSpan(
+      {
+        name: "survey.export",
+        op: "function",
+        attributes: { "survey.id": surveyId, "survey.export_file": file },
+      },
+      async (span) => {
+        const result = await exportSurvey(scope, surveyId, file, options);
+        if (result) {
+          span.setAttribute("survey.export_bytes", Buffer.byteLength(result.csv, "utf8"));
+        }
+        return result;
+      },
+    );
     if (!exported) {
       return new Response("Not found", { status: 404 });
     }

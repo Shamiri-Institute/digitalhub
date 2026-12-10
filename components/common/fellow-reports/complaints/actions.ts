@@ -1,11 +1,12 @@
 "use server";
 
 import { and, eq, inArray } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { fellowComplaints } from "#/db/schema";
+import { ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { fellowsInCallerScope, requireHubRole } from "#/lib/auth/require-hub-role";
 
 export type FellowComplaintsType = Awaited<ReturnType<typeof loadFellowComplaints>>[number];
@@ -93,17 +94,16 @@ export async function editFellowComplaint(complaintId: string, complaint: string
       )
       .returning({ id: fellowComplaints.id });
     if (updated.length === 0) {
-      throw new Error(`Complaint ${complaintId} not found`);
+      throw new ActionError(`Complaint ${complaintId} not found`);
     }
 
-    const rolePrefix = caller.role === ImplementerRole.SUPERVISOR ? "sc" : "hc";
-    revalidatePath(`/${rolePrefix}/reporting/fellow-reports/complaints`);
+    refresh();
     return {
       success: true,
       message: "Complaint updated successfully",
     };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return {
       message: "Something went wrong",
       success: false,

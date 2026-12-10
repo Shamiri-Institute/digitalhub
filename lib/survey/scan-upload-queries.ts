@@ -33,6 +33,7 @@ export async function fetchScanUploads(viewer: SurveyViewer) {
       error: true,
       uploadedAt: true,
       attempt: true,
+      rerunAutomatically: true,
       notifyError: true,
       notifyNextAt: true,
     },

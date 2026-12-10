@@ -83,11 +83,25 @@ export function isSerializationFailure(error: unknown) {
  * Postgres asks. Its read tracking is by index page, so writes to unrelated rows can conflict.
  */
 export async function serializableTransaction<T>(work: (tx: Transaction) => Promise<T>) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await db.transaction(work, { isolationLevel: "serializable" });
-    } catch (error) {
-      if (attempt === 3 || !isSerializationFailure(error)) throw error;
-    }
-  }
+  return Sentry.startSpan(
+    { name: "db.serializable_transaction", op: "db.transaction" },
+    async (span) => {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          const result = await db.transaction(work, { isolationLevel: "serializable" });
+          if (attempt > 1) {
+            span.setAttribute("db.serialization_retries", attempt - 1);
+          }
+          return result;
+        } catch (error) {
+          if (attempt === 3 || !isSerializationFailure(error)) {
+            if (attempt > 1) {
+              span.setAttribute("db.serialization_retries", attempt - 1);
+            }
+            throw error;
+          }
+        }
+      }
+    },
+  );
 }

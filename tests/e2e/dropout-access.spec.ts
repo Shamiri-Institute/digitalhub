@@ -16,6 +16,16 @@ async function signedInPage(context: BrowserContext, email: string, undo: Undo) 
   return page;
 }
 
+// A page goes on making requests after it loads: production builds prefetch the links in view, and
+// the sign-in page loads a script from the app. Whichever request first finds the membership ended
+// signs the person out and is the one told why. So an open session is only checked to have ended,
+// and the page is then left blank, so that after a new sign-in the test's request is the only one.
+async function expectSessionEnded(page: Page) {
+  await page.goto(getUrl("/"));
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("about:blank");
+}
+
 async function expectSignedOut(page: Page) {
   await page.goto(getUrl("/"));
   await expect(page).toHaveURL(/\/login/);
@@ -59,7 +69,7 @@ test("a dropped-out supervisor cannot sign in until the dropout is undone", asyn
   ).toBeVisible();
 
   // The open session ends, and a new one does not get them back in.
-  await expectSignedOut(supervisorPage);
+  await expectSessionEnded(supervisorPage);
   await signInWithEmail(supervisorContext, supervised.supervisorEmail);
   await expectSignedOut(supervisorPage);
 
@@ -100,6 +110,8 @@ test("a dropped-out fellow cannot sign in until the dropout is undone", async ({
     page.getByText(`${leaving.fellowName} successfully dropped out.`).first(),
   ).toBeVisible();
 
+  await expectSessionEnded(fellowPage);
+  await signInWithEmail(fellowContext, leaving.fellowEmail);
   await expectSignedOut(fellowPage);
 
   await page.goto(getUrl("/hc/fellows"));
@@ -137,7 +149,7 @@ for (const role of ["SUPERVISOR", "FELLOW"] as const) {
 
     await setArchivedAt(new Date());
     undo(() => setArchivedAt(null));
-    await expectSignedOut(personPage);
+    await expectSessionEnded(personPage);
     await signInWithEmail(personContext, person.email);
     await expectSignedOut(personPage);
 

@@ -12,6 +12,7 @@ import {
   payoutStatements,
   supervisor,
 } from "#/db/schema";
+import { actionFailure } from "#/lib/actions/action-error";
 import { requirePayoutScope } from "#/lib/auth/admin-access";
 import { implementerHubsInProject } from "#/lib/auth/require-hub-role";
 
@@ -202,10 +203,9 @@ export async function triggerPayoutAction() {
     refresh();
     return result;
   } catch (error) {
-    console.error("Error in triggerPayoutAction:", error);
-    throw new Error(
+    return actionFailure(
+      error,
       "Failed to process payouts. Please try again or contact support if the issue persists.",
-      { cause: error },
     );
   }
 }
@@ -266,10 +266,9 @@ export async function confirmPayoutAction(executedAt: Date) {
     refresh();
     return result;
   } catch (error) {
-    console.error("Error in confirmPayoutAction:", error);
-    throw new Error(
+    return actionFailure(
+      error,
       "Failed to confirm payouts. Please try again or contact support if the issue persists.",
-      { cause: error },
     );
   }
 }

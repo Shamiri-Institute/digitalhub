@@ -6,13 +6,12 @@ import { useEffect } from "react";
 import { Button } from "#/components/ui/button";
 
 export default function PlatformError({ error, retry }: { error: unknown; retry: () => void }) {
-  // effect: reports the caught render error to Sentry or the console once per error instance
+  // effect: reports the caught render error to Sentry (no-op without DSN) and the console off-prod
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_ENV !== "production") {
       console.error(error);
-    } else {
-      Sentry.captureException(error);
     }
+    Sentry.captureException(error);
   }, [error]);
 
   return (

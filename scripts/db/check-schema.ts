@@ -55,7 +55,8 @@ async function main() {
   const problems = [
     ...unindexed.map((name) => `foreign key without an index: ${name}`),
     ...missingLockTimeout.map(
-      (file) => `drop migration without SET LOCAL lock_timeout = '5s': drizzle/${file}`,
+      (file) =>
+        `drizzle/${file}: a migration that drops a column or table must start with SET LOCAL lock_timeout = '5s';`,
     ),
     ...migrationsOutOfOrder(journal.entries).map(
       (problem) => `drizzle/meta/_journal.json: ${problem}`,

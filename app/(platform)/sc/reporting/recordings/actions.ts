@@ -1,12 +1,13 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { currentSupervisor } from "#/app/auth";
 import { db, isUniqueViolation } from "#/db/client";
 import { FidelityRatingStatus, RecordingProcessingStatus, TranscriptionStatus } from "#/db/enums";
 import { fidelityRating, sessionRecording, transcription } from "#/db/schema";
+import { reportUnexpected } from "#/lib/actions/action-error";
 import { isSupervisorInFidelityAbTest } from "#/lib/fidelity-ab-test";
 import { rerateAfterSessionChange } from "#/lib/fidelity-rating/sessions";
 import {
@@ -211,7 +212,7 @@ export async function createSessionRecording(input: {
     }
 
     await discardOrphanedUpload(input.s3Key, "recordings");
-    console.error("Error creating session recording:", error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Failed to save recording metadata",
@@ -528,7 +529,7 @@ export async function updateSessionRecording(input: {
       }
     });
 
-    revalidatePath("/sc/reporting/recordings");
+    refresh();
 
     return { success: true, message: "Recording updated successfully" };
   } catch (error) {
@@ -538,7 +539,7 @@ export async function updateSessionRecording(input: {
         message: "A recording already exists for this combination",
       };
     }
-    console.error("Error updating session recording:", error);
+    reportUnexpected(error);
     return { success: false, message: "Failed to update recording" };
   }
 }

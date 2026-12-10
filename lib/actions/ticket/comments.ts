@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { ImplementerRole } from "#/db/enums";
+import { reportUnexpected } from "#/lib/actions/action-error";
 import {
   ForbiddenRoleError,
   NotFoundError,
@@ -63,7 +64,7 @@ async function respond<T>(
     ) {
       return { success: false, message: error.message };
     }
-    console.error(error);
+    reportUnexpected(error);
     return { success: false, message: "Something went wrong. Please try again." };
   }
 }

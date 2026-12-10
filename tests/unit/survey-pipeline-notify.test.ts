@@ -399,6 +399,41 @@ describe("running an upload again", () => {
     expect(JSON.parse(received[0]?.body ?? "")).toMatchObject({ uploadId, attempt: 2 });
   });
 
+  it("runs an upload the pipeline stopped again, and notifies that attempt", async () => {
+    const uploadId = await createUpload({
+      status: SurveyUploadStatus.PROCESSING,
+      pageCount: 11,
+      notifiedAt: new Date(),
+      notifyTries: 1,
+    });
+
+    expect(
+      await reportUploadStatus(
+        uploadId,
+        JSON.stringify({
+          attempt: 1,
+          status: "FAILED",
+          error: "the pipeline stopped",
+          retryable: true,
+        }),
+      ),
+    ).toMatchObject({ ok: true, nextAttemptStarted: true });
+    expect(await uploadRow(uploadId)).toMatchObject({
+      status: SurveyUploadStatus.UPLOADED,
+      attempt: 2,
+      notifiedAt: null,
+      notifyTries: 0,
+      stuck: false,
+    });
+
+    await notifyPipeline({ uploadIds: [uploadId] });
+    expect(JSON.parse(received[0]?.body ?? "")).toMatchObject({ uploadId, attempt: 2 });
+    expect(await uploadRow(uploadId)).toMatchObject({
+      status: SurveyUploadStatus.QUEUED,
+      notifiedAt: expect.any(Date),
+    });
+  });
+
   it("runs a stuck upload again", async () => {
     const uploadId = await createUpload({
       status: SurveyUploadStatus.PROCESSING,

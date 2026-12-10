@@ -19,6 +19,7 @@ import {
   triageEvent,
   triageEventAudit,
 } from "#/db/schema";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
 
 type JsonObject = { [key: string]: JsonValue | undefined };
@@ -78,7 +79,7 @@ async function requireSupervisorInSessionHub(
 async function getFellowContext() {
   const { userId, identifier } = await requireAuthRole(ImplementerRole.FELLOW);
   if (!identifier) {
-    throw new Error("Only fellows can document triage events");
+    throw new ActionError("Only fellows can document triage events");
   }
   return { fellowId: identifier, userId };
 }
@@ -183,7 +184,7 @@ export async function createTriageEvent(
       columns: { occurred: true, hubId: true },
     });
     if (!session) {
-      throw new Error("Intervention session not found.");
+      throw new ActionError("Intervention session not found.");
     }
     if (!session.occurred) {
       return { success: false, message: "This session has not occurred yet." };
@@ -240,8 +241,7 @@ export async function createTriageEvent(
 
     return { success: true, message: "Triage documented.", data: event };
   } catch (err) {
-    const message = (err as Error)?.message ?? "Failed to save triage event.";
-    return { success: false, message };
+    return actionFailure(err, "Failed to save triage event.");
   }
 }
 
@@ -265,7 +265,7 @@ export async function updateTriageEvent(
         .for("update");
       // A fellow edits only the events they documented; another fellow's event reads as missing.
       if (!existing || existing.fellowId !== fellowId) {
-        throw new Error("Triage event not found.");
+        throw new ActionError("Triage event not found.");
       }
 
       const values = triageEventValues(parsed);
@@ -329,7 +329,6 @@ export async function updateTriageEvent(
 
     return { success: true, message: "Triage updated.", data: event };
   } catch (err) {
-    const message = (err as Error)?.message ?? "Failed to update triage event.";
-    return { success: false, message };
+    return actionFailure(err, "Failed to update triage event.");
   }
 }
