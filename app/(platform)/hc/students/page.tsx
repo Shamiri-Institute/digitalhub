@@ -96,32 +96,33 @@ export default async function StudentsPage() {
   });
 
   return (
-    <div className="container w-full grow space-y-3 py-10">
-      <PageHeading title="Students" />
+    <div className="flex h-full flex-col">
+      <div className="container w-full grow space-y-3 py-10">
+        <PageHeading title="Students" />
 
-      <Separator />
+        <Separator />
 
-      <StudentsStats
-        totalNumberOfStudentsInHub={totalNumberOfStudentsInHub}
-        totalGroupSessions={totalGroupSessions}
-        clinicalCaseCount={clinicalStats.caseCount}
-        clinicalSessionCount={clinicalStats.sessionCount}
-      />
+        <StudentsStats
+          totalNumberOfStudentsInHub={totalNumberOfStudentsInHub}
+          totalGroupSessions={totalGroupSessions}
+          clinicalCaseCount={clinicalStats.caseCount}
+          clinicalSessionCount={clinicalStats.sessionCount}
+        />
 
-      <HubStudentsDetailsCharts
-        studentsAttendanceGroupedBySession={studentsAttendanceGroupedBySession}
-        studentsDropOutReasonsGroupedByReason={studentsDropOutReasonsGroupedByReason}
-      />
+        <HubStudentsDetailsCharts
+          studentsAttendanceGroupedBySession={studentsAttendanceGroupedBySession}
+          studentsDropOutReasonsGroupedByReason={studentsDropOutReasonsGroupedByReason}
+        />
 
-      <HubStudentClinicalDataCharts clinicalStats={clinicalStats} />
+        <HubStudentClinicalDataCharts clinicalStats={clinicalStats} />
 
-      <HubStudentDemographicsCharts
-        totalStudents={totalNumberOfStudentsInHub}
-        studentsGroupedByAge={studentsGroupedByAge}
-        studentsGroupedByGender={studentsGroupedByGender}
-        studentsGroupedByForm={studentsGroupedByForm}
-      />
-
+        <HubStudentDemographicsCharts
+          totalStudents={totalNumberOfStudentsInHub}
+          studentsGroupedByAge={studentsGroupedByAge}
+          studentsGroupedByGender={studentsGroupedByGender}
+          studentsGroupedByForm={studentsGroupedByForm}
+        />
+      </div>
       <PageFooter />
     </div>
   );
