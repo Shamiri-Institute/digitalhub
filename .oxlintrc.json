@@ -117,6 +117,12 @@
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
     {
+      "files": ["app/**", "components/**", "lib/actions/**"],
+      "rules": {
+        "repo-policy/no-caught-error-message": "error"
+      }
+    },
+    {
       "files": ["app/**", "components/**"],
       "rules": {
         "eslint/no-console": ["error", { "allow": ["error", "warn"] }]

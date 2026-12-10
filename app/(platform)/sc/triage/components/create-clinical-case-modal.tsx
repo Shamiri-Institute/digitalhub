@@ -47,20 +47,13 @@ function CreateClinicalCaseForm({
   const handleSubmit = () => {
     if (!pseudonym.trim()) return;
     save(async () => {
-      try {
-        const result = await createClinicalCaseFromTriage(triageEventId, pseudonym);
-        if (!result.success) {
-          toast({ variant: "destructive", description: result.message });
-          return;
-        }
-        toast({ description: result.message });
-        onClose();
-      } catch (err) {
-        toast({
-          variant: "destructive",
-          description: (err as Error)?.message ?? "Failed to create case.",
-        });
+      const result = await createClinicalCaseFromTriage(triageEventId, pseudonym);
+      if (!result.success) {
+        toast({ variant: "destructive", description: result.message });
+        return;
       }
+      toast({ description: result.message });
+      onClose();
     });
   };
 

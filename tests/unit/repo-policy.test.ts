@@ -137,6 +137,49 @@ tester.run("repo-policy/no-revalidate-path", plugin.rules["no-revalidate-path"],
   ],
 });
 
+const tsx = { languageOptions: { parserOptions: { lang: "tsx" } } } as const;
+
+tester.run("repo-policy/no-caught-error-message", plugin.rules["no-caught-error-message"], {
+  valid: [
+    {
+      // The fix in #1149: the action returns a fixed sentence, via actionFailure.
+      code: 'try { await db.update(school).set({ name }); } catch (err) { return actionFailure(err, "Sorry, could not update the school details"); }',
+      ...tsx,
+    },
+    {
+      code: 'try { await load(); } catch (error) { if (error instanceof NotFoundError) return { success: false, message: error.message }; return actionFailure(error, "Sorry"); }',
+      ...tsx,
+    },
+    {
+      code: "try { await load(); } catch (error) { if (!(error instanceof NotFoundError)) throw error; return { success: false, message: error.message }; }",
+      ...tsx,
+    },
+    {
+      code: "try { await save(); } catch (error) { if (error instanceof ActionError || error instanceof ZodError) return { message: error.message }; throw error; }",
+      ...tsx,
+    },
+    "try { await save(); } catch (error) { if (error instanceof ZodError) return error.issues[0].message; }",
+  ],
+  invalid: [
+    {
+      // schools/actions.ts before 29956e58 (#1149): the update failure returned the driver message.
+      code: 'try { await db.update(school).set({ name }); } catch (err) { return { success: false, message: (err as Error)?.message ?? "Sorry, could not update the school details" }; }',
+      ...tsx,
+      errors: [{ messageId: "leaked" }],
+    },
+    {
+      code: 'try { await db.insert(school).values(row); } catch (error) { return { success: false, message: error instanceof Error ? error.message : "Failed to add school" }; }',
+      ...tsx,
+      errors: [{ messageId: "leaked" }],
+    },
+    {
+      code: "try { await save(); } catch (error) { toast(error.message); }",
+      ...tsx,
+      errors: 1,
+    },
+  ],
+});
+
 tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   valid: ["const count = 1;", "// count is the tally, not part of the report\nconst count = 1;"],
   invalid: [

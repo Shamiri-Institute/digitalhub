@@ -126,19 +126,19 @@ export async function getTriageDashboardStats() {
 
 export async function createClinicalCaseFromTriage(triageEventId: string, pseudonym: string) {
   const supervisor = await currentSupervisor();
-  if (!supervisor?.profile) throw new Error("Unauthorised");
+  if (!supervisor?.profile) return { success: false, message: "Unauthorised" };
   const supervisorId = supervisor.profile.id;
 
   const event = await db.query.triageEvent.findFirst({
     where: (t, { eq }) => eq(t.id, triageEventId),
     with: { student: { columns: { schoolId: true } } },
   });
-  if (!event) throw new Error("Triage event not found.");
+  if (!event) return { success: false, message: "Triage event not found." };
 
-  if (event.referredSupervisorId !== supervisorId) throw new Error("Forbidden");
+  if (event.referredSupervisorId !== supervisorId) return { success: false, message: "Forbidden" };
 
   const schoolId = event.student.schoolId;
-  if (!schoolId) throw new Error("Student has no school assigned.");
+  if (!schoolId) return { success: false, message: "Student has no school assigned." };
 
   const created = await db.transaction(async (tx) => {
     // Two cases opened from one student's triage at once each found no case before either
