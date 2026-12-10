@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 import { Client } from "pg";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, beforeEach, expect, it } from "vitest";
 
 import { databaseUrl, previewDatabaseName } from "#/db/url";
 import { recreatePreviewDatabase } from "#/scripts/db/preview-database";
@@ -33,11 +33,13 @@ const previewIsMarked = () =>
     return rows[0]?.marked as boolean;
   });
 
-afterAll(() =>
+const dropPreview = () =>
   onServer("postgres", (client) =>
     client.query(`drop database if exists ${client.escapeIdentifier(name)} with (force)`),
-  ),
-);
+  );
+
+beforeEach(dropPreview);
+afterAll(dropPreview);
 
 it("refuses to reset a preview database another branch owns, and resets its own", async () => {
   expect(previewDatabaseName(lookalikeBranch)).toBe(name);
@@ -54,10 +56,9 @@ it("refuses to reset a preview database another branch owns, and resets its own"
 });
 
 it("takes over a preview database made before databases named their branch", async () => {
-  await onServer("postgres", async (client) => {
-    await client.query(`drop database if exists ${client.escapeIdentifier(name)} with (force)`);
-    await client.query(`create database ${client.escapeIdentifier(name)}`);
-  });
+  await onServer("postgres", (client) =>
+    client.query(`create database ${client.escapeIdentifier(name)}`),
+  );
 
   await recreatePreviewDatabase(serverUrl, lookalikeBranch);
   await markPreview();
