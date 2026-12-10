@@ -107,7 +107,7 @@ export default function SchoolLeftPanel({
                       <div className="flex items-center gap-2">
                         <Image
                           unoptimized
-                          priority
+                          preload
                           src={PhoneIcon}
                           alt="Telephone Icon"
                           width={16}
@@ -129,7 +129,7 @@ export default function SchoolLeftPanel({
                       <div className="flex items-center gap-2">
                         <Image
                           unoptimized
-                          priority
+                          preload
                           src={MailIcon}
                           alt="Mail Icon"
                           width={16}
@@ -152,7 +152,7 @@ export default function SchoolLeftPanel({
                       <div className="flex items-center gap-2">
                         <Image
                           unoptimized
-                          priority
+                          preload
                           src={LocationIcon}
                           alt="Mail Icon"
                           width={16}

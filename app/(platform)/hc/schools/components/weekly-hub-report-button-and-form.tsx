@@ -70,7 +70,7 @@ export default function WeeklyHubReportButtonAndForm() {
       >
         <Image
           unoptimized
-          priority
+          preload
           src={AddCircleOutlined}
           alt="Add icon circle outlined"
           width={20}
