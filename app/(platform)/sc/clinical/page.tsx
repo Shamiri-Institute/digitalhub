@@ -11,25 +11,23 @@ import { Separator } from "#/components/ui/separator";
 
 export default function ClinicalPage() {
   return (
-    <div className="w-full self-stretch">
-      <div className="flex h-full flex-col">
-        <div className="container w-full grow space-y-4 py-10">
-          <PageHeading title="Clinical cases" />
-          <div className="flex flex-col items-center justify-between space-y-3">
-            <Suspense fallback={<ClinicalStatsLoader />}>
-              <ClinicalCasesStats />
-            </Suspense>
-            <Separator />
-            <Suspense fallback={<ReferredCasesLoader />}>
-              <ReferredCasesSection />
-            </Suspense>
-            <Suspense fallback={<ClinicalTableLoader />}>
-              <ClinicalTableSection />
-            </Suspense>
-          </div>
+    <div className="flex h-full flex-col">
+      <div className="container w-full grow space-y-4 py-10">
+        <PageHeading title="Clinical cases" />
+        <div className="flex flex-col items-center justify-between space-y-3">
+          <Suspense fallback={<ClinicalStatsLoader />}>
+            <ClinicalCasesStats />
+          </Suspense>
+          <Separator />
+          <Suspense fallback={<ReferredCasesLoader />}>
+            <ReferredCasesSection />
+          </Suspense>
+          <Suspense fallback={<ClinicalTableLoader />}>
+            <ClinicalTableSection />
+          </Suspense>
         </div>
-        <PageFooter />
       </div>
+      <PageFooter />
     </div>
   );
 }
