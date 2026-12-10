@@ -23,6 +23,14 @@ export function playFrom(player: HTMLAudioElement | null, seconds: number) {
   player.play().catch(() => {});
 }
 
+function Key({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="rounded border border-grey-border bg-white px-1 font-sans text-shamiri-text-dark-grey">
+      {children}
+    </kbd>
+  );
+}
+
 /** Plays the recording from a time, once it has loaded; null while it cannot be played. */
 export const RecordingAudioContext = createContext<{
   playFrom: (seconds: number) => void;
@@ -101,9 +109,16 @@ export function RecordingPlayer({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-shamiri-text-grey">
           <p aria-live="polite">
-            {audioState === "loading"
-              ? "Loading the recording…"
-              : `Click a time to listen; times are approximate. Space plays or pauses, ← → skip ${SKIP_SECONDS} s.`}
+            {audioState === "loading" ? (
+              "Loading the recording…"
+            ) : (
+              <>
+                Click a time to listen; times are approximate.{" "}
+                <span className="pointer-coarse:hidden">
+                  <Key>Space</Key> plays or pauses, <Key>←</Key> <Key>→</Key> skip {SKIP_SECONDS} s.
+                </span>
+              </>
+            )}
           </p>
           {children}
         </div>

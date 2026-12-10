@@ -99,10 +99,13 @@ export function ScoreCard({ questionKey, score, justification, extraContent }: S
 
   return (
     <div className="rounded-md border p-4">
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <span className="font-medium capitalize">{label}</span>
         {score !== undefined && (
-          <Badge variant="outline" className={cn("text-sm", getScoreColor(score))}>
+          <Badge
+            variant="outline"
+            className={cn("shrink-0 text-sm whitespace-nowrap", getScoreColor(score))}
+          >
             Score: {score}
           </Badge>
         )}

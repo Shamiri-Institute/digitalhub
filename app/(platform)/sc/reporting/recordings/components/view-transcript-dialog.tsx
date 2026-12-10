@@ -115,8 +115,8 @@ function Transcript({
               data-line={line.key}
               aria-current={heard ? "true" : undefined}
               className={cn(
-                "flex scroll-mt-32 scroll-mb-2 gap-3 border-l-2 px-3 py-2 text-sm transition-colors",
-                heard ? "border-l-shamiri-new-blue bg-blue-bg" : "border-l-transparent",
+                "flex scroll-mt-32 scroll-mb-2 gap-3 px-3 py-2 text-sm transition-colors",
+                heard && "bg-blue-bg",
               )}
             >
               <button
@@ -124,12 +124,15 @@ function Transcript({
                 data-timestamp
                 onClick={() => playFrom(audio.current, from)}
                 aria-label={`Play from ${clockTime(line.start)}`}
-                className="-mx-1 h-fit w-18 shrink-0 rounded px-1 text-left font-mono text-shamiri-new-blue tabular-nums hover:bg-blue-bg hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+                className={cn(
+                  "-mx-1 h-fit w-16 shrink-0 rounded px-1 text-left text-shamiri-new-blue tabular-nums underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue",
+                  heard ? "font-semibold" : "font-medium",
+                )}
               >
                 {clockTime(line.start)}
               </button>
               {line.gap ? (
-                <span className="text-shamiri-light-red italic">
+                <span className="text-shamiri-text-grey italic">
                   {clockTime(line.start)} to {clockTime(line.end)} not transcribed. Click the time
                   to listen to it.
                 </span>
