@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.18.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.17.0...v2.18.0) (2026-12-10)
+
+### Features
+
+- **observability:** close Sentry error blind spots and add OTEL pipeline spans ([#1148](https://github.com/Shamiri-Institute/digitalhub/issues/1148)) ([260f6be](https://github.com/Shamiri-Institute/digitalhub/commit/260f6bee5deea854c536474bbeaf7cf9e9a84cb9))
+
+### Bug Fixes
+
+- **attendance:** show the attendance option labels again ([#1151](https://github.com/Shamiri-Institute/digitalhub/issues/1151)) ([f80d4d4](https://github.com/Shamiri-Institute/digitalhub/commit/f80d4d4616cc44deb05c92b73b3a1eaa44265f30))
+- **clinical:** keep the footer at the bottom of the clinical cases page ([#1152](https://github.com/Shamiri-Institute/digitalhub/issues/1152)) ([9177fff](https://github.com/Shamiri-Institute/digitalhub/commit/9177fff41d0213c42de52c33aacf13e9814ea868))
+- **db:** catch every drop migration without a leading lock_timeout ([#1139](https://github.com/Shamiri-Institute/digitalhub/issues/1139)) ([fad2fd1](https://github.com/Shamiri-Institute/digitalhub/commit/fad2fd1f09b419752e1e7ee39fb052418bc8d7a2))
+- **db:** refuse to reset a preview database another branch owns ([#1140](https://github.com/Shamiri-Institute/digitalhub/issues/1140)) ([e067bfb](https://github.com/Shamiri-Institute/digitalhub/commit/e067bfbbce6cdbf4058a1312b2b8ecd0c78abe9c))
+- **layout:** keep the page footer at the bottom of every page ([#1154](https://github.com/Shamiri-Institute/digitalhub/issues/1154)) ([1243815](https://github.com/Shamiri-Institute/digitalhub/commit/1243815cdb4a700ab0b5e63528c1ba1b779ff4e9))
+- **observability:** report unexpected server-action errors to Sentry, and redact database errors ([#1149](https://github.com/Shamiri-Institute/digitalhub/issues/1149)) ([29956e5](https://github.com/Shamiri-Institute/digitalhub/commit/29956e58c134fdb5af8db90eba1a74c691d68309))
+- **payouts:** date a payout statement by when it is written ([#1142](https://github.com/Shamiri-Institute/digitalhub/issues/1142)) ([d10394b](https://github.com/Shamiri-Institute/digitalhub/commit/d10394b23857e676de8f807bf66563957136dc63))
+- **schedule:** parse the session start time so Safari can schedule and reschedule sessions ([#1153](https://github.com/Shamiri-Institute/digitalhub/issues/1153)) ([f30070d](https://github.com/Shamiri-Institute/digitalhub/commit/f30070dc3f074380f64a0726a9d3c4dda01efc96))
+- **students:** re-check school and group inside a student's transfer and move ([#1141](https://github.com/Shamiri-Institute/digitalhub/issues/1141)) ([f37e446](https://github.com/Shamiri-Institute/digitalhub/commit/f37e446e9bec47205f37e703e65da9e3f19397cc))
+- **triage:** stop the two triage-referral e2e tests failing on dev ([#1147](https://github.com/Shamiri-Institute/digitalhub/issues/1147)) ([67981d0](https://github.com/Shamiri-Institute/digitalhub/commit/67981d096fa0669bb6859986acda4345785a8c21))
+
 ## [2.17.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.16.0...v2.17.0) (2026-12-09)
 
 ### Features
