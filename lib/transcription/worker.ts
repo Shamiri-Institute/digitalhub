@@ -170,57 +170,82 @@ function report(
 }
 
 async function runTranscription(run: ClaimedTranscription) {
-  const label = `[transcription ${run.id} attempt ${run.attempts}]`;
-  if (run.attempts > MAX_ATTEMPTS) {
-    const errorMessage = `Transcription stopped responding ${MAX_ATTEMPTS} times`;
-    await finishTranscription(run, { status: TranscriptionStatus.FAILED, errorMessage });
-    report(run, "stopped_responding", errorMessage, "error");
-    return;
-  }
-  try {
-    const recording = await db.query.sessionRecording.findFirst({
-      where: (r, { eq }) => eq(r.id, run.recordingId),
-      columns: { s3Key: true, archivedAt: true },
-    });
-    if (!recording) throw new Error(`Recording ${run.recordingId} not found`);
-    // Archiving withdraws the recording, so its audio must not reach Gemini.
-    if (recording.archivedAt) {
-      await finishTranscription(run, {
-        status: TranscriptionStatus.FAILED,
-        errorMessage: "The recording was archived before it was transcribed",
-      });
-      return;
-    }
-    const url = await getPresignedUrl(recording.s3Key, "recordings", 3600);
-    const transcript = await transcribeAudio(url, AbortSignal.timeout(RUN_DEADLINE_MS));
-    const recorded = await finishTranscription(run, {
-      status: TranscriptionStatus.COMPLETED,
-      completedAt: new Date(),
-      errorMessage: null,
-      model: TRANSCRIPTION_MODEL,
-      promptVersion: PROMPT_VERSION,
-      promptSha256: PROMPT_SHA256,
-      ...transcript,
-    });
-    console.log(
-      `${label} ${recorded ? "completed" : "result dropped: claimed again"}: ` +
-        `${transcript.chunkCount} chunks, ${transcript.gaps.length} gaps`,
-    );
-    if (recorded && transcript.gaps.length > 0) {
-      report(run, "gaps", `Transcription completed with ${transcript.gaps.length} gaps`, "warning");
-    }
-  } catch (error) {
-    const errorMessage = errorMessageWithoutQuery(error).slice(0, 500);
-    const unusable = error instanceof UnusableAudioError;
-    const status =
-      unusable || run.attempts >= MAX_ATTEMPTS
-        ? TranscriptionStatus.FAILED
-        : TranscriptionStatus.QUEUED;
-    await finishTranscription(run, { status, errorMessage });
-    console.error(`${label} ${status}: ${errorMessage}`);
-    if (unusable) report(run, "unusable_audio", errorMessage, "warning");
-    else if (status === TranscriptionStatus.FAILED) report(run, "failed", errorMessage, "error");
-  }
+  return Sentry.startSpan(
+    {
+      name: "transcription.run",
+      op: "queue.process",
+      attributes: {
+        "transcription.id": run.id,
+        "transcription.recording_id": run.recordingId,
+        "transcription.attempt": run.attempts,
+        "gen_ai.request.model": TRANSCRIPTION_MODEL,
+      },
+    },
+    async (span) => {
+      const label = `[transcription ${run.id} attempt ${run.attempts}]`;
+      if (run.attempts > MAX_ATTEMPTS) {
+        const errorMessage = `Transcription stopped responding ${MAX_ATTEMPTS} times`;
+        await finishTranscription(run, { status: TranscriptionStatus.FAILED, errorMessage });
+        report(run, "stopped_responding", errorMessage, "error");
+        return;
+      }
+      try {
+        const recording = await db.query.sessionRecording.findFirst({
+          where: (r, { eq }) => eq(r.id, run.recordingId),
+          columns: { s3Key: true, archivedAt: true },
+        });
+        if (!recording) throw new Error(`Recording ${run.recordingId} not found`);
+        // Archiving withdraws the recording, so its audio must not reach Gemini.
+        if (recording.archivedAt) {
+          await finishTranscription(run, {
+            status: TranscriptionStatus.FAILED,
+            errorMessage: "The recording was archived before it was transcribed",
+          });
+          return;
+        }
+        const url = await getPresignedUrl(recording.s3Key, "recordings", 3600);
+        const transcript = await transcribeAudio(url, AbortSignal.timeout(RUN_DEADLINE_MS));
+        span.setAttributes({
+          "transcription.audio_seconds": transcript.audioSeconds,
+          "transcription.chunk_count": transcript.chunkCount,
+          "transcription.gap_count": transcript.gaps.length,
+        });
+        const recorded = await finishTranscription(run, {
+          status: TranscriptionStatus.COMPLETED,
+          completedAt: new Date(),
+          errorMessage: null,
+          model: TRANSCRIPTION_MODEL,
+          promptVersion: PROMPT_VERSION,
+          promptSha256: PROMPT_SHA256,
+          ...transcript,
+        });
+        console.log(
+          `${label} ${recorded ? "completed" : "result dropped: claimed again"}: ` +
+            `${transcript.chunkCount} chunks, ${transcript.gaps.length} gaps`,
+        );
+        if (recorded && transcript.gaps.length > 0) {
+          report(
+            run,
+            "gaps",
+            `Transcription completed with ${transcript.gaps.length} gaps`,
+            "warning",
+          );
+        }
+      } catch (error) {
+        const errorMessage = errorMessageWithoutQuery(error).slice(0, 500);
+        const unusable = error instanceof UnusableAudioError;
+        const status =
+          unusable || run.attempts >= MAX_ATTEMPTS
+            ? TranscriptionStatus.FAILED
+            : TranscriptionStatus.QUEUED;
+        await finishTranscription(run, { status, errorMessage });
+        console.error(`${label} ${status}: ${errorMessage}`);
+        if (unusable) report(run, "unusable_audio", errorMessage, "warning");
+        else if (status === TranscriptionStatus.FAILED)
+          report(run, "failed", errorMessage, "error");
+      }
+    },
+  );
 }
 
 export async function runQueuedTranscriptions() {

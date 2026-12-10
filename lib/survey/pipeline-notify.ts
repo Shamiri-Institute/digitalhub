@@ -88,7 +88,7 @@ export function notifyPipelineSoon(uploadId: string) {
       await notifyPipeline({ uploadIds: [uploadId] });
     } catch (error) {
       console.error("Notifying the pipeline failed", error);
-      captureHandledError(error, "survey-pipeline-notify");
+      captureHandledError(error, "survey-pipeline-notify", { extra: { uploadId } });
     }
   });
 }

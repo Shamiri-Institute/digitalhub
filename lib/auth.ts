@@ -1,5 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { addBreadcrumb } from "@sentry/nextjs";
+import * as Sentry from "@sentry/nextjs";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
@@ -88,6 +88,9 @@ export const authOptions = {
       console.error("[better-auth][error]", error, {
         cause: error instanceof Error ? error.cause : undefined,
       });
+      if (!(error instanceof APIError) || error.statusCode >= 500) {
+        Sentry.captureException(error);
+      }
     },
   },
   rateLimit: { enabled: true, storage: "database" },
@@ -110,8 +113,19 @@ export const getCachedSession = cache(async (): Promise<{ user: SessionUser } | 
   const sessionUser = await loadSessionUser(authSession.user.id);
   if (!sessionUser) {
     await db.delete(session).where(eq(session.userId, authSession.user.id));
-    addBreadcrumb({ message: "Session user not found", data: { userId: authSession.user.id } });
+    Sentry.addBreadcrumb({
+      message: "Session user not found",
+      data: { userId: authSession.user.id },
+    });
     return null;
+  }
+  const activeMembership = sessionUser.activeMembership;
+  if (activeMembership) {
+    Sentry.setTag("auth.role", activeMembership.role);
+    Sentry.setTag("auth.implementer_id", activeMembership.implementerId);
+  }
+  if (sessionUser.activeProjectId) {
+    Sentry.setTag("auth.project_id", sessionUser.activeProjectId);
   }
   return { user: sessionUser };
 });

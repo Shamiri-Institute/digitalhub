@@ -9,7 +9,7 @@ import { type UploadClaim, verifyUploadToken } from "#/lib/s3/utils/upload-token
 export async function discardOrphanedUpload(key: string, bucket: S3Bucket): Promise<void> {
   await deleteObject({ Key: key }, bucket).catch((error) => {
     console.error("Failed to delete orphaned upload:", bucket, key, error);
-    captureHandledError(error, "s3-upload");
+    captureHandledError(error, "s3-upload", { tags: { s3_bucket: bucket } });
   });
 }
 
