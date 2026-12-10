@@ -111,7 +111,8 @@
     "hooks-policy/no-form-reset-in-effect": "error",
     "repo-policy/no-count-in-extras": "error",
     "repo-policy/query-callback-table": "error",
-    "repo-policy/no-revalidate-path": "error"
+    "repo-policy/no-revalidate-path": "error",
+    "repo-policy/no-ts-suppress": "error"
   },
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
@@ -119,6 +120,12 @@
       "files": ["app/**", "components/**", "lib/actions/**"],
       "rules": {
         "repo-policy/no-caught-error-message": "error"
+      }
+    },
+    {
+      "files": ["app/**", "components/**"],
+      "rules": {
+        "eslint/no-console": ["error", { "allow": ["error", "warn"] }]
       }
     },
     {

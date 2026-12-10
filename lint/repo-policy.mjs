@@ -387,6 +387,33 @@ const unitTestIsolation = {
 };
 
 /** @type {import("oxlint/plugins-dev").Rule} */
+const noTsSuppress = {
+  meta: {
+    type: "problem",
+    docs: { description: "Type errors are fixed in the types, not silenced" },
+    messages: {
+      suppress:
+        "Remove `@{{directive}}` and change the type so this line is valid. A description on the comment does not make the suppression safe.",
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const match = /@(ts-expect-error|ts-ignore|ts-nocheck)\b/.exec(comment.value);
+          if (!match?.[1]) continue;
+          context.report({
+            loc: comment.loc,
+            messageId: "suppress",
+            data: { directive: match[1] },
+          });
+        }
+      },
+    };
+  },
+};
+
+/** @type {import("oxlint/plugins-dev").Rule} */
 const e2eDrivesUi = {
   meta: {
     type: "problem",
@@ -532,5 +559,6 @@ export default {
     "unit-test-isolation": unitTestIsolation,
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
+    "no-ts-suppress": noTsSuppress,
   },
 };
