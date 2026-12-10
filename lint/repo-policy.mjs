@@ -407,6 +407,117 @@ const e2eDrivesUi = {
   },
 };
 
+/**
+ * `instanceof Error` is not a safe narrow: driver errors extend Error and their message is the query.
+ * @param {any} test
+ * @param {string} name
+ */
+function isExpectedErrorTest(test, name) {
+  if (!test) return false;
+  if (test.type === "BinaryExpression" && test.operator === "instanceof") {
+    return (
+      test.left.type === "Identifier" &&
+      test.left.name === name &&
+      test.right.type === "Identifier" &&
+      test.right.name !== "Error"
+    );
+  }
+  if (test.type === "LogicalExpression" && test.operator === "||") {
+    return isExpectedErrorTest(test.left, name) && isExpectedErrorTest(test.right, name);
+  }
+  if (test.type === "LogicalExpression" && test.operator === "&&") {
+    return isExpectedErrorTest(test.left, name) || isExpectedErrorTest(test.right, name);
+  }
+  return false;
+}
+
+/** @param {any} node */
+function identifierAt(node) {
+  let current = node;
+  while (
+    current &&
+    (current.type === "TSAsExpression" ||
+      current.type === "TSNonNullExpression" ||
+      current.type === "TSSatisfiesExpression" ||
+      current.type === "ParenthesizedExpression" ||
+      current.type === "ChainExpression")
+  ) {
+    current = current.expression;
+  }
+  return current?.type === "Identifier" ? current.name : null;
+}
+
+/**
+ * `if (!(error instanceof NotFoundError)) throw error` narrows the rest of the block.
+ * @param {any} statement
+ * @param {string} name
+ */
+function isRejectingGuard(statement, name) {
+  if (statement?.type !== "IfStatement") return false;
+  const { test } = statement;
+  if (test?.type !== "UnaryExpression" || test.operator !== "!") return false;
+  if (!isExpectedErrorTest(test.argument, name)) return false;
+  const consequent = statement.consequent;
+  const body =
+    consequent.type === "BlockStatement" ? consequent.body[consequent.body.length - 1] : consequent;
+  return body?.type === "ThrowStatement" || body?.type === "ReturnStatement";
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noCaughtErrorMessage = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "A caught error's message is not shown; it can be a query or a stack detail",
+    },
+    messages: {
+      leaked:
+        'A caught error\'s message can be the SQL query or a stack detail. Show a fixed sentence, or `actionFailure(error, "...")` and then `result.message`. Read `.message` only after `instanceof` narrows to an expected error such as ActionError or NotFoundError, not `Error`.',
+    },
+  },
+  create(context) {
+    return {
+      MemberExpression(node) {
+        if (
+          node.computed ||
+          node.property?.type !== "Identifier" ||
+          node.property.name !== "message"
+        )
+          return;
+        const root = identifierAt(node.object);
+        if (!root) return;
+        let catchClause = null;
+        for (let up = node.parent; up; up = up.parent) {
+          if (up.type === "CatchClause") {
+            catchClause = up;
+            break;
+          }
+        }
+        const param = catchClause?.param;
+        if (param?.type !== "Identifier" || param.name !== root) return;
+        let child = node;
+        for (let up = node.parent; up; child = up, up = up.parent) {
+          if (
+            (up.type === "IfStatement" || up.type === "ConditionalExpression") &&
+            up.consequent === child &&
+            isExpectedErrorTest(up.test, root)
+          ) {
+            return;
+          }
+          if (up.type === "BlockStatement") {
+            const index = up.body.indexOf(child);
+            if (up.body.slice(0, index).some((statement) => isRejectingGuard(statement, root))) {
+              return;
+            }
+          }
+          if (up.type === "CatchClause") break;
+        }
+        context.report({ node, messageId: "leaked" });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -420,5 +531,6 @@ export default {
     "no-module-mocks-in-tests": noModuleMocksInTests,
     "unit-test-isolation": unitTestIsolation,
     "e2e-drives-ui": e2eDrivesUi,
+    "no-caught-error-message": noCaughtErrorMessage,
   },
 };
