@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -25,8 +26,24 @@ const CARD_WIDTH_CLASSES: Record<MonitoringCard["width"], string> = {
   24: "lg:col-span-24",
 };
 
+const MONITORING_CACHE_TTL_SECONDS = 60;
+
 function loadCard(card: MonitoringCard, filters: MonitoringFilters) {
-  return card.load(filters).catch((error: unknown) => {
+  const cachedLoad = unstable_cache(
+    () => card.load(filters),
+    [
+      "monitoring-card",
+      String(card.metabaseCardId),
+      filters.projectId,
+      filters.hubId,
+      filters.schoolId ?? "",
+      filters.supervisorId ?? "",
+      filters.fellowId ?? "",
+      filters.timeZone,
+    ],
+    { revalidate: MONITORING_CACHE_TTL_SECONDS },
+  );
+  return cachedLoad().catch((error: unknown) => {
     Sentry.captureException(error);
     return null;
   });
@@ -44,10 +61,12 @@ async function LoadedCardBody({
   const ownFilters =
     viewer.role === "supervisor" ? { ...filters, supervisorId: viewer.supervisorId } : filters;
   const scope = viewer.role === "supervisor" ? supervisorCardScope(card) : "hub";
-  const [rows, ownRows] = await Promise.all([
+  const sameAsOwn = viewer.role === "supervisor" && filters.supervisorId === viewer.supervisorId;
+  const [rows, fetchedOwnRows] = await Promise.all([
     loadCard(card, scope === "own-rows" ? ownFilters : filters),
-    scope === "you-vs-hub" ? loadCard(card, ownFilters) : undefined,
+    scope === "you-vs-hub" && !sameAsOwn ? loadCard(card, ownFilters) : undefined,
   ]);
+  const ownRows = scope === "you-vs-hub" && sameAsOwn ? rows : fetchedOwnRows;
   if (!rows || ownRows === null) {
     return (
       <Alert variant="destructive">

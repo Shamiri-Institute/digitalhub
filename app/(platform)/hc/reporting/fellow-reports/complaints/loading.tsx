@@ -1,38 +1,5 @@
-"use client";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 
-import type { ColumnDef } from "@tanstack/react-table";
-import { columns } from "#/components/common/fellow-reports/complaints/columns";
-import type { FellowComplaintsType } from "#/components/common/fellow-reports/complaints/actions";
-import DataTable from "#/components/data-table";
-import { SkeletonCell } from "#/components/ui/skeleton";
-
-export default function ComplaintsTableSkeleton() {
-  const loadingColumns: ColumnDef<FellowComplaintsType>[] = columns.map((column) => {
-    const columnId = typeof column.header === "string" ? column.header : (column.id ?? "unknown");
-    return {
-      accessorFn: () => null,
-      header: columnId !== "checkbox" && columnId !== "button" ? columnId : "",
-      id: columnId,
-      cell: columnId !== "checkbox" && columnId !== "button" ? SkeletonCell : undefined,
-    };
-  });
-
-  const emptyData: FellowComplaintsType[] = Array.from(Array(10).keys()).map(() => ({
-    id: "",
-    fellowName: "",
-    supervisorName: "",
-    complaints: [],
-  }));
-
-  return (
-    <div className="space-y-3 px-6 py-10">
-      <DataTable
-        key="skeleton-complaints-table"
-        columns={loadingColumns}
-        data={emptyData}
-        className="data-table data-table-action lg:mt-4"
-        emptyStateMessage=""
-      />
-    </div>
-  );
+export default function Loading() {
+  return <TableLoadingSkeleton columns={6} />;
 }
