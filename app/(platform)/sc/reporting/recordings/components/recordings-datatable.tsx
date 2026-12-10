@@ -5,7 +5,11 @@ import { useState } from "react";
 import DataTable from "#/components/data-table";
 import { Icons } from "#/components/icons";
 import { Button } from "#/components/ui/button";
-import { loadRecordingTranscript, type RecordingTranscript } from "../actions";
+import {
+  loadRecordingAudioUrl,
+  loadRecordingTranscript,
+  type RecordingTranscript,
+} from "../actions";
 import type { SupervisorFellow } from "../page";
 import { type RecordingDialogKind, type RecordingTableData, recordingColumns } from "./columns";
 
@@ -16,7 +20,8 @@ const ViewTranscriptDialog = dynamic(() => import("./view-transcript-dialog"), {
 
 type OpenRecordingDialog =
   | { kind: "upload" }
-  | { kind: Exclude<RecordingDialogKind, "viewTranscript">; recordingId: string }
+  | { kind: Exclude<RecordingDialogKind, "viewTranscript" | "viewFeedback">; recordingId: string }
+  | { kind: "viewFeedback"; recordingId: string; audioUrl: Promise<string | null> }
   | {
       kind: "viewTranscript";
       recordingId: string;
@@ -65,7 +70,14 @@ export default function RecordingsDatatable({
                     recordingId,
                     transcript: loadRecordingTranscript(recordingId).catch(() => "failed" as const),
                   }
-                : { kind, recordingId },
+                : kind === "viewFeedback"
+                  ? {
+                      kind,
+                      recordingId,
+                      // Without the audio the feedback still reads; its times are left as text.
+                      audioUrl: loadRecordingAudioUrl(recordingId).catch(() => null),
+                    }
+                  : { kind, recordingId },
             ),
           transcriptionEnabled,
         })}
@@ -83,7 +95,12 @@ export default function RecordingsDatatable({
       {recording && (
         <>
           {dialog?.kind === "viewFeedback" && (
-            <ViewFeedbackDialog recording={recording} open onOpenChange={onDialogOpenChange} />
+            <ViewFeedbackDialog
+              recording={recording}
+              audioUrl={dialog.audioUrl}
+              open
+              onOpenChange={onDialogOpenChange}
+            />
           )}
           {dialog?.kind === "viewTranscript" && (
             <ViewTranscriptDialog

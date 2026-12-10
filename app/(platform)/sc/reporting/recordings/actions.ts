@@ -439,8 +439,26 @@ export async function loadRecordingTranscript(recordingId: string) {
   const latest = ownedRecording?.transcriptions[0];
   if (!ownedRecording || !latest) return null;
   // The transcript's times are seconds into this file, so the dialog can play from any line.
-  const audioUrl = await getPresignedUrl(ownedRecording.s3Key, "recordings", AUDIO_LINK_SECONDS);
-  return { ...latest, audioUrl };
+  return { ...latest, audioUrl: await signAudio(ownedRecording.s3Key) };
+}
+
+/** A link to play the supervisor's own recording, for the times its feedback cites. */
+export async function loadRecordingAudioUrl(recordingId: string) {
+  const supervisor = await currentSupervisor();
+  if (!supervisor?.profile?.id) {
+    throw new Error("Unauthorized user");
+  }
+  const supervisorId = supervisor.profile.id;
+  const ownedRecording = await db.query.sessionRecording.findFirst({
+    where: (r, { and, eq, isNull }) =>
+      and(eq(r.id, recordingId), eq(r.supervisorId, supervisorId), isNull(r.archivedAt)),
+    columns: { s3Key: true },
+  });
+  return ownedRecording ? signAudio(ownedRecording.s3Key) : null;
+}
+
+function signAudio(s3Key: string) {
+  return getPresignedUrl(s3Key, "recordings", AUDIO_LINK_SECONDS);
 }
 
 export async function updateSessionRecording(input: {

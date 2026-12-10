@@ -1,9 +1,11 @@
 "use client";
 
+import { use } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Badge } from "#/components/ui/badge";
 import { cn } from "#/lib/utils";
 import type { SafetyFlag } from "./feedback-types";
+import { clockTime, RecordingAudioContext } from "./recording-player";
 
 export function getScoreColor(score: string | number | undefined): string {
   if (!score) return "bg-muted text-shamiri-black";
@@ -24,13 +26,65 @@ export function FeedbackSection({ title, children }: { title: string; children: 
   );
 }
 
+// A time into the recording, as the judge cites it: h:mm:ss, or mm:ss with the minutes past 59 in a
+// long session. A clock time ("10:30 am") is not one.
+const TIME = String.raw`(?<![\d:.])(?:\d{1,2}:[0-5]\d:[0-5]\d|\d{1,3}:[0-5]\d)(?![\d:])(?!\s?[ap]\.?m\b)`;
+const TIMESTAMP = new RegExp(TIME, "gi");
+// The judge sets times in brackets or code spans ("`[00:12:34 - 00:13:02]`"), alone or as a range;
+// the marks go, as the link shows the time is one.
+const MARKED_TIMES = new RegExp(
+  String.raw`\x60?\[\s*(${TIME}(?:\s*[-–—]\s*${TIME})?)\s*\]\x60?|\x60(${TIME}(?:\s*[-–—]\s*${TIME})?)\x60`,
+  "gi",
+);
+const SEEK_LINK = "#seek=";
+
+export function timestampSeconds(timestamp: string) {
+  return timestamp
+    .split(":")
+    .map(Number)
+    .reduce((total, part) => total * 60 + part, 0);
+}
+
+/** Makes each time in the text a link to that point of the recording, written as clockTime. */
+export function linkTimestamps(text: string) {
+  return text
+    .replace(MARKED_TIMES, (_, bracketed?: string, coded?: string) =>
+      (bracketed ?? coded ?? "").replace(/\s*[-–—]\s*/, " – "),
+    )
+    .replace(TIMESTAMP, (time) => {
+      const seconds = timestampSeconds(time);
+      return `[${clockTime(seconds)}](${SEEK_LINK}${seconds})`;
+    });
+}
+
+/** A time the text cites: a button that plays the recording from it, once it can be played. */
+function TimestampLink({ href, children }: { href?: string; children?: React.ReactNode }) {
+  const recording = use(RecordingAudioContext);
+  if (!href?.startsWith(SEEK_LINK)) return <a href={href}>{children}</a>;
+  const seconds = Number(href.slice(SEEK_LINK.length));
+  // A time past the end of the recording cannot be played, and is likely not a time into it.
+  if (!recording || seconds > recording.duration) return <>{children}</>;
+  return (
+    <button
+      type="button"
+      data-timestamp
+      onClick={() => recording.playFrom(seconds)}
+      aria-label={`Play from ${clockTime(seconds)}`}
+      className="rounded-sm font-medium whitespace-nowrap text-shamiri-new-blue tabular-nums underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+    >
+      {children}
+    </button>
+  );
+}
+
 const markdownComponents: Components = {
   p: ({ children }) => <>{children}</>,
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+  a: ({ href, children }) => <TimestampLink href={href}>{children}</TimestampLink>,
 };
 
 export function MarkdownText({ children }: { children: string }) {
-  return <ReactMarkdown components={markdownComponents}>{children}</ReactMarkdown>;
+  return <ReactMarkdown components={markdownComponents}>{linkTimestamps(children)}</ReactMarkdown>;
 }
 
 interface ScoreCardProps {
@@ -92,7 +146,9 @@ export function SafetyFlagsSection({ flags }: { flags: SafetyFlag[] }) {
               <MarkdownText>{flag.description}</MarkdownText>
             </p>
             {flag.timestamp_reference && (
-              <p className="text-xs text-muted-foreground">Timestamp: {flag.timestamp_reference}</p>
+              <p className="text-xs text-muted-foreground">
+                Timestamp: <MarkdownText>{flag.timestamp_reference}</MarkdownText>
+              </p>
             )}
             {flag.context_analysis && (
               <div className="mt-2 pt-2 border-t border-red-border">
