@@ -9,6 +9,7 @@ import {
 } from "@internationalized/date";
 import type { ScheduleSupervisor } from "#/lib/actions/schedule-data";
 import { ImplementerRole } from "#/db/enums";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import {
@@ -32,23 +33,53 @@ import {
 } from "react-aria";
 import type { CalendarGridProps, CalendarProps } from "react-aria-components";
 import { type CalendarState, useCalendarState } from "react-stately";
-import { MarkSessionOccurrence } from "#/app/(platform)/sc/schedule/components/mark-session-occurrence";
-import FellowAttendance from "#/components/common/fellow/fellow-attendance";
-import CancelSession from "#/components/common/session/cancel-session";
-import RescheduleSession from "#/components/common/session/reschedule-session";
-import { ScheduleNewSession } from "#/components/common/session/schedule-new-session-form";
 import {
   SessionDetail,
   type SessionDialogKind,
   type SessionDialogOpener,
 } from "#/components/common/session/session-list";
-import SessionRatings from "#/components/common/session/session-ratings";
-import AttendanceDocumentDialog from "#/components/common/student/student-attendance-files/attendance-document-dialog";
-import StudentAttendance, {
+import {
   startStudentAttendanceOpening,
   type StudentAttendanceOpening,
-} from "#/components/common/student/student-attendance";
-import SupervisorAttendance from "#/components/common/supervisor/supervisor-attendance";
+} from "#/components/common/student/student-attendance-opening";
+
+const MarkSessionOccurrence = dynamic(
+  () =>
+    import("#/app/(platform)/sc/schedule/components/mark-session-occurrence").then(
+      (mod) => mod.MarkSessionOccurrence,
+    ),
+  { ssr: false },
+);
+const FellowAttendance = dynamic(() => import("#/components/common/fellow/fellow-attendance"), {
+  ssr: false,
+});
+const CancelSession = dynamic(() => import("#/components/common/session/cancel-session"), {
+  ssr: false,
+});
+const RescheduleSession = dynamic(() => import("#/components/common/session/reschedule-session"), {
+  ssr: false,
+});
+const ScheduleNewSession = dynamic(
+  () =>
+    import("#/components/common/session/schedule-new-session-form").then(
+      (mod) => mod.ScheduleNewSession,
+    ),
+  { ssr: false },
+);
+const SessionRatings = dynamic(() => import("#/components/common/session/session-ratings"), {
+  ssr: false,
+});
+const AttendanceDocumentDialog = dynamic(
+  () => import("#/components/common/student/student-attendance-files/attendance-document-dialog"),
+  { ssr: false },
+);
+const StudentAttendance = dynamic(() => import("#/components/common/student/student-attendance"), {
+  ssr: false,
+});
+const SupervisorAttendance = dynamic(
+  () => import("#/components/common/supervisor/supervisor-attendance"),
+  { ssr: false },
+);
 import { Icons } from "#/components/icons";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogPortal, DialogTrigger } from "#/components/ui/dialog";
@@ -304,12 +335,14 @@ function CreateSessionButton({
       </DialogTrigger>
       <DialogPortal>
         <DialogContent>
-          <ScheduleNewSession
-            toggleDialog={setDialogOpen}
-            role={role}
-            schools={schools}
-            hubSessionTypes={hubSessionTypes ?? []}
-          />
+          {open && (
+            <ScheduleNewSession
+              toggleDialog={setDialogOpen}
+              role={role}
+              schools={schools}
+              hubSessionTypes={hubSessionTypes ?? []}
+            />
+          )}
         </DialogContent>
       </DialogPortal>
     </Dialog>
@@ -445,57 +478,65 @@ function CalendarView({
         : allFellows.filter((f) => leaderIds.has(f.id));
     return (
       <>
-        <FellowAttendance
-          supervisors={supervisors?.filter((supervisor) => supervisor.hubId === session?.hubId)}
-          supervisorId={role === ImplementerRole.SUPERVISOR ? supervisorId : undefined}
-          fellowRatings={fellowRatings ?? []}
-          role={role}
-          session={session}
-          isOpen={dialog?.kind === "fellowAttendance"}
-          setIsOpen={onDialogOpenChange}
-        />
-        <SupervisorAttendance
-          isOpen={dialog?.kind === "supervisorAttendance"}
-          setIsOpen={onDialogOpenChange}
-          supervisors={supervisors?.filter((supervisor) => supervisor.hubId === session?.hubId)}
-          role={role}
-          session={session}
-        />
-        <StudentAttendance
-          isOpen={dialog?.kind === "studentAttendance"}
-          setIsOpen={onDialogOpenChange}
-          role={role}
-          session={session}
-          opening={dialog?.kind === "studentAttendance" ? dialog.opening : null}
-          fellows={fellowsForStudentAttendance}
-          fellowId={fellowId}
-        />
-        {session?.session?.sessionType === "INTERVENTION" && session?.schoolId && (
-          <SessionRatings
-            selectedSession={session}
-            supervisorId={supervisorId}
-            supervisors={supervisors}
-            open={dialog?.kind === "ratings"}
-            onOpenChange={onDialogOpenChange}
-            mode={
-              role === "HUB_COORDINATOR" || role === "ADMIN"
-                ? "view"
-                : role === "SUPERVISOR"
-                  ? "add"
-                  : undefined
-            }
+        {dialog?.kind === "fellowAttendance" && (
+          <FellowAttendance
+            supervisors={supervisors?.filter((supervisor) => supervisor.hubId === session?.hubId)}
+            supervisorId={role === ImplementerRole.SUPERVISOR ? supervisorId : undefined}
+            fellowRatings={fellowRatings ?? []}
             role={role}
-          >
-            {session && (
-              <SessionDetail
-                state={{ session }}
-                layout={"compact"}
-                withDropdown={false}
-                role={role}
-              />
-            )}
-          </SessionRatings>
+            session={session}
+            isOpen
+            setIsOpen={onDialogOpenChange}
+          />
         )}
+        {dialog?.kind === "supervisorAttendance" && (
+          <SupervisorAttendance
+            isOpen
+            setIsOpen={onDialogOpenChange}
+            supervisors={supervisors?.filter((supervisor) => supervisor.hubId === session?.hubId)}
+            role={role}
+            session={session}
+          />
+        )}
+        {dialog?.kind === "studentAttendance" && (
+          <StudentAttendance
+            isOpen
+            setIsOpen={onDialogOpenChange}
+            role={role}
+            session={session}
+            opening={dialog.opening}
+            fellows={fellowsForStudentAttendance}
+            fellowId={fellowId}
+          />
+        )}
+        {dialog?.kind === "ratings" &&
+          session?.session?.sessionType === "INTERVENTION" &&
+          session?.schoolId && (
+            <SessionRatings
+              selectedSession={session}
+              supervisorId={supervisorId}
+              supervisors={supervisors}
+              open
+              onOpenChange={onDialogOpenChange}
+              mode={
+                role === "HUB_COORDINATOR" || role === "ADMIN"
+                  ? "view"
+                  : role === "SUPERVISOR"
+                    ? "add"
+                    : undefined
+              }
+              role={role}
+            >
+              {session && (
+                <SessionDetail
+                  state={{ session }}
+                  layout={"compact"}
+                  withDropdown={false}
+                  role={role}
+                />
+              )}
+            </SessionRatings>
+          )}
       </>
     );
   };
@@ -573,55 +614,55 @@ function CalendarView({
       {activeMode()}
       {session && (
         <>
-          <RescheduleSession
-            session={session}
-            open={dialog?.kind === "reschedule"}
-            onOpenChange={onDialogOpenChange}
-          >
-            <SessionDetail
-              state={{ session }}
-              layout={"compact"}
-              withDropdown={false}
-              role={role}
-            />
-          </RescheduleSession>
-          <CancelSession
-            sessionId={session.id}
-            open={dialog?.kind === "cancel"}
-            onOpenChange={onDialogOpenChange}
-          >
-            <SessionDetail
-              state={{ session }}
-              layout={"compact"}
-              withDropdown={false}
-              role={role}
-            />
-          </CancelSession>
+          {dialog?.kind === "reschedule" && (
+            <RescheduleSession session={session} open onOpenChange={onDialogOpenChange}>
+              <SessionDetail
+                state={{ session }}
+                layout={"compact"}
+                withDropdown={false}
+                role={role}
+              />
+            </RescheduleSession>
+          )}
+          {dialog?.kind === "cancel" && (
+            <CancelSession sessionId={session.id} open onOpenChange={onDialogOpenChange}>
+              <SessionDetail
+                state={{ session }}
+                layout={"compact"}
+                withDropdown={false}
+                role={role}
+              />
+            </CancelSession>
+          )}
           {role === ImplementerRole.ADMIN
             ? sessionSupervisors?.sessionId === session.id &&
               supervisorDialogs(sessionSupervisors.supervisors)
             : supervisorDialogs(supervisors)}
-          <MarkSessionOccurrence
-            id={session.id}
-            defaultOccurrence={session.occurred}
-            isOpen={dialog?.kind === "sessionOccurrence"}
-            setIsOpen={onDialogOpenChange}
-            sessions={sessions}
-          >
-            <SessionDetail
-              state={{ session }}
-              layout={"compact"}
-              withDropdown={false}
+          {dialog?.kind === "sessionOccurrence" && (
+            <MarkSessionOccurrence
+              id={session.id}
+              defaultOccurrence={session.occurred}
+              isOpen
+              setIsOpen={onDialogOpenChange}
+              sessions={sessions}
+            >
+              <SessionDetail
+                state={{ session }}
+                layout={"compact"}
+                withDropdown={false}
+                role={role}
+              />
+            </MarkSessionOccurrence>
+          )}
+          {dialog?.kind === "attendanceDocument" && (
+            <AttendanceDocumentDialog
+              session={session}
+              fellowId={fellowId}
               role={role}
+              open
+              onOpenChange={onDialogOpenChange}
             />
-          </MarkSessionOccurrence>
-          <AttendanceDocumentDialog
-            session={session}
-            fellowId={fellowId}
-            role={role}
-            open={dialog?.kind === "attendanceDocument"}
-            onOpenChange={onDialogOpenChange}
-          />
+          )}
         </>
       )}
     </div>

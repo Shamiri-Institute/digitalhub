@@ -19,8 +19,8 @@ export default async function AdminSchedulePage({
     redirect("/login");
   }
   const role = admin?.session.user.activeMembership?.role ?? ImplementerRole.ADMIN;
-  const schedule = await loadScheduleSessions(searchParams, role);
-  const [fellowRatings, stats] = await Promise.all([
+  const [schedule, fellowRatings, stats] = await Promise.all([
+    loadScheduleSessions(searchParams, role),
     fetchImplementerFellowRatings(),
     fetchImplementerStats(),
   ]);

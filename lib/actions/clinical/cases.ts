@@ -104,29 +104,21 @@ export async function fetchClinicalCasesChartData(scope: CasesScope) {
     db
       .execute<StatusResult>(sql`
       SELECT
-        COALESCE(
-          (SELECT ccn.risk_level
-           FROM "clinical_case_notes" ccn
-           JOIN "clinical_session_attendance" ccs ON ccs.id = ccn."session_id"
-           WHERE ccs."case_id" = csi.id
-           ORDER BY ccn.created_at DESC
-           LIMIT 1),
-          csi."risk_status"::text
-        ) as name,
+        COALESCE(latest_note.risk_level, csi."risk_status"::text) as name,
         COUNT(*)::int as value
       FROM "clinical_screening_info" csi
       LEFT JOIN "supervisors" s ON csi."current_supervisor_id" = s.id
       ${cs.joins}
+      LEFT JOIN LATERAL (
+        SELECT ccn.risk_level
+        FROM "clinical_case_notes" ccn
+        JOIN "clinical_session_attendance" ccs ON ccs.id = ccn."session_id"
+        WHERE ccs."case_id" = csi.id
+        ORDER BY ccn.created_at DESC
+        LIMIT 1
+      ) latest_note ON true
       WHERE ${cs.where}
-      GROUP BY COALESCE(
-        (SELECT ccn.risk_level
-         FROM "clinical_case_notes" ccn
-         JOIN "clinical_session_attendance" ccs ON ccs.id = ccn."session_id"
-         WHERE ccs."case_id" = csi.id
-         ORDER BY ccn.created_at DESC
-         LIMIT 1),
-        csi."risk_status"::text
-      )
+      GROUP BY COALESCE(latest_note.risk_level, csi."risk_status"::text)
     `)
       .then((r) => r.rows),
 
@@ -274,7 +266,44 @@ export async function fetchClinicalCasesList(
       : sql`(s."hub_id" = ${scope.hubId})`;
 
   const { rows: cases } = await db.execute<HubClinicalCases>(sql`
-      WITH case_notes AS (
+      WITH scoped_cases AS (
+        SELECT
+          csi.id,
+          csi.student_id,
+          csi.pseudonym,
+          csi.flagged,
+          csi.case_status,
+          csi.risk_status,
+          csi.created_at,
+          csi.case_report,
+          csi.initial_referred_from_specified,
+          csi.emergency_presenting_issues_baseline,
+          csi.emergency_presenting_issues_endpoint,
+          csi.general_presenting_issues_baseline,
+          csi.general_presenting_issues_endpoint,
+          csi.general_presenting_issues_other_specified_baseline,
+          csi.general_presenting_issues_other_specified_endpoint,
+          csi.clinical_lead_id,
+          COALESCE(s.supervisor_name, 'CLINICAL_LEAD') AS supervisor_name,
+          h.hub_name,
+          sch.school_name
+        FROM "clinical_screening_info" csi
+        LEFT JOIN "supervisors" s ON csi."current_supervisor_id" = s.id
+        JOIN "students" st ON csi."student_id" = st.id
+        JOIN "schools" sch ON st."school_id" = sch.id
+        JOIN "hubs" h ON sch."hub_id" = h.id
+        WHERE ${where}
+      ),
+      session_summary AS (
+        SELECT
+          csa.case_id,
+          COUNT(*)::int AS session_count,
+          (ARRAY_AGG(csa.session ORDER BY csa.date DESC))[1] AS upcoming_session
+        FROM "clinical_session_attendance" csa
+        JOIN scoped_cases sc ON sc.id = csa."case_id"
+        GROUP BY csa.case_id
+      ),
+      case_notes AS (
         SELECT
           ccs.case_id,
           json_agg(
@@ -296,7 +325,19 @@ export async function fetchClinicalCasesList(
           ) AS notes_data
         FROM "clinical_case_notes" ccn
         JOIN "clinical_session_attendance" ccs ON ccs.id = ccn."session_id"
+        JOIN scoped_cases sc ON sc.id = ccs."case_id"
         GROUP BY ccs.case_id
+      ),
+      newest_note AS (
+        SELECT DISTINCT ON (ccs.case_id)
+          ccs.case_id,
+          ccn.risk_level,
+          ccn.created_at,
+          ccs.session
+        FROM "clinical_case_notes" ccn
+        JOIN "clinical_session_attendance" ccs ON ccs.id = ccn."session_id"
+        JOIN scoped_cases sc ON sc.id = ccs."case_id"
+        ORDER BY ccs.case_id, ccn.created_at DESC
       ),
       case_termination AS (
         SELECT DISTINCT ON (cct.case_id)
@@ -310,6 +351,7 @@ export async function fetchClinicalCasesList(
             'sessionId', cct.session_id
           ) AS termination_data
         FROM "clinical_case_termination" cct
+        JOIN scoped_cases sc ON sc.id = cct."case_id"
         WHERE NOT EXISTS (
           SELECT 1 FROM "clinical_case_reopenings" ccr WHERE ccr."termination_id" = cct.id
         )
@@ -329,6 +371,7 @@ export async function fetchClinicalCasesList(
             'plannedTreatmentInterventionExplanation', cftp.planned_treatment_intervention_explanation
           ) AS treatment_plan_data
         FROM "clinical_follow_up_treatment_plan" cftp
+        JOIN scoped_cases sc ON sc.id = cftp."case_id"
       )
       SELECT
         csi.id,
@@ -340,9 +383,9 @@ export async function fetchClinicalCasesList(
             AND other_case.id <> csi.id
             AND other_case.case_status <> 'Terminated'
         ) as "studentHasMultipleOpenCases",
-        COALESCE(newest_note.risk_level, csi."risk_status"::text) as "riskStatus",
-        COALESCE(newest_note.session || ' note', ${INTAKE_RISK_SOURCE}) as "riskSource",
-        COALESCE(newest_note.created_at, csi."created_at") as "riskDate",
+        COALESCE(nn.risk_level, csi."risk_status"::text) as "riskStatus",
+        COALESCE(nn.session || ' note', ${INTAKE_RISK_SOURCE}) as "riskSource",
+        COALESCE(nn.created_at, csi."created_at") as "riskDate",
         csi.case_report as "caseReport",
         csi.case_status as "caseStatus",
         csi.initial_referred_from_specified as "initialContact",
@@ -354,57 +397,22 @@ export async function fetchClinicalCasesList(
         csi.general_presenting_issues_other_specified_endpoint as "generalPresentingIssuesOtherSpecifiedEndpoint",
         csi."clinical_lead_id" as "clinicalLeadId",
         CASE WHEN csi."clinical_lead_id" = ${profileId} THEN true ELSE false END as "isClinicalLeadCase",
-        CASE WHEN csfp.id IS NOT NULL THEN true ELSE false END as "treatmentPlan",
-        CASE WHEN EXISTS (
-          SELECT 1 FROM "clinical_case_notes" ccn
-          JOIN "clinical_session_attendance" ccs ON ccs.id = ccn."session_id"
-          WHERE ccs."case_id" = csi.id
-        ) THEN true ELSE false END as "hasNotes",
-        COALESCE(s.supervisor_name, 'CLINICAL_LEAD') as "supervisor",
-        h.hub_name as "hub",
-        sch.school_name as "school",
-        (
-          SELECT CAST(COUNT(*) AS INTEGER)
-          FROM "clinical_session_attendance" csa
-          WHERE csa."case_id" = csi.id
-        ) as "noOfClinicalSessions",
-        (
-          SELECT csa.session
-          FROM "clinical_session_attendance" csa
-          WHERE csa."case_id" = csi.id
-          ORDER BY csa.date DESC
-          LIMIT 1
-        ) as "upcomingSession",
+        CASE WHEN tp.case_id IS NOT NULL THEN true ELSE false END as "treatmentPlan",
+        CASE WHEN cn.case_id IS NOT NULL THEN true ELSE false END as "hasNotes",
+        csi.supervisor_name as "supervisor",
+        csi.hub_name as "hub",
+        csi.school_name as "school",
+        COALESCE(ss.session_count, 0) as "noOfClinicalSessions",
+        ss.upcoming_session as "upcomingSession",
         COALESCE(cn.notes_data, '[]'::json) as "caseNotes",
         ct.termination_data as "termination",
         tp.treatment_plan_data as "followUpTreatmentPlan"
-      FROM
-        "clinical_screening_info" csi
-      LEFT JOIN
-        "supervisors" s ON csi."current_supervisor_id" = s.id
-      JOIN
-        "students" st ON csi."student_id" = st.id
-      JOIN
-        "schools" sch ON st."school_id" = sch.id
-      JOIN
-        "hubs" h ON sch."hub_id" = h.id
-      LEFT JOIN
-        "clinical_follow_up_treatment_plan" csfp ON csi.id = csfp."case_id"
-      LEFT JOIN
-        case_notes cn ON csi.id = cn.case_id
-      LEFT JOIN
-        case_termination ct ON csi.id = ct.case_id
-      LEFT JOIN
-        treatment_plan tp ON csi.id = tp.case_id
-      LEFT JOIN LATERAL (
-        SELECT ccn.risk_level, ccn.created_at, ccs.session
-        FROM "clinical_case_notes" ccn
-        JOIN "clinical_session_attendance" ccs ON ccs.id = ccn."session_id"
-        WHERE ccs."case_id" = csi.id
-        ORDER BY ccn.created_at DESC
-        LIMIT 1
-      ) newest_note ON true
-      WHERE ${where}
+      FROM scoped_cases csi
+      LEFT JOIN session_summary ss ON csi.id = ss.case_id
+      LEFT JOIN case_notes cn ON csi.id = cn.case_id
+      LEFT JOIN newest_note nn ON csi.id = nn.case_id
+      LEFT JOIN case_termination ct ON csi.id = ct.case_id
+      LEFT JOIN treatment_plan tp ON csi.id = tp.case_id
       ORDER BY
         csi.id DESC
     `);

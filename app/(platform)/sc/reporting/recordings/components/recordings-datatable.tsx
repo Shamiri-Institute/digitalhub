@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import DataTable from "#/components/data-table";
 import { Icons } from "#/components/icons";
@@ -7,10 +8,11 @@ import { Button } from "#/components/ui/button";
 import { loadRecordingTranscript, type RecordingTranscript } from "../actions";
 import type { SupervisorFellow } from "../page";
 import { type RecordingDialogKind, type RecordingTableData, recordingColumns } from "./columns";
-import EditRecordingDialog from "./edit-recording-dialog";
-import UploadRecordingDialog from "./upload-recording-dialog";
-import ViewFeedbackDialog from "./view-feedback-dialog";
-import ViewTranscriptDialog from "./view-transcript-dialog";
+
+const EditRecordingDialog = dynamic(() => import("./edit-recording-dialog"), { ssr: false });
+const UploadRecordingDialog = dynamic(() => import("./upload-recording-dialog"), { ssr: false });
+const ViewFeedbackDialog = dynamic(() => import("./view-feedback-dialog"), { ssr: false });
+const ViewTranscriptDialog = dynamic(() => import("./view-transcript-dialog"), { ssr: false });
 
 type OpenRecordingDialog =
   | { kind: "upload" }
@@ -74,19 +76,15 @@ export default function RecordingsDatatable({
         rowSelectionDescription="recordings"
       />
 
-      <UploadRecordingDialog
-        open={dialog?.kind === "upload"}
-        onOpenChange={onDialogOpenChange}
-        fellows={fellows}
-      />
+      {dialog?.kind === "upload" && (
+        <UploadRecordingDialog open onOpenChange={onDialogOpenChange} fellows={fellows} />
+      )}
 
       {recording && (
         <>
-          <ViewFeedbackDialog
-            recording={recording}
-            open={dialog?.kind === "viewFeedback"}
-            onOpenChange={onDialogOpenChange}
-          />
+          {dialog?.kind === "viewFeedback" && (
+            <ViewFeedbackDialog recording={recording} open onOpenChange={onDialogOpenChange} />
+          )}
           {dialog?.kind === "viewTranscript" && (
             <ViewTranscriptDialog
               recording={recording}
@@ -95,12 +93,14 @@ export default function RecordingsDatatable({
               onOpenChange={onDialogOpenChange}
             />
           )}
-          <EditRecordingDialog
-            recording={recording}
-            fellows={fellows}
-            open={dialog?.kind === "edit"}
-            onOpenChange={onDialogOpenChange}
-          />
+          {dialog?.kind === "edit" && (
+            <EditRecordingDialog
+              recording={recording}
+              fellows={fellows}
+              open
+              onOpenChange={onDialogOpenChange}
+            />
+          )}
         </>
       )}
     </div>

@@ -26,14 +26,17 @@ export default async function SupervisorSchedulePage({
   const hubId = supervisor?.profile.hubId as string;
   const role = supervisor?.session.user.activeMembership?.role ?? "SUPERVISOR";
 
-  const schedule = await loadScheduleSessions(searchParams, role);
-  const [schools, stats, supervisors, fellowRatings, hubSessionTypes] = await Promise.all([
-    fetchScheduleSchools(hubId),
-    getHubScheduleStats(hubId),
-    fetchScheduleSupervisors(schedule.hubIds, schedule.sessionsWhere),
-    fetchHubFellowRatings(hubId),
-    fetchScheduleSessionTypes(hubId),
-  ]);
+  const schedulePromise = loadScheduleSessions(searchParams, role);
+  const [schedule, schools, stats, supervisors, fellowRatings, hubSessionTypes] = await Promise.all(
+    [
+      schedulePromise,
+      fetchScheduleSchools(hubId),
+      getHubScheduleStats(hubId),
+      schedulePromise.then((s) => fetchScheduleSupervisors(s.hubIds, s.sessionsWhere)),
+      fetchHubFellowRatings(hubId),
+      fetchScheduleSessionTypes(hubId),
+    ],
+  );
 
   return (
     <div className="flex h-full w-full flex-col">

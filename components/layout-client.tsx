@@ -26,9 +26,6 @@ import { signOut } from "#/lib/auth-client";
 import { useState } from "react";
 import type { AdminProject } from "#/app/(platform)/layout";
 import type { CurrentPersonnel } from "#/app/auth";
-import { MembershipSwitcher } from "#/components/common/membership-switcher";
-import { ProjectSwitcher } from "#/components/common/project-switcher";
-import { RoleSwitcher } from "#/components/common/role-switcher";
 import { Button } from "#/components/ui/button";
 import type { ImplementerPersonnel } from "#/lib/actions/fetch-personnel";
 import {
@@ -51,6 +48,18 @@ export type AdminTabs = { users: boolean; surveys: boolean; payouts: boolean };
 // of the shell needs on every page.
 const ProfileDialog = dynamic(
   () => import("#/components/common/profile/profile-dialog").then((mod) => mod.ProfileDialog),
+  { ssr: false },
+);
+const MembershipSwitcher = dynamic(
+  () => import("#/components/common/membership-switcher").then((mod) => mod.MembershipSwitcher),
+  { ssr: false },
+);
+const ProjectSwitcher = dynamic(
+  () => import("#/components/common/project-switcher").then((mod) => mod.ProjectSwitcher),
+  { ssr: false },
+);
+const RoleSwitcher = dynamic(
+  () => import("#/components/common/role-switcher").then((mod) => mod.RoleSwitcher),
   { ssr: false },
 );
 
