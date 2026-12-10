@@ -43,6 +43,9 @@ const PRINT_FONTS = ["./public/fonts/figtree/*.ttf"];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // An ablation showed agents never opened the docs the managed AGENTS.md block points to, and
+  // the block made no measurable difference, so `next dev` must not write it back.
+  agentRules: false,
   // CI's E2E build skips the type check its typecheck job runs on the same commit.
   typescript: { ignoreBuildErrors: process.env.CI_TYPES_CHECKED_ELSEWHERE === "1" },
   // ffmpeg-static locates its binary beside its own files; @google/genai and @aws-sdk/client-s3

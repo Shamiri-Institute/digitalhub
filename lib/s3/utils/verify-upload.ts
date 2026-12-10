@@ -1,7 +1,6 @@
 import "server-only";
 
-import * as Sentry from "@sentry/nextjs";
-
+import { captureHandledError } from "#/lib/capture-error";
 import { deleteObject, headObject } from "#/lib/s3/s3.service";
 import { base64Checksum } from "#/lib/s3/utils/checksum";
 import type { S3Bucket } from "#/lib/s3/s3.types";
@@ -10,7 +9,7 @@ import { type UploadClaim, verifyUploadToken } from "#/lib/s3/utils/upload-token
 export async function discardOrphanedUpload(key: string, bucket: S3Bucket): Promise<void> {
   await deleteObject({ Key: key }, bucket).catch((error) => {
     console.error("Failed to delete orphaned upload:", bucket, key, error);
-    Sentry.captureException(error, { tags: { s3_bucket: bucket } });
+    captureHandledError(error, "s3-upload", { tags: { s3_bucket: bucket } });
   });
 }
 
@@ -86,6 +85,8 @@ export async function verifyUploadedObject(
     if (isNotFoundError(error)) {
       return { status: "not-found" };
     }
+    // Callers show a retry message, so the S3 failure is reported here or nowhere.
+    captureHandledError(error, "s3-upload");
     return { status: "error" };
   }
 }

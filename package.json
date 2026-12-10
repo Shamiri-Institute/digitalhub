@@ -13,7 +13,7 @@
     "build:deploy": "if [ -n \"$PREVIEW_DATABASE_URL\" ]; then tsx scripts/db/reset.ts && drizzle-kit migrate && tsx db/seed/seed.ts; else drizzle-kit migrate; fi && next build",
     "start": "next start",
     "format": "oxfmt",
-    "stylecheck": "oxfmt --check && oxlint --type-aware",
+    "stylecheck": "oxfmt --check && oxlint --type-aware && tsx scripts/ci/check-repo.ts",
     "typecheck": "next typegen && node node_modules/typescript7/bin/tsc --noEmit",
     "test:ci": "playwright test",
     "test": "dotenv -c development -- playwright test",

@@ -9,6 +9,7 @@ import type { ProfileSchema } from "#/components/profile/schema";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { clinicalLead, hubCoordinator, supervisor } from "#/db/schema";
+import { reportUnexpected } from "#/lib/actions/action-error";
 
 export async function updateSupervisorProfile(data: z.infer<typeof ProfileSchema>) {
   try {
@@ -57,7 +58,7 @@ export async function updateSupervisorProfile(data: z.infer<typeof ProfileSchema
       message: "Profile updated successfully",
     };
   } catch (error) {
-    console.error("Error updating supervisor profile:", error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Failed to update profile",
@@ -113,7 +114,7 @@ export async function updateHubCoordinatorProfile(data: z.infer<typeof ProfileSc
       message: "Profile updated successfully",
     };
   } catch (error) {
-    console.error("Error updating hub coordinator profile:", error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Failed to update profile",
@@ -167,7 +168,7 @@ export async function updateClinicalLeadProfile(data: z.infer<typeof ProfileSche
       message: "Profile updated successfully",
     };
   } catch (error) {
-    console.error("Error updating clinical lead profile:", error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Failed to update profile",

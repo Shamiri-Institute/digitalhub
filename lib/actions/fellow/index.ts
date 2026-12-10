@@ -32,6 +32,7 @@ import {
   weeklyFellowRatings,
 } from "#/db/schema";
 import { countOf } from "#/db/sql";
+import { actionFailure, ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { requireAuthRole } from "#/lib/auth/require-auth-role";
 import {
   fellowsInCallerScope,
@@ -76,7 +77,7 @@ function attendancePayoutChange(
  */
 function sessionRate(session: { session: { amount: number } | null }) {
   if (!session.session) {
-    throw new Error(
+    throw new ActionError(
       "An error occurred while marking attendance. The session has no session type, so it has no payout amount.",
     );
   }
@@ -86,7 +87,7 @@ function sessionRate(session: { session: { amount: number } | null }) {
 async function requireFellow(tx: Transaction | typeof db, id: string) {
   const row = await tx.query.fellow.findFirst({ where: (f, { eq }) => eq(f.id, id) });
   if (!row) {
-    throw new Error(`Fellow ${id} not found`);
+    throw new ActionError(`Fellow ${id} not found`);
   }
   return row;
 }
@@ -97,7 +98,7 @@ async function requireSessionWithName(tx: Transaction, sessionId: string, hubId:
     with: { session: true },
   });
   if (!row || row.hubId !== hubId) {
-    throw new Error(`Intervention session ${sessionId} not found`);
+    throw new ActionError(`Intervention session ${sessionId} not found`);
   }
   return row;
 }
@@ -126,14 +127,14 @@ export async function submitFellowDetails(data: z.infer<typeof FellowDetailsSche
 
     if (mode === "edit") {
       if (!id) {
-        throw new Error("Fellow id is required to edit a fellow");
+        throw new ActionError("Fellow id is required to edit a fellow");
       }
       const [fellowInCallerScope] = await db
         .select({ id: fellow.id })
         .from(fellow)
         .where(and(eq(fellow.id, id), inArray(fellow.id, fellowsInCallerScope(caller))));
       if (!fellowInCallerScope) {
-        throw new Error("Fellow not found");
+        throw new ActionError("Fellow not found");
       }
 
       await db.transaction(async (tx) => {
@@ -143,7 +144,7 @@ export async function submitFellowDetails(data: z.infer<typeof FellowDetailsSche
           .where(eq(fellow.id, id))
           .for("update");
         if (!previous) {
-          throw new Error(`Fellow ${id} not found`);
+          throw new ActionError(`Fellow ${id} not found`);
         }
         await tx
           .update(fellow)
@@ -250,16 +251,12 @@ export async function submitFellowDetails(data: z.infer<typeof FellowDetailsSche
       message: "Something went wrong while trying to add fellow details",
     };
   } catch (err) {
-    console.error(err);
-    const { mode } = FellowDetailsSchema.parse(data);
-    return {
-      success: false,
-      message:
-        (err as Error)?.message ??
-        (mode === "edit"
-          ? "Something went wrong. Could not update fellow details."
-          : "Something went wrong. Could not add new fellow"),
-    };
+    return actionFailure(
+      err,
+      data.mode === "edit"
+        ? "Something went wrong. Could not update fellow details."
+        : "Something went wrong. Could not add new fellow",
+    );
   }
 }
 
@@ -269,7 +266,7 @@ export async function submitWeeklyFellowEvaluation(
   try {
     const { identifier: supervisorId } = await requireAuthRole(ImplementerRole.SUPERVISOR);
     if (!supervisorId) {
-      throw new Error("Supervisor id is required to submit an evaluation");
+      throw new ActionError("Supervisor id is required to submit an evaluation");
     }
 
     const {
@@ -349,11 +346,7 @@ export async function submitWeeklyFellowEvaluation(
       message: "Something went wrong while trying to submit fellow's weekly evaluation",
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not submit fellow's evaluation.",
-    };
+    return actionFailure(err, "Sorry, could not submit fellow's evaluation.");
   }
 }
 
@@ -385,7 +378,7 @@ export async function replaceGroupLeader({
         .returning({ groupName: interventionGroup.groupName });
     });
     if (!updated) {
-      throw new Error(`Group ${groupId} not found`);
+      throw new ActionError(`Group ${groupId} not found`);
     }
     const leader = await db.query.fellow.findFirst({
       where: (f, { eq }) => eq(f.id, leaderId),
@@ -409,11 +402,7 @@ export async function replaceGroupLeader({
         };
       }
     }
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not replace fellow",
-    };
+    return actionFailure(err, "Sorry, could not replace fellow");
   }
 }
 
@@ -470,7 +459,7 @@ export async function dropoutFellow(data: z.infer<typeof DropoutFellowSchema>) {
           : `${result.fellowName} successfully un-dropped.`,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: `Something went wrong while trying to ${data.mode === "dropout" ? "drop out fellow" : "undo drop out"}`,
@@ -487,7 +476,7 @@ export async function markFellowAttendance(data: z.infer<typeof MarkAttendanceSc
 
     const { id, sessionId, absenceReason, attended, comments } = MarkAttendanceSchema.parse(data);
     if (!id) {
-      throw new Error("Fellow id is required");
+      throw new ActionError("Fellow id is required");
     }
     await requireFellowsInHub([id], hubId);
 
@@ -497,7 +486,7 @@ export async function markFellowAttendance(data: z.infer<typeof MarkAttendanceSc
       const session = await requireSessionWithName(tx, sessionId, hubId);
 
       if (!session.occurred) {
-        throw new Error(
+        throw new ActionError(
           `An error occurred while marking attendance for ${fellowRow.fellowName}. Session has not occurred.`,
         );
       }
@@ -508,7 +497,7 @@ export async function markFellowAttendance(data: z.infer<typeof MarkAttendanceSc
 
       if (attendance) {
         if (attendance.processedAt !== null) {
-          throw new Error(
+          throw new ActionError(
             `An error occurred while marking attendance for ${fellowRow.fellowName}. Attendance already processed on ${format(attendance.processedAt, DISPLAY_DATE)}.`,
           );
         }
@@ -555,13 +544,13 @@ export async function markFellowAttendance(data: z.infer<typeof MarkAttendanceSc
         });
         if (group) {
           if (group.groupType !== "TREATMENT" && session.session?.sessionType === "INTERVENTION") {
-            throw new Error(
+            throw new ActionError(
               `An error occurred while marking attendance. ${fellowRow.fellowName}'s group is not a treatment group.`,
             );
           }
           groupId = group.id;
         } else {
-          throw new Error(
+          throw new ActionError(
             `An error occurred while marking attendance. ${fellowRow.fellowName} has no assigned group`,
           );
         }
@@ -571,7 +560,7 @@ export async function markFellowAttendance(data: z.infer<typeof MarkAttendanceSc
       const rate = attendanceStatus ? sessionRate(session) : 0;
 
       if (!session.projectId) {
-        throw new Error(
+        throw new ActionError(
           "Session has no project. Ensure the session is linked to a hub with a project.",
         );
       }
@@ -608,7 +597,6 @@ export async function markFellowAttendance(data: z.infer<typeof MarkAttendanceSc
     refresh();
     return response;
   } catch (err) {
-    console.error(err);
     if (isSerializationFailure(err) || isUniqueViolation(err)) {
       return {
         success: false,
@@ -616,10 +604,7 @@ export async function markFellowAttendance(data: z.infer<typeof MarkAttendanceSc
           "Someone else marked this attendance at the same time. Please refresh and try again.",
       };
     }
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "An error occurred while marking attendance.",
-    };
+    return actionFailure(err, "An error occurred while marking attendance.");
   }
 }
 
@@ -640,7 +625,9 @@ export async function markManyFellowAttendance(
       const session = await requireSessionWithName(tx, sessionId, hubId);
 
       if (!session.occurred) {
-        throw new Error("An error occurred while marking attendances. Session has not occurred.");
+        throw new ActionError(
+          "An error occurred while marking attendances. Session has not occurred.",
+        );
       }
 
       const attendanceStatus = attendedFlag(attended);
@@ -654,7 +641,7 @@ export async function markManyFellowAttendance(
 
       const data = attendances.map((attendance) => {
         if (attendance.processedAt !== null) {
-          throw new Error(
+          throw new ActionError(
             `An error occurred while marking attendances. ${attendance.fellow.fellowName}'s attendance has already been processed on ${format(
               attendance.processedAt,
               "dd-MM-yyyy.",
@@ -726,13 +713,13 @@ export async function markManyFellowAttendance(
           const group = groupsByFellowId.get(fellowRow.id);
 
           if (!group) {
-            throw new Error(
+            throw new ActionError(
               `An error occurred while marking attendance. ${fellowRow.fellowName} has no assigned group`,
             );
           }
 
           if (group.groupType !== "TREATMENT" && session.session?.sessionType === "INTERVENTION") {
-            throw new Error(
+            throw new ActionError(
               `An error occurred while marking attendance. ${fellowRow.fellowName}'s group is not a treatment group.`,
             );
           }
@@ -747,7 +734,7 @@ export async function markManyFellowAttendance(
       }
 
       if (!session.projectId) {
-        throw new Error(
+        throw new ActionError(
           "Session has no project. Ensure the session is linked to a hub with a project.",
         );
       }
@@ -796,7 +783,6 @@ export async function markManyFellowAttendance(
     refresh();
     return response;
   } catch (err) {
-    console.error(err);
     if (isSerializationFailure(err) || isUniqueViolation(err)) {
       return {
         success: false,
@@ -804,10 +790,7 @@ export async function markManyFellowAttendance(
           "Someone else marked this attendance at the same time. Please refresh and try again.",
       };
     }
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "An error occurred while marking attendances.",
-    };
+    return actionFailure(err, "An error occurred while marking attendances.");
   }
 }
 
@@ -831,7 +814,7 @@ export async function submitFellowComplaint(data: z.infer<typeof SubmitComplaint
       data: result,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong while trying to submit a complaint",

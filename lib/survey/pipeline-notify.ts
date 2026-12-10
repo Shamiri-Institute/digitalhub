@@ -6,13 +6,13 @@
 
 import "server-only";
 
-import * as Sentry from "@sentry/nextjs";
 import { and, asc, eq, gte, inArray, isNull, lt, lte, type SQL, sql } from "drizzle-orm";
 import { after } from "next/server";
 
 import { db } from "#/db/client";
 import { SurveyAuditActor, SurveyUploadStatus } from "#/db/enums";
 import { surveyUpload } from "#/db/schema";
+import { captureHandledError } from "#/lib/capture-error";
 import { recordSurveyEvents, SurveyAuditAction, SurveyAuditEntity } from "#/lib/survey/audit";
 import { StuckAfter } from "#/lib/survey/pipeline-deadlines";
 import {
@@ -88,7 +88,7 @@ export function notifyPipelineSoon(uploadId: string) {
       await notifyPipeline({ uploadIds: [uploadId] });
     } catch (error) {
       console.error("Notifying the pipeline failed", error);
-      Sentry.captureException(error, { extra: { uploadId } });
+      captureHandledError(error, "survey-pipeline-notify", { extra: { uploadId } });
     }
   });
 }
