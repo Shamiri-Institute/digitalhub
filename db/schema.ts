@@ -780,6 +780,7 @@ export const interventionSession = pgTable(
       .onUpdate("cascade")
       .onDelete("set null"),
     index("intervention_sessions_hub_id_idx").on(table.hubId),
+    index("intervention_sessions_hub_id_session_date_idx").on(table.hubId, table.sessionDate),
     foreignKey({
       columns: [table.hubId],
       foreignColumns: [hub.id],
@@ -2407,6 +2408,7 @@ export const adminUser = pgTable(
   },
   (table) => [
     uniqueIndex("admin_users_implementer_id_email_key").on(table.implementerId, table.email),
+    index("admin_users_email_idx").on(table.email),
     foreignKey({
       columns: [table.implementerId],
       foreignColumns: [implementer.id],

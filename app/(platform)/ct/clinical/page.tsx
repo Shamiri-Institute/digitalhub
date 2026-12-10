@@ -2,7 +2,7 @@ import {
   getAllClinicalCasesData,
   getClinicalCasesInHub,
 } from "#/app/(platform)/ct/clinical/actions";
-import CasesBreakdown from "#/components/common/clinical/cases-breakdown";
+import { LazyCasesBreakdown as CasesBreakdown } from "#/components/common/clinical/lazy-clinical-charts";
 import AllHubClinicalCasesTable from "#/components/common/clinical/hub-clinical-cases-table";
 import PageHeading from "#/components/ui/page-heading";
 

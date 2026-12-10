@@ -1,5 +1,6 @@
 import { type ComponentProps, Suspense } from "react";
-import StudentsDataBreakdown from "#/components/common/clinical/students-data-breakdown";
+import { LazyStudentsDataBreakdown } from "#/components/common/clinical/lazy-clinical-charts";
+import type StudentsDataBreakdown from "#/components/common/clinical/students-data-breakdown";
 import StudentsDataLoader from "#/components/common/clinical/students-data-loader";
 
 export default async function StudentsDataWrapper({
@@ -10,7 +11,7 @@ export default async function StudentsDataWrapper({
   const studentData = await getData();
   return (
     <Suspense fallback={<StudentsDataLoader />}>
-      <StudentsDataBreakdown {...studentData} />
+      <LazyStudentsDataBreakdown {...studentData} />
     </Suspense>
   );
 }

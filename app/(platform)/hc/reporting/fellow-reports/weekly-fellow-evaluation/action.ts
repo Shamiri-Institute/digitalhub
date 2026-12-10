@@ -9,7 +9,24 @@ export async function loadHubWeeklyFellowEvaluation(): Promise<WeeklyFellowEvalu
   const coordinator = await requireHubRole(ImplementerRole.HUB_COORDINATOR);
   const fellows = await db.query.fellow.findMany({
     where: (f, { inArray }) => inArray(f.id, fellowsInCallerScope(coordinator)),
-    with: { weeklyFellowRatings: { orderBy: (r, { asc }) => [asc(r.createdAt), asc(r.id)] } },
+    columns: { id: true, fellowName: true },
+    with: {
+      weeklyFellowRatings: {
+        columns: {
+          id: true,
+          week: true,
+          behaviourRating: true,
+          behaviourNotes: true,
+          programDeliveryRating: true,
+          programDeliveryNotes: true,
+          dressingAndGroomingRating: true,
+          dressingAndGroomingNotes: true,
+          punctualityRating: true,
+          punctualityNotes: true,
+        },
+        orderBy: (r, { asc }) => [asc(r.createdAt), asc(r.id)],
+      },
+    },
     orderBy: (f, { asc }) => [asc(f.createdAt), asc(f.id)],
   });
 
