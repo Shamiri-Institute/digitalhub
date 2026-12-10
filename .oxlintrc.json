@@ -116,6 +116,12 @@
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
     {
+      "files": ["app/**", "components/**"],
+      "rules": {
+        "eslint/no-console": ["error", { "allow": ["error", "warn"] }]
+      }
+    },
+    {
       "files": ["app/**", "lib/**", "components/**"],
       "rules": {
         "repo-policy/no-fixed-time-zone": "error",

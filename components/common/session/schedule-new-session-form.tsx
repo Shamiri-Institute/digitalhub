@@ -110,8 +110,7 @@ export function ScheduleNewSession({
         }
       }
       return;
-    } catch (error: unknown) {
-      console.log(error);
+    } catch {
       toast({
         variant: "destructive",
         title: "Submission Error",
