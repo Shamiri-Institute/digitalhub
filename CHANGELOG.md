@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.19.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.18.0...v2.19.0) (2026-12-10)
+
+### Features
+
+- **recordings:** listen to the recording from its transcript and feedback ([#1160](https://github.com/Shamiri-Institute/digitalhub/issues/1160)) ([3f72286](https://github.com/Shamiri-Institute/digitalhub/commit/3f7228664f1af812cc5c5480e8a24c79f1128968))
+
+### Bug Fixes
+
+- **actions:** stop showing a caught error's message ([#1155](https://github.com/Shamiri-Institute/digitalhub/issues/1155)) ([f7e221a](https://github.com/Shamiri-Institute/digitalhub/commit/f7e221a4bf850231f09967cf0041f888edcecd68))
+- **types:** drop the session report ts-expect-error ([#1156](https://github.com/Shamiri-Institute/digitalhub/issues/1156)) ([fa01e9a](https://github.com/Shamiri-Institute/digitalhub/commit/fa01e9acad04b6793c457c2598ec325242152351))
+- **ui:** reject console.log in app and components ([#1157](https://github.com/Shamiri-Institute/digitalhub/issues/1157)) ([80c0393](https://github.com/Shamiri-Institute/digitalhub/commit/80c03936f56a71d571df24b5cd8fc37baa54cc06))
+
 ## [2.18.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.17.0...v2.18.0) (2026-12-10)
 
 ### Features
