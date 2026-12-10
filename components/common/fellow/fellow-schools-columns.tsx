@@ -50,14 +50,14 @@ export const fellowSchoolsColumns = ({
           {row.getIsExpanded() ? (
             <Image
               unoptimized
-              priority
+              preload
               src={ArrowUpIcon}
               alt="Telephone Icon"
               width={16}
               height={16}
             />
           ) : (
-            <Image unoptimized priority src={ArrowDownIcon} alt="" width={16} height={16} />
+            <Image unoptimized preload src={ArrowDownIcon} alt="" width={16} height={16} />
           )}
         </button>
       );

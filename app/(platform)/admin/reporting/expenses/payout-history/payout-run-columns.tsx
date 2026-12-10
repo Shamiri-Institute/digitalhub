@@ -23,7 +23,7 @@ export const payoutRunColumns: ColumnDef<ImplementerPayoutHistoryType>[] = [
           {row.getIsExpanded() ? (
             <Image
               unoptimized
-              priority
+              preload
               src={ArrowUpIcon}
               alt="Arrow Up Icon"
               width={16}
@@ -32,7 +32,7 @@ export const payoutRunColumns: ColumnDef<ImplementerPayoutHistoryType>[] = [
           ) : (
             <Image
               unoptimized
-              priority
+              preload
               src={ArrowDownIcon}
               alt="Arrow Down Icon"
               width={16}
