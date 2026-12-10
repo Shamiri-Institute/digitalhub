@@ -1,11 +1,12 @@
 // 1. Every foreign key needs an index on its referencing columns; a partial index does not count
-// 2. A migration that drops a column or table sets lock_timeout, so a busy table fails the
-//    deploy instead of queueing all traffic behind the lock.
+// 2. A migration that drops a column or table starts by setting lock_timeout, so a busy table
+//    fails the deploy instead of queueing all traffic behind the lock (see drop-migrations.ts).
 // 3. The migration journal is in order (see migration-journal.ts).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { pool } from "#/db/client";
+import { dropsWithoutLockTimeout } from "./drop-migrations";
 import { migrationsOutOfOrder } from "./migration-journal";
 
 const migrationsDir = path.join(__dirname, "../../drizzle");
@@ -34,10 +35,9 @@ function dropMigrationsWithoutLockTimeout() {
       (file) =>
         file.endsWith(".sql") && Number(file.slice(0, 4)) >= firstMigrationNeedingLockTimeout,
     )
-    .filter((file) => {
-      const migration = readFileSync(path.join(migrationsDir, file), "utf8");
-      return /\bDROP\s+(COLUMN|TABLE)\b/i.test(migration) && !/\block_timeout\b/i.test(migration);
-    });
+    .filter((file) =>
+      dropsWithoutLockTimeout(readFileSync(path.join(migrationsDir, file), "utf8")),
+    );
 }
 
 async function main() {
@@ -55,7 +55,8 @@ async function main() {
   const problems = [
     ...unindexed.map((name) => `foreign key without an index: ${name}`),
     ...missingLockTimeout.map(
-      (file) => `drop migration without SET LOCAL lock_timeout = '5s': drizzle/${file}`,
+      (file) =>
+        `drizzle/${file}: a migration that drops a column or table must start with SET LOCAL lock_timeout = '5s';`,
     ),
     ...migrationsOutOfOrder(journal.entries).map(
       (problem) => `drizzle/meta/_journal.json: ${problem}`,
