@@ -122,8 +122,9 @@ function QuestionSettings({
 }: QuestionSettingsProps) {
   const lockedBy = locked.find((q) => q.id === question.id);
   // The published question asked under this key, whose codes stay fixed; another kind is an error
-  // shown on the key instead.
-  const published = publishedQuestion(locked, question.key);
+  // shown on the key instead. Only a question a published version had gets them fixed here: a new
+  // question reusing a published key is checked on Save, and keeps its codes editable to fix them.
+  const published = lockedBy && publishedQuestion(locked, question.key);
   const review = question.review ?? {};
   // Open from the start when the question overrides the survey's review, and always when
   // read-only, since a disabled fieldset disables the toggle too. A problem in it keeps it open,

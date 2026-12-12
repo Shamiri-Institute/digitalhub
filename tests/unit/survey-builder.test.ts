@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { builderReducer, currentPage, initBuilder, newItemId } from "#/lib/survey/builder";
-import { checkForm, lockedQuestions } from "#/lib/survey/check-form";
+import { SaveDraftFormSchema } from "#/lib/actions/survey/schemas";
+import {
+  builderReducer,
+  currentPage,
+  initBuilder,
+  newItemId,
+  shownIssues,
+} from "#/lib/survey/builder";
+import { checkForm, type FormIssue, lockedQuestions } from "#/lib/survey/check-form";
 import type { SurveyForm } from "#/lib/survey/form";
 
 const FORM: SurveyForm = {
@@ -169,10 +176,222 @@ describe("builderReducer", () => {
     expect(saved.form.pages[1]?.title).toBe("Feelings");
   });
 
-  it("remembers a save whose reply was lost until a save is confirmed", () => {
+  it("remembers every save whose reply was lost until a save is confirmed", () => {
+    const renamed = builderReducer(start(), { type: "renamePage", page: 1, title: "Mood" });
     const lost = builderReducer(start(), { type: "saveUnconfirmed", form: FORM });
-    expect(lost.unconfirmed).toBe(FORM);
-    expect(builderReducer(lost, { type: "saved", revision: 5, form: FORM }).unconfirmed).toBeNull();
+    const lostAgain = builderReducer(lost, { type: "saveUnconfirmed", form: renamed.form });
+    expect(lostAgain.unconfirmed).toEqual([FORM, renamed.form]);
+    expect(
+      builderReducer(lostAgain, { type: "saved", revision: 5, form: FORM }).unconfirmed,
+    ).toEqual([]);
+  });
+
+  it("remembers a form lost again once, as the newest", () => {
+    const renamed = builderReducer(start(), { type: "renamePage", page: 1, title: "Mood" });
+    let state = builderReducer(start(), { type: "saveUnconfirmed", form: FORM });
+    state = builderReducer(state, { type: "saveUnconfirmed", form: renamed.form });
+    state = builderReducer(state, { type: "saveUnconfirmed", form: structuredClone(FORM) });
+    expect(state.unconfirmed).toEqual([renamed.form, FORM]);
+  });
+
+  it("keeps a form lost again when ten newer ones are remembered after it", () => {
+    let state = builderReducer(start(), { type: "saveUnconfirmed", form: FORM });
+    for (let attempt = 1; attempt <= 9; attempt++) {
+      const renamed = builderReducer(state, {
+        type: "renamePage",
+        page: 0,
+        title: `Try ${attempt}`,
+      });
+      state = builderReducer(state, { type: "saveUnconfirmed", form: renamed.form });
+    }
+    state = builderReducer(state, { type: "saveUnconfirmed", form: FORM });
+    const renamed = builderReducer(state, { type: "renamePage", page: 0, title: "Try 10" });
+    state = builderReducer(state, { type: "saveUnconfirmed", form: renamed.form });
+    // Try 1 stays as the save sent first; Try 2 is the oldest of the newer ones, so it goes.
+    expect(state.unconfirmed.map((form) => form.pages[0]?.title)).toEqual([
+      "Try 1",
+      "Try 3",
+      "Try 4",
+      "Try 5",
+      "Try 6",
+      "Try 7",
+      "Try 8",
+      "Try 9",
+      "About you",
+      "Try 10",
+    ]);
+  });
+
+  it("remembers the first lost save and the newest that fit in 400 KB", () => {
+    let state = start();
+    for (const title of ["A", "B", "C"]) {
+      const renamed = builderReducer(state, {
+        type: "renamePage",
+        page: 0,
+        title: title.repeat(150_000),
+      });
+      state = builderReducer(state, { type: "saveUnconfirmed", form: renamed.form });
+    }
+    expect(state.unconfirmed.map((form) => form.pages[0]?.title?.[0])).toEqual(["A", "C"]);
+
+    const huge = builderReducer(state, { type: "renamePage", page: 0, title: "D".repeat(400_000) });
+    expect(
+      builderReducer(state, { type: "saveUnconfirmed", form: huge.form }).unconfirmed.map(
+        (form) => form.pages[0]?.title?.[0],
+      ),
+    ).toEqual(["A"]);
+  });
+
+  it("remembers the first lost save and the nine most recent", () => {
+    let state = start();
+    for (let attempt = 1; attempt <= 12; attempt++) {
+      state = builderReducer(state, { type: "renamePage", page: 0, title: `Try ${attempt}` });
+      state = builderReducer(state, { type: "saveUnconfirmed", form: state.form });
+    }
+    expect(state.unconfirmed.map((form) => form.pages[0]?.title)).toEqual([
+      "Try 1",
+      "Try 4",
+      "Try 5",
+      "Try 6",
+      "Try 7",
+      "Try 8",
+      "Try 9",
+      "Try 10",
+      "Try 11",
+      "Try 12",
+    ]);
+  });
+});
+
+describe("shownIssues", () => {
+  const withDuplicateIds = initBuilder({
+    form: {
+      format: 1,
+      pages: [
+        {
+          items: [
+            { id: "intro", kind: "heading", text: "About you" },
+            { id: "intro", kind: "divider" },
+          ],
+        },
+      ],
+    },
+    revision: 1,
+    publishedKeys: [],
+  });
+  const duplicateMood: FormIssue = {
+    itemId: "mood",
+    field: "key",
+    message: "v3 used this key for a text question",
+  };
+
+  it("shows nothing before the first Save", () => {
+    expect(shownIssues(withDuplicateIds, [])).toEqual([]);
+  });
+
+  it("shows an issue of a save the server refused until its item changes", () => {
+    const state = start();
+    const refused = builderReducer(state, {
+      type: "refused",
+      issues: [duplicateMood],
+      form: state.form,
+    });
+    expect(shownIssues(refused, [])).toEqual([duplicateMood]);
+    expect(refused.selection).toEqual({ item: "mood" });
+
+    const renamed = builderReducer(refused, { type: "renamePage", page: 1, title: "Feelings" });
+    expect(shownIssues(renamed, [])).toEqual([duplicateMood]);
+
+    const mood = findItem(renamed.form, "mood");
+    if (mood?.kind !== "single_choice") throw new Error("mood is a single choice question");
+    const reworded = builderReducer(renamed, {
+      type: "replaceItem",
+      item: { ...mood, prompt: "How do you feel?" },
+    });
+    expect(shownIssues(reworded, [])).toEqual([duplicateMood]);
+
+    const rekeyed = builderReducer(reworded, {
+      type: "replaceItem",
+      item: { ...mood, prompt: "How do you feel?", key: "feeling" },
+    });
+    expect(shownIssues(rekeyed, [])).toEqual([]);
+  });
+
+  it("shows a refused issue on an option until that option's code changes", () => {
+    const state = start();
+    const code: FormIssue = {
+      itemId: "mood",
+      field: "options.1.code",
+      message: "v1 published 3 here; published options keep their code and place",
+    };
+    const refused = builderReducer(state, { type: "refused", issues: [code], form: state.form });
+    const mood = findItem(refused.form, "mood");
+    if (mood?.kind !== "single_choice") throw new Error("mood is a single choice question");
+    const [low, high] = mood.options;
+    if (!low || !high) throw new Error("mood has two options");
+
+    const relabelled = builderReducer(refused, {
+      type: "replaceItem",
+      item: { ...mood, options: [{ ...low, label: "Sad" }, high] },
+    });
+    expect(shownIssues(relabelled, [])).toEqual([code]);
+
+    const recoded = builderReducer(refused, {
+      type: "replaceItem",
+      item: { ...mood, options: [low, { ...high, code: "3" }] },
+    });
+    expect(shownIssues(recoded, [])).toEqual([]);
+  });
+
+  it("shows a refused issue on the form as a whole until the form changes", () => {
+    const state = start();
+    const issue: FormIssue = { field: "form", message: "Two items share the id intro" };
+    const refused = builderReducer(state, { type: "refused", issues: [issue], form: state.form });
+    expect(shownIssues(refused, [])).toEqual([issue]);
+
+    const renamed = builderReducer(refused, { type: "renamePage", page: 1, title: "Feelings" });
+    expect(shownIssues(renamed, [])).toEqual([]);
+  });
+
+  it("shows a refusal that arrives after the form changed only where it still applies", () => {
+    const sent = start();
+    const formIssue: FormIssue = { field: "form", message: "Two items share the id intro" };
+    const ageIssue: FormIssue = {
+      itemId: "age",
+      field: "key",
+      message: "Another question already uses this key",
+    };
+    const age = findItem(sent.form, "age");
+    if (age?.kind !== "number") throw new Error("age is a number question");
+    const edited = builderReducer(sent, {
+      type: "replaceItem",
+      item: { ...age, key: "years" },
+    });
+    const refused = builderReducer(edited, {
+      type: "refused",
+      issues: [formIssue, ageIssue, duplicateMood],
+      form: sent.form,
+    });
+    expect(shownIssues(refused, [])).toEqual([duplicateMood]);
+    expect(refused.selection).toEqual({ item: "mood" });
+  });
+
+  it("clears a refusal's issues once a save succeeds", () => {
+    const state = start();
+    const refused = builderReducer(state, {
+      type: "refused",
+      issues: [duplicateMood],
+      form: state.form,
+    });
+    const saved = builderReducer(refused, { type: "saved", revision: 2, form: state.form });
+    expect(shownIssues(saved, [])).toEqual([]);
+  });
+
+  it("shows a problem with the form as a whole", () => {
+    const state = builderReducer(withDuplicateIds, { type: "showIssues" });
+    expect(shownIssues(state, [])).toEqual([
+      { field: "form", message: "Two items share the id intro" },
+    ]);
   });
 });
 
@@ -390,5 +609,18 @@ describe("checkForm", () => {
   it("rejects input that is not a form", () => {
     expect(checkForm({ format: 2, pages: [] }, []).success).toBe(false);
     expect(checkForm("nope", []).success).toBe(false);
+  });
+});
+
+describe("SaveDraftFormSchema", () => {
+  it("takes the one lost form a builder tab opened before the list sends", () => {
+    const parsed = SaveDraftFormSchema.parse({
+      versionId: "version",
+      revision: 4,
+      form: FORM,
+      unconfirmedForm: FORM,
+    });
+    expect(parsed.unconfirmedForms).toEqual([FORM]);
+    expect(parsed).not.toHaveProperty("unconfirmedForm");
   });
 });
