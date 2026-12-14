@@ -545,6 +545,37 @@ const noCaughtErrorMessage = {
   },
 };
 
+const SELF_STRETCH = /(?:^|\s)(?:[\w-]+:)*!?self-stretch(?:\s|$)/;
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noSelfStretch = {
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "self-stretch does not give a nested layout height, so a footer sits on the content",
+    },
+    messages: {
+      stretch:
+        "Drop `self-stretch`. A flex item already stretches, and a nested layout fills its parent with `h-full`. Put a footer in `flex h-full flex-col` (or `flex min-h-0 flex-1 flex-col`) whose content has `grow`.",
+    },
+  },
+  create(context) {
+    /** @param {any} node @param {string} text */
+    function check(node, text) {
+      if (SELF_STRETCH.test(text)) context.report({ node, messageId: "stretch" });
+    }
+    return {
+      Literal(node) {
+        if (typeof node.value === "string") check(node, node.value);
+      },
+      TemplateElement(node) {
+        check(node, node.value.raw);
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -560,5 +591,6 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "no-self-stretch": noSelfStretch,
   },
 };

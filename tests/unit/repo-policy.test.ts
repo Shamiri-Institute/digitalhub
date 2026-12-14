@@ -197,6 +197,31 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   ],
 });
 
+tester.run("repo-policy/no-self-stretch", plugin.rules["no-self-stretch"], {
+  valid: [
+    { code: 'return <div className="w-full">{children}</div>;', ...tsx },
+    { code: 'return <div className="flex h-full flex-col">{children}</div>;', ...tsx },
+    {
+      code: 'return <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>;',
+      ...tsx,
+    },
+  ],
+  invalid: [
+    {
+      // admin/hubs/layout.tsx before 1243815c (#1154). The same wrapper was still on the role layouts.
+      code: 'return <div className="w-full self-stretch">{children}</div>;',
+      ...tsx,
+      errors: [{ messageId: "stretch" }],
+    },
+    {
+      // sc/clinical/page.tsx before 9177fff4 (#1152).
+      code: 'return <div className="w-full self-stretch"><div className="flex h-full flex-col">{children}</div></div>;',
+      ...tsx,
+      errors: [{ messageId: "stretch" }],
+    },
+  ],
+});
+
 tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
   valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
   invalid: [
