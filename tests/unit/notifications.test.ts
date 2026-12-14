@@ -105,7 +105,6 @@ describe("listNotifications and markNotificationsRead", () => {
       (await listNotifications(holder)).pages.unread.items.map((item) => item.id),
     ).not.toContain(escalated?.id);
 
-    // Someone else marking theirs leaves these alone.
     await markNotificationsRead(holder);
     expect((await listNotifications(outsider)).unread).toBe(mine.unread);
 

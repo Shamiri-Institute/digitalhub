@@ -75,7 +75,6 @@ export const NOTIFICATION_TYPES: Record<
   },
 };
 
-/** What a notification is about. */
 export function notificationSubject(item: NotificationPage["items"][number]) {
   return {
     ref: `#${item.ticketVisibleId}`,

@@ -82,7 +82,6 @@ async function emailTicketNotification(
       type,
       actorName,
       ticket,
-      // app/(platform)/tickets/[ticketId] opens it in whichever role the reader is signed in as.
       link: new URL(`/tickets/${ticketId}`, env.BETTER_AUTH_URL ?? constants.NEXT_PUBLIC_APP_URL)
         .href,
     });
@@ -178,7 +177,6 @@ export async function listNotificationPage(
 }
 export type NotificationPage = Awaited<ReturnType<typeof listNotificationPage>>;
 
-// Only tickets the reader can still open, as listNotifications shows.
 export async function countUnreadNotifications(userId: string) {
   const [counted] = await db
     .select({ unread: sql<number>`count(*)::int` })
@@ -201,7 +199,7 @@ export async function markNotificationsRead(userId: string) {
     .where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt)));
 }
 
-/** Marks the reader's notifications about one ticket read. Returns how many were unread. */
+/** Returns how many were unread. */
 export async function markTicketNotificationsRead(userId: string, ticketId: string) {
   const marked = await db
     .update(notifications)
