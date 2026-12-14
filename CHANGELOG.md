@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.19.2](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.1...v2.19.2) (2026-12-14)
+
+### Bug Fixes
+
+- **student:** restrict student query column projections sent to browser ([#1171](https://github.com/Shamiri-Institute/digitalhub/issues/1171)) ([0fd6ff8](https://github.com/Shamiri-Institute/digitalhub/commit/0fd6ff883f81846033a9a5dbd83f86a41d310f4a))
+
 ## [2.19.1](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.0...v2.19.1) (2026-12-14)
 
 ### Bug Fixes
