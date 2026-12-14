@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { currentSupervisor } from "#/app/auth";
 import { db } from "#/db/client";
+import { clinicalCasesCountExtras, groupStudentColumns } from "#/lib/actions/schedule-data";
 import { supervisedFellowIds } from "#/lib/auth/require-hub-role";
 import { interventionGroup } from "#/db/schema";
 
@@ -46,12 +47,8 @@ export async function loadFellowsData() {
           with: {
             interventionGroupReports: { with: { session: true } },
             students: {
-              extras: (st, { sql }) => ({
-                clinicalCasesCount:
-                  sql<number>`(select count(*)::int from (select student_id from clinical_screening_info) c where c.student_id = ${st.id})`.as(
-                    "clinical_cases_count",
-                  ),
-              }),
+              columns: groupStudentColumns,
+              extras: clinicalCasesCountExtras,
             },
           },
         },

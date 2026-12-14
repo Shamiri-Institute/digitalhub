@@ -6,6 +6,7 @@ import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { clinicalSessionAttendance } from "#/db/schema";
 import { countOf } from "#/db/sql";
+import { schoolStudentColumns } from "#/lib/actions/schedule-data";
 import { visibleSchoolIds } from "#/lib/auth/require-hub-role";
 
 async function loadTransferSchools(role: ImplementerRole) {
@@ -44,6 +45,7 @@ export default async function SchoolStudentsPage({
   const [rows, transferSchools] = await Promise.all([
     db.query.student.findMany({
       where: (s, { and, eq, isNull }) => and(isNull(s.archivedAt), eq(s.schoolId, schoolRow.id)),
+      columns: schoolStudentColumns,
       with: {
         clinicalCases: {
           columns: { id: true },

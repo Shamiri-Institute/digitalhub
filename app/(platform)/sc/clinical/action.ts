@@ -208,6 +208,16 @@ export async function getClinicalCases() {
     orderBy: (c, { desc }) => [desc(c.createdAt), desc(c.id)],
     with: {
       student: {
+        columns: {
+          id: true,
+          studentName: true,
+          visibleId: true,
+          admissionNumber: true,
+          age: true,
+          gender: true,
+          form: true,
+          stream: true,
+        },
         with: {
           school: { columns: { schoolName: true } },
           assignedGroup: { columns: { groupName: true } },

@@ -27,7 +27,24 @@ type GroupSummary = Pick<typeof interventionGroup.$inferSelect, "id" | "groupNam
 };
 
 // The row shape `SchoolStudentsPage` builds for this table.
-export type SchoolStudentTableData = typeof student.$inferSelect & {
+export type SchoolStudentTableData = Pick<
+  typeof student.$inferSelect,
+  | "id"
+  | "createdAt"
+  | "archivedAt"
+  | "studentName"
+  | "visibleId"
+  | "schoolId"
+  | "admissionNumber"
+  | "yearOfBirth"
+  | "gender"
+  | "form"
+  | "stream"
+  | "phoneNumber"
+  | "droppedOut"
+  | "assignedGroupId"
+  | "questionnaireType"
+> & {
   clinicalCases: { id: string; sessionsCount: number }[];
   studentAttendances: (Pick<
     typeof studentAttendance.$inferSelect,

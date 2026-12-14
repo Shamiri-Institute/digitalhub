@@ -29,6 +29,24 @@ export const groupStudentColumns = {
   updatedAt: true,
 } as const;
 
+export const schoolStudentColumns = {
+  id: true,
+  createdAt: true,
+  archivedAt: true,
+  studentName: true,
+  visibleId: true,
+  schoolId: true,
+  admissionNumber: true,
+  yearOfBirth: true,
+  gender: true,
+  form: true,
+  stream: true,
+  phoneNumber: true,
+  droppedOut: true,
+  assignedGroupId: true,
+  questionnaireType: true,
+} as const;
+
 export function fetchScheduleSchools(hubId: string) {
   return db.query.school.findMany({
     where: (s, { eq }) => eq(s.hubId, hubId),

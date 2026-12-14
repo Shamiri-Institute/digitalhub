@@ -7,7 +7,11 @@ import GroupsDataTable from "#/components/common/group/groups-datatable";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { fellow, interventionGroup, school } from "#/db/schema";
-import { selectSchoolGroups } from "#/lib/actions/schedule-data";
+import {
+  clinicalCasesCountExtras,
+  groupStudentColumns,
+  selectSchoolGroups,
+} from "#/lib/actions/schedule-data";
 import { heldGroupReportSessionCount } from "#/lib/fellow-group-report";
 
 export default async function GroupsPage(props: { params: Promise<{ visibleId: string }> }) {
@@ -47,12 +51,8 @@ export default async function GroupsPage(props: { params: Promise<{ visibleId: s
     db.query.student.findMany({
       where: (st, { and, inArray, isNull }) =>
         and(isNull(st.archivedAt), inArray(st.assignedGroupId, fellowGroupIds)),
-      extras: (st, { sql }) => ({
-        clinicalCasesCount:
-          sql<number>`(select count(*)::int from (select student_id from clinical_screening_info) c where c.student_id = ${st.id})`.as(
-            "clinical_cases_count",
-          ),
-      }),
+      columns: groupStudentColumns,
+      extras: clinicalCasesCountExtras,
     }),
     db.query.interventionGroupReport.findMany({
       where: (r, { inArray }) => inArray(r.groupId, fellowGroupIds),
