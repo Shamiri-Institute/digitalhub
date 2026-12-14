@@ -1,35 +1,14 @@
-"use client";
-
-import { ImplementerRole } from "#/db/enums";
-import { DatatableSkeleton } from "#/components/common/build-skeleton-columns";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 import PageHeading from "#/components/ui/page-heading";
 import { Skeleton } from "#/components/ui/skeleton";
-import { isEscalationInitiatorRole } from "#/lib/actions/ticket/types";
 import { cn } from "#/lib/utils";
-import { columns, hiddenTicketColumns } from "./columns";
-import CreateTicketDialog from "./create-ticket-dialog";
 
-export default function TicketsLoading({
-  userRole = ImplementerRole.FELLOW,
-  rows = 5,
-  bare = false,
-}: {
-  userRole?: ImplementerRole;
-  rows?: number;
-  bare?: boolean;
-}) {
+export function TicketsLoading({ bare = false }: { bare?: boolean }) {
   return (
     <div className={cn("w-full space-y-6", !bare && "container py-10")}>
       <PageHeading title="Tickets" />
       <Skeleton className="h-26.5 w-full rounded-lg" />
-      <DatatableSkeleton
-        rows={rows}
-        columns={columns("", null, null)}
-        columnVisibilityState={hiddenTicketColumns}
-        renderTableActions={
-          isEscalationInitiatorRole(userRole) ? <CreateTicketDialog disabled /> : null
-        }
-      />
+      <TableLoadingSkeleton className="space-y-3" />
     </div>
   );
 }

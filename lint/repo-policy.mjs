@@ -1,6 +1,9 @@
 // oxlint JS plugin: repository conventions that used to live as prose in AGENTS.md.
 // Each message says what to do instead, so the rule carries its own guidance.
 
+import * as fs from "node:fs";
+import * as path from "node:path";
+
 /** @param {any} node */
 function calleeName(node) {
   const callee = node?.callee;
@@ -545,6 +548,149 @@ const noCaughtErrorMessage = {
   },
 };
 
+const dataTableReachCache = new Map();
+let repoRootCache = null;
+
+function repoRoot() {
+  if (repoRootCache) return repoRootCache;
+  let dir = process.cwd();
+  for (let i = 0; i < 8; i++) {
+    if (fs.existsSync(path.join(dir, "pnpm-lock.yaml")) && fs.existsSync(path.join(dir, "lint"))) {
+      repoRootCache = dir;
+      return dir;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  repoRootCache = process.cwd();
+  return repoRootCache;
+}
+
+/** @param {string} source @param {string} filename */
+function resolveLocalModule(source, filename) {
+  const root = repoRoot();
+  let base = null;
+  if (source.startsWith("#/")) base = path.join(root, source.slice(2));
+  else if (source.startsWith(".")) {
+    const from =
+      filename && !filename.startsWith("<") ? path.dirname(path.resolve(filename)) : root;
+    base = path.resolve(from, source);
+  }
+  if (!base) return null;
+  const resolved = [base, `${base}.tsx`, `${base}.ts`, `${base}.jsx`, `${base}.js`].find(
+    (candidate) => {
+      try {
+        return fs.statSync(candidate).isFile();
+      } catch {
+        return false;
+      }
+    },
+  );
+  if (!resolved) return null;
+  const relative = path.relative(root, resolved);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) return null;
+  return resolved;
+}
+
+/** @param {string} source */
+function sourceIsDataTable(source) {
+  return source === "#/components/data-table" || source.endsWith("/data-table");
+}
+
+/** @param {string | null} file @param {Set<string>} seen */
+function reachesDataTable(file, seen) {
+  if (!file) return false;
+  if (file.endsWith(`${path.sep}data-table.tsx`) || file.endsWith(`${path.sep}data-table.ts`)) {
+    return true;
+  }
+  const cached = dataTableReachCache.get(file);
+  if (cached !== undefined) return cached;
+  if (seen.has(file) || seen.size > 8) return false;
+  seen.add(file);
+  let text = "";
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    dataTableReachCache.set(file, false);
+    return false;
+  }
+  const spec = /(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g;
+  let hit = false;
+  for (const match of text.matchAll(spec)) {
+    const source = match[1];
+    if (!source) continue;
+    if (sourceIsDataTable(source)) {
+      hit = true;
+      break;
+    }
+    if (!source.startsWith(".") && !source.startsWith("#/")) continue;
+    if (reachesDataTable(resolveLocalModule(source, file), seen)) {
+      hit = true;
+      break;
+    }
+  }
+  dataTableReachCache.set(file, hit);
+  return hit;
+}
+
+/** @param {string} filename */
+function isAppLoading(filename) {
+  return /(?:^|\/)app\/(?:.*\/)?loading\.tsx$/.test(String(filename).replaceAll("\\", "/"));
+}
+
+/** @param {any} node */
+function isTypeOnly(node) {
+  if (node.importKind === "type" || node.exportKind === "type") return true;
+  const specs = node.specifiers;
+  if (!Array.isArray(specs) || specs.length === 0) return false;
+  for (const spec of specs) {
+    if (spec.importKind !== "type" && spec.exportKind !== "type") return false;
+  }
+  return true;
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const serverLoadingSkeleton = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "A route loading.tsx stays a Server Component and does not import DataTable",
+    },
+    messages: {
+      table:
+        'A route loading.tsx is a Server Component. Render `TableLoadingSkeleton` from `#/components/common/table-loading-skeleton` instead of a client DataTable. A `"use client"` file, or a re-export of one, pulls the table into the loading bundle.',
+    },
+  },
+  create(context) {
+    if (!isAppLoading(context.filename)) return {};
+    /** @param {any} node */
+    function checkImport(node) {
+      const source = node.source?.value;
+      if (typeof source !== "string" || isTypeOnly(node)) return;
+      const resolved = sourceIsDataTable(source)
+        ? source
+        : resolveLocalModule(source, context.filename);
+      const reaches =
+        sourceIsDataTable(source) ||
+        (typeof resolved === "string" &&
+          resolved !== source &&
+          reachesDataTable(resolved, new Set()));
+      if (reaches) context.report({ node: node.source ?? node, messageId: "table" });
+    }
+    return {
+      ExpressionStatement(node) {
+        if (node.expression?.type === "Literal" && node.expression.value === "use client") {
+          context.report({ node, messageId: "table" });
+        }
+      },
+      ImportDeclaration: checkImport,
+      ExportNamedDeclaration: checkImport,
+      ExportAllDeclaration: checkImport,
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -560,5 +706,6 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "server-loading-skeleton": serverLoadingSkeleton,
   },
 };

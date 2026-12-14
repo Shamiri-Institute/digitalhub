@@ -1,6 +1,5 @@
-import SchoolsDatatableSkeleton from "#/components/common/schools/schools-datatable-skeleton";
 import ChartSkeleton from "#/components/charts/chart-skeleton";
-import { ImplementerRole } from "#/db/enums";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 
 export default function Loading() {
   return (
@@ -11,7 +10,7 @@ export default function Loading() {
         <ChartSkeleton />
         <ChartSkeleton />
       </div>
-      <SchoolsDatatableSkeleton role={ImplementerRole.HUB_COORDINATOR} />
+      <TableLoadingSkeleton className="space-y-3" />
     </div>
   );
 }

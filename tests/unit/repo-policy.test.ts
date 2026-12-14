@@ -197,6 +197,33 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   ],
 });
 
+const loadingFile = {
+  filename: "app/(platform)/hc/reporting/expenses/fellows/loading.tsx",
+  ...tsx,
+};
+
+tester.run("repo-policy/server-loading-skeleton", plugin.rules["server-loading-skeleton"], {
+  valid: [
+    {
+      ...loadingFile,
+      code: 'import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";\nexport default function Loading() { return <TableLoadingSkeleton />; }',
+    },
+    {
+      filename: "app/(platform)/hc/students/page.tsx",
+      ...tsx,
+      code: 'import DataTable from "#/components/data-table";',
+    },
+  ],
+  invalid: [
+    {
+      // app/(platform)/hc/reporting/expenses/fellows/loading.tsx before 8c768d47 (#1161).
+      ...loadingFile,
+      code: '"use client";\nimport DataTable from "#/components/data-table";\nexport default function Loading() { return <DataTable columns={[]} data={[]} />; }',
+      errors: [{ messageId: "table" }, { messageId: "table" }],
+    },
+  ],
+});
+
 tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
   valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
   invalid: [

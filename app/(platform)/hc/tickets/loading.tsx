@@ -1,5 +1,5 @@
-import TicketsLoading from "#/components/common/ticket/loading";
+import { TicketsLoading } from "#/components/common/ticket/ticket-loading";
 
 export default function Loading() {
-  return <TicketsLoading userRole="HUB_COORDINATOR" />;
+  return <TicketsLoading />;
 }

@@ -1,5 +1,4 @@
-import { ImplementerRole } from "#/db/enums";
-import FellowSchoolsDatatableSkeleton from "#/components/common/fellow/fellow-schools-datatable-skeleton";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 import PageFooter from "#/components/ui/page-footer";
 import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
@@ -10,7 +9,7 @@ export default function TableSkeleton() {
       <div className="container w-full grow space-y-3 py-10">
         <PageHeading title="Fellow Portal" />
         <Separator />
-        <FellowSchoolsDatatableSkeleton role={ImplementerRole.FELLOW} />
+        <TableLoadingSkeleton className="space-y-3" />
       </div>
       <PageFooter />
     </div>

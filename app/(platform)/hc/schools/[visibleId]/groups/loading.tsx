@@ -1,6 +1,5 @@
-import { ImplementerRole } from "#/db/enums";
-import SchoolTabLoading from "#/components/common/schools/school-tab-loading";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 
 export default function Loading() {
-  return <SchoolTabLoading tab="groups" fallbackRole={ImplementerRole.HUB_COORDINATOR} />;
+  return <TableLoadingSkeleton />;
 }
