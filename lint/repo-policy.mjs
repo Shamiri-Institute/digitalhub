@@ -545,6 +545,63 @@ const noCaughtErrorMessage = {
   },
 };
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+// Text around a template's values that no ISO 8601 string holds: a space, a slash, AM or PM.
+const NON_ISO_TEXT = /[ /]|\b[AaPp][Mm]\b/;
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noDateStringParse = {
+  meta: {
+    type: "problem",
+    docs: { description: "A date string is parsed by a format, not by the browser's Date parser" },
+    messages: {
+      parse:
+        'Browsers agree only on ISO 8601 strings: Safari reads `new Date("1970-01-01 9:00 AM")` as Invalid Date. Use date-fns `parse(value, "h:mm a", referenceDate)`, or build an ISO string such as `${day}T09:00:00`.',
+    },
+  },
+  create(context) {
+    /** @param {any} arg */
+    const isNonIso = (arg) => {
+      if (arg?.type === "Literal")
+        return typeof arg.value === "string" && !ISO_DATE.test(arg.value);
+      if (arg?.type === "TemplateLiteral") {
+        /** @type {{ value: { cooked?: string } }[]} */
+        const quasis = arg.quasis;
+        return quasis.some((q) => NON_ISO_TEXT.test(q.value.cooked ?? ""));
+      }
+      if (arg?.type === "BinaryExpression" && arg.operator === "+") {
+        return [arg.left, arg.right].some(
+          (side) =>
+            (side.type === "Literal" &&
+              typeof side.value === "string" &&
+              NON_ISO_TEXT.test(side.value)) ||
+            isNonIso(side.type === "BinaryExpression" ? side : null),
+        );
+      }
+      return false;
+    };
+    return {
+      NewExpression(node) {
+        if (node.callee.type === "Identifier" && node.callee.name === "Date") {
+          if (isNonIso(node.arguments[0])) context.report({ node, messageId: "parse" });
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type === "MemberExpression" &&
+          callee.object.type === "Identifier" &&
+          callee.object.name === "Date" &&
+          calleeName(node) === "parse" &&
+          isNonIso(node.arguments[0])
+        ) {
+          context.report({ node, messageId: "parse" });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -560,5 +617,6 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "no-date-string-parse": noDateStringParse,
   },
 };
