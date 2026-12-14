@@ -545,6 +545,49 @@ const noCaughtErrorMessage = {
   },
 };
 
+/** @param {any} node */
+function unwrapFallback(node) {
+  if (node?.type === "ParenthesizedExpression") return unwrapFallback(node.expression);
+  if (node?.type === "LogicalExpression" && (node.operator === "??" || node.operator === "||")) {
+    return unwrapFallback(node.left);
+  }
+  return node;
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noCopyOnAppend = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Grouping appends to the existing list instead of copying it" },
+    messages: {
+      copy: "`{{map}}.set(key, [...{{map}}.get(key), item])` copies the whole list for every item, so grouping n items is O(n²). Push onto the list: `const list = {{map}}.get(key); if (list) list.push(item); else {{map}}.set(key, [item]);`. Not Map.groupBy: it needs Safari 17.4 or Chrome 117.",
+    },
+  },
+  create(context) {
+    const text = (/** @type {any} */ node) => context.sourceCode.getText(node);
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== "MemberExpression" || calleeName(node) !== "set") return;
+        const value = node.arguments[1];
+        if (value?.type !== "ArrayExpression") return;
+        const map = text(callee.object);
+        const copiesOwnList = value.elements.some((element) => {
+          if (element?.type !== "SpreadElement") return false;
+          const read = unwrapFallback(element.argument);
+          return (
+            read?.type === "CallExpression" &&
+            read.callee.type === "MemberExpression" &&
+            calleeName(read) === "get" &&
+            text(read.callee.object) === map
+          );
+        });
+        if (copiesOwnList) context.report({ node, messageId: "copy", data: { map } });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -560,5 +603,6 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "no-copy-on-append": noCopyOnAppend,
   },
 };

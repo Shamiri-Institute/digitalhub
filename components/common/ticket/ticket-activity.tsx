@@ -163,7 +163,9 @@ export function TicketActivity({
   const days = new Map<string, TicketEvent[]>();
   for (const event of events) {
     const day = inZone(event, "EEE d MMM yyyy");
-    days.set(day, [...(days.get(day) ?? []), event]);
+    const dayEvents = days.get(day);
+    if (dayEvents) dayEvents.push(event);
+    else days.set(day, [event]);
   }
 
   return (
