@@ -3784,6 +3784,10 @@ export const notifications = pgTable(
   },
   (table) => [
     index("notifications_recipient_id_created_at_idx").on(table.recipientId, table.createdAt),
+    // The unread count and the panel's New section read only unread rows.
+    index("notifications_unread_recipient_id_created_at_idx")
+      .on(table.recipientId, table.createdAt)
+      .where(sql`${table.readAt} is null`),
     index("notifications_ticket_id_idx").on(table.ticketId),
     index("notifications_actor_id_idx").on(table.actorId),
     foreignKey({

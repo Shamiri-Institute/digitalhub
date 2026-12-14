@@ -20,16 +20,16 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { SessionUser } from "#/lib/auth/session-user";
 import { signOut } from "#/lib/auth-client";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AdminProject } from "#/app/(platform)/layout";
 import type { CurrentPersonnel } from "#/app/auth";
 import { NotificationBell } from "#/components/common/notification-bell";
 import { Button } from "#/components/ui/button";
 import type { ImplementerPersonnel } from "#/lib/actions/fetch-personnel";
-import { unreadNotificationCount } from "#/lib/actions/notifications";
+import { notificationsIfChanged } from "#/lib/actions/notifications";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -156,29 +156,32 @@ export function LayoutClient({
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const router = useRouter();
-  const unread = notifications?.unread;
+  const [polled, setPolled] = useState<{ after: Notifications | null; data: Notifications }>();
+  // A server refresh, such as opening a ticket, brings newer notifications than any polled before it.
+  const current = polled?.after === notifications ? polled.data : notifications;
+  const unread = current?.unread;
   const hasBell = unread !== undefined;
-  const onCount = useEffectEvent((count: number | undefined) => {
-    if (count !== undefined && count !== unread) router.refresh();
+  const onCheck = useEffectEvent(async () => {
+    if (unread === undefined) return;
+    const after = notifications;
+    const { data } = await notificationsIfChanged(unread);
+    if (data) setPolled({ after, data });
   });
+  const skipFirstCheck = useRef(true);
   // This layout does not re-render on client navigation, so look for new notifications on each
   // page, when the tab comes back into view, and every minute while it is visible.
   // effect: subscribes to visibilitychange and a timer
   useEffect(() => {
     if (!hasBell) return;
-    let stale = false;
     const check = () => {
-      if (document.visibilityState !== "visible") return;
-      void unreadNotificationCount().then(({ data }) => {
-        if (!stale) onCount(data);
-      });
+      if (document.visibilityState === "visible") void onCheck();
     };
-    check();
+    // The server has just counted for the first page.
+    if (skipFirstCheck.current) skipFirstCheck.current = false;
+    else check();
     const interval = setInterval(check, UNREAD_CHECK_MS);
     document.addEventListener("visibilitychange", check);
     return () => {
-      stale = true;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", check);
     };
@@ -263,7 +266,7 @@ export function LayoutClient({
                 Shamiri Hub
               </Link>
               <div className="relative flex gap-2 lg:hidden">
-                {notifications && <NotificationBell notifications={notifications} />}
+                {current && <NotificationBell notifications={current} />}
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
@@ -298,7 +301,7 @@ export function LayoutClient({
             </div>
             <div className="hidden shrink-0 items-center gap-4 py-2 lg:flex">
               {hasSwitchers && renderSwitchers("flex flex-row items-center gap-4")}
-              {notifications && <NotificationBell notifications={notifications} />}
+              {current && <NotificationBell notifications={current} />}
               <DropdownMenu>
                 <DropdownMenuTrigger className="nav-link items-center rounded-md">
                   {avatar}

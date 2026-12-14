@@ -1,5 +1,5 @@
 {
-  "id": "e9b684e1-8bd9-4634-a5cb-8e7c1c31c996",
+  "id": "ff912fa5-5254-43f4-976e-4754e4b896df",
   "prevId": "0f07dc6f-2f83-4324-8a00-ebfbdbccb3a0",
   "version": "7",
   "dialect": "postgresql",
@@ -5082,6 +5082,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notifications_unread_recipient_id_created_at_idx": {
+          "name": "notifications_unread_recipient_id_created_at_idx",
+          "columns": [
+            {
+              "expression": "recipient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notifications\".\"read_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

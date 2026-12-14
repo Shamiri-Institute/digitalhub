@@ -1,10 +1,11 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import {
   adminUser,
   clinicalTeam,
   implementerMember,
+  notifications,
   session,
   ticketEvents,
   tickets,
@@ -97,7 +98,7 @@ async function createTeamMember(hubId: string | null) {
     await db.delete(clinicalTeam).where(eq(clinicalTeam.id, profile.id));
     await db.delete(user).where(eq(user.id, created.id));
   };
-  return { email, name, remove };
+  return { userId: created.id, email, name, remove };
 }
 
 /** A ticket held by the hub's clinical lead, as if a supervisor had raised it. */
@@ -155,6 +156,12 @@ test("a clinical lead sends a ticket to their clinical team, who reassign it and
   await reassign.getByRole("combobox").click();
   await page.getByRole("option", { name: new RegExp(teammate.name) }).click();
   await submitAction(page, "Reassign");
+  const reassigned = await db
+    .select({ recipientId: notifications.recipientId })
+    .from(notifications)
+    .innerJoin(tickets, eq(tickets.id, notifications.ticketId))
+    .where(and(eq(tickets.subject, subject), eq(notifications.type, "TICKET_REASSIGNED")));
+  expect(reassigned).toEqual([{ recipientId: teammate.userId }]);
 
   await signIn(context, teammate.email);
   await expect(await heldBy(page, "/ct/tickets", subject)).toHaveText("You");

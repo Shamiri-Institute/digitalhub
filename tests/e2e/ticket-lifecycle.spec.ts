@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { ticketEvents, tickets } from "#/db/schema";
+import { notifications, ticketEvents, tickets } from "#/db/schema";
 import { REOPEN_WINDOW_MS } from "#/lib/ticket-reopen-window";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import { required, signableMember, signInWithEmail, uniqueSuffix } from "#/tests/helpers";
@@ -71,6 +71,15 @@ async function insertHeldTicket(fellowAndSupervisor: FellowAndSupervisor, undo: 
   return { ticketId: ticket.id, ticketSubject };
 }
 
+// Who each of the ticket's actions told, oldest first.
+async function notified(ticketId: string) {
+  return db
+    .select({ type: notifications.type, recipientId: notifications.recipientId })
+    .from(notifications)
+    .where(eq(notifications.ticketId, ticketId))
+    .orderBy(asc(notifications.createdAt));
+}
+
 async function expectRowAfterReload(page: Page, path: string, ticketSubject: string, text: RegExp) {
   await page.goto(getUrl(path));
   await expect(await searchRows(page, ticketSubject)).toContainText(text);
@@ -90,7 +99,7 @@ test("the holder starts, reprioritises and resolves a ticket, and its creator re
   test.slow();
   const fellowAndSupervisor = await pickFellowAndSupervisor();
   required(fellowAndSupervisor, "a fellow and their supervisor who can both sign in");
-  const { ticketSubject } = await insertHeldTicket(fellowAndSupervisor, undo);
+  const { ticketId, ticketSubject } = await insertHeldTicket(fellowAndSupervisor, undo);
 
   await signInWithEmail(context, fellowAndSupervisor.supervisorEmail);
   await page.goto(getUrl("/sc/tickets"));
@@ -125,6 +134,14 @@ test("the holder starts, reprioritises and resolves a ticket, and its creator re
     activity(page).getByRole("listitem").filter({ hasText: "Reopened" }).last(),
   ).toContainText("reopened it for");
   await expect(activity(page)).toContainText("The device still drops the connection.");
+
+  const { fellowUserId: creator, supervisorUserId: holder } = fellowAndSupervisor;
+  expect(await notified(ticketId)).toEqual([
+    { type: "TICKET_STARTED", recipientId: creator },
+    { type: "TICKET_PRIORITY_CHANGED", recipientId: creator },
+    { type: "TICKET_RESOLVED", recipientId: creator },
+    { type: "TICKET_REOPENED", recipientId: holder },
+  ]);
 });
 
 test("previous and next step through the tickets the holder holds, newest first", async ({
@@ -158,7 +175,7 @@ test("previous and next step through the tickets the holder holds, newest first"
 test("the creator cancels an open ticket with a reason", async ({ page, context, undo }) => {
   const fellowAndSupervisor = await pickFellowAndSupervisor();
   required(fellowAndSupervisor, "a fellow and their supervisor who can both sign in");
-  const { ticketSubject } = await insertHeldTicket(fellowAndSupervisor, undo);
+  const { ticketId, ticketSubject } = await insertHeldTicket(fellowAndSupervisor, undo);
 
   await signInWithEmail(context, fellowAndSupervisor.fellowEmail);
   await openTicket(page, "/fel/tickets", ticketSubject);
@@ -177,6 +194,9 @@ test("the creator cancels an open ticket with a reason", async ({ page, context,
 
   await expect(activity(page)).toContainText("cancelled it");
   await expect(activity(page)).toContainText("Raised by mistake.");
+  expect(await notified(ticketId)).toEqual([
+    { type: "TICKET_CANCELLED", recipientId: fellowAndSupervisor.supervisorUserId },
+  ]);
 });
 
 test("the creator can't reopen a ticket once the reopen window has passed", async ({

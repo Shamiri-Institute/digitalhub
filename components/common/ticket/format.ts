@@ -49,16 +49,3 @@ export const NOTIFICATION_EVENT: Record<NotificationType, string> = {
   TICKET_STARTED: "Work started",
   TICKET_PRIORITY_CHANGED: "Priority changed",
 };
-
-/** Follows the ticket's subject: "Laptop won't start was escalated to you". */
-export const NOTIFICATION_TEXT: Record<NotificationType, string> = {
-  TICKET_ASSIGNED: "was assigned to you",
-  TICKET_ESCALATED: "was escalated to you",
-  TICKET_REASSIGNED: "was reassigned to you",
-  TICKET_REOPENED: "was reopened and sent to you",
-  TICKET_RESOLVED: "was resolved",
-  TICKET_CANCELLED: "was cancelled",
-  TICKET_COMMENTED: "has a new comment",
-  TICKET_STARTED: "was started",
-  TICKET_PRIORITY_CHANGED: "had its priority changed",
-};

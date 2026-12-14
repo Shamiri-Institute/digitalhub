@@ -11,6 +11,7 @@ import { db } from "#/db/client";
 import type { NotificationType } from "#/db/enums";
 import { notifications, tickets, user } from "#/db/schema";
 import { env } from "#/env";
+import { captureHandledError } from "#/lib/capture-error";
 import { constants } from "#/lib/constants";
 import { canViewTicket } from "#/lib/ticket-access";
 import { renderTicketEmail } from "#/lib/ticket-email";
@@ -49,6 +50,7 @@ export async function notifyTicket({
     }
   } catch (error) {
     console.error("Ticket notifications failed", error);
+    captureHandledError(error, "ticket-notifications", { extra: { ticketId, type } });
   }
 }
 
@@ -94,25 +96,24 @@ async function emailTicketNotification(
       people.map(async ({ email }) => {
         if (!email) return;
         try {
-          const response = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ from, to: email, subject, html, text }),
-            signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-          });
+          const response = await sendEmail(apiKey, { from, to: email, subject, html, text });
           if (!response.ok) {
-            console.error(
-              `Resend refused a ticket email (${response.status})`,
-              await response.text(),
-            );
+            const message = `Resend refused a ticket email (${response.status})`;
+            // The body can repeat the recipient's address, so it stays out of Sentry.
+            console.error(message, await response.text());
+            captureHandledError(new Error(message), "ticket-notifications", {
+              extra: { ticketId },
+            });
           }
         } catch (error) {
           console.error("Sending a ticket email failed", error);
+          captureHandledError(error, "ticket-notifications", { extra: { ticketId } });
         }
       }),
     );
   } catch (error) {
     console.error("Sending ticket notification emails failed", error);
+    captureHandledError(error, "ticket-notifications", { extra: { ticketId } });
   }
 }
 
@@ -218,6 +219,22 @@ export async function markTicketNotificationsRead(userId: string, ticketId: stri
     )
     .returning({ id: notifications.id });
   return marked.length;
+}
+
+async function sendEmail(apiKey: string, body: object) {
+  const send = () =>
+    fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+  const response = await send();
+  if (response.status !== 429) return response;
+  // Over Resend's per-second limit: wait as long as it asks, once.
+  const wait = Math.min(Number(response.headers.get("retry-after")) || 1, 5);
+  await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+  return send();
 }
 
 /** The name the platform shows for a person: their role profile's, else their account's. */

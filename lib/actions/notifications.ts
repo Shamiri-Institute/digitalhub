@@ -9,9 +9,11 @@ import { requireAuthRole } from "#/lib/auth/require-auth-role";
 import {
   countUnreadNotifications as countUnread,
   listNotificationPage as listPage,
+  listNotifications,
   markNotificationsRead as markRead,
   markTicketNotificationsRead as markTicketRead,
   type NotificationPage,
+  type Notifications,
   type NotificationView,
 } from "#/lib/notifications";
 import type { ActionResponse } from "#/types/actions.types";
@@ -27,11 +29,19 @@ export async function markNotificationsRead(): Promise<ActionResponse> {
   }
 }
 
-/** The caller's unread count, so the bell can notice notifications that arrive between pages. */
-export async function unreadNotificationCount(): Promise<ActionResponse<number>> {
+/** The caller's notifications once their unread count is no longer `known`, else null: the cheap
+ * count runs on every check, the full list only when something changed. */
+export async function notificationsIfChanged(
+  known: number,
+): Promise<ActionResponse<Notifications | null>> {
   try {
     const { userId } = await requireAuthRole(...Object.values(ImplementerRole));
-    return { success: true, message: "Counted", data: await countUnread(userId) };
+    const changed = (await countUnread(userId)) !== z.number().int().parse(known);
+    return {
+      success: true,
+      message: "Checked",
+      data: changed ? await listNotifications(userId) : null,
+    };
   } catch (error) {
     return actionFailure(error, "Something went wrong. Please try again.");
   }

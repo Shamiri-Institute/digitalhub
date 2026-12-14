@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "#/db/client";
 import type { NotificationType } from "#/db/enums";
-import { implementerMember, notifications, ticketEvents, tickets, user } from "#/db/schema";
+import { notifications, ticketEvents, tickets, user } from "#/db/schema";
 import {
   listNotificationPage,
   listNotifications,
@@ -21,18 +21,17 @@ let stranger: string;
 let ticketId: string;
 
 beforeAll(async () => {
-  const members = await db
-    .selectDistinct({ userId: implementerMember.userId })
-    .from(implementerMember)
-    .innerJoin(user, eq(user.id, implementerMember.userId))
-    .orderBy(asc(implementerMember.userId))
-    .limit(4);
-  const [a, b, c, d] = members;
-  if (!a || !b || !c || !d) throw new Error("Seed the database first");
-  creator = a.userId;
-  holder = b.userId;
-  outsider = c.userId;
-  stranger = d.userId;
+  // Throwaway people, so marking everything read touches no one else's notifications.
+  const people = await db
+    .insert(user)
+    .values(
+      ["creator", "holder", "outsider", "stranger"].map((role) => ({
+        name: `Notification test ${role}`,
+      })),
+    )
+    .returning({ id: user.id });
+  const ids = people.map((person) => person.id);
+  [creator, holder, outsider, stranger] = ids as [string, string, string, string];
   const [ticket] = await db
     .insert(tickets)
     .values({
@@ -57,6 +56,7 @@ afterAll(async () => {
   await db.delete(notifications).where(eq(notifications.ticketId, ticketId));
   await db.delete(ticketEvents).where(eq(ticketEvents.ticketId, ticketId));
   await db.delete(tickets).where(inArray(tickets.id, [ticketId]));
+  await db.delete(user).where(inArray(user.id, [creator, holder, outsider, stranger]));
 });
 
 // The tests run in any order, so each looks only at the type it sends.

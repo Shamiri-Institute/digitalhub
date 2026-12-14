@@ -2,9 +2,21 @@
 // a <style> block. As in the app, headings are Figtree and the rest Inter, where the client loads
 // web fonts; elsewhere both fall back to Arial.
 
-import { NOTIFICATION_TEXT } from "#/components/common/ticket/format";
 import type { NotificationType, TicketPriorityLevel } from "#/db/enums";
 import { sentenceLabel } from "#/lib/utils";
+
+/** Follows the ticket's subject: "Laptop won't start was escalated to you". */
+const NOTIFICATION_TEXT: Record<NotificationType, string> = {
+  TICKET_ASSIGNED: "was assigned to you",
+  TICKET_ESCALATED: "was escalated to you",
+  TICKET_REASSIGNED: "was reassigned to you",
+  TICKET_REOPENED: "was reopened and sent to you",
+  TICKET_RESOLVED: "was resolved",
+  TICKET_CANCELLED: "was cancelled",
+  TICKET_COMMENTED: "has a new comment",
+  TICKET_STARTED: "was started",
+  TICKET_PRIORITY_CHANGED: "had its priority changed",
+};
 
 export type TicketEmailInput = {
   type: NotificationType;
