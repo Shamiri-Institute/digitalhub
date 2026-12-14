@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import { db } from "#/db/client";
+import { actionFailure } from "#/lib/actions/action-error";
 import { NotFoundError } from "#/lib/auth/require-auth-role";
 import { surveyHubScope, requireSurveyViewer } from "#/lib/auth/survey-access";
 import { kickPrintQueue, retryFailedPrintFiles } from "#/lib/survey/print-files";
@@ -18,7 +19,7 @@ import {
 import { copyCount } from "#/lib/survey/serial";
 import { submitPrintRun } from "#/lib/survey/submit-print-run";
 import type { ActionResponse } from "#/types/actions.types";
-import { failure, invalid } from "./respond";
+import { invalid } from "./respond";
 import {
   CreatePrintRunSchema,
   ListPrintableStudentsSchema,
@@ -47,7 +48,7 @@ export async function createPrintRun(
     kickPrintQueue();
     return { success: true, message: `Created ${copyCount(recorded.copyCount)}`, data: recorded };
   } catch (error) {
-    return failure(error, "Sorry, could not create the print run.");
+    return actionFailure(error, "Sorry, could not create the print run.");
   }
 }
 
@@ -75,7 +76,7 @@ export async function retryPrintRun(
           : `Trying ${queued === 1 ? "1 file" : `${queued} files`} again`,
     };
   } catch (error) {
-    return failure(error, "Sorry, could not try the print run again.");
+    return actionFailure(error, "Sorry, could not try the print run again.");
   }
 }
 
@@ -102,7 +103,7 @@ export async function voidQuestionnaire(
     }
     return { success: true, message: "The copy is void" };
   } catch (error) {
-    return failure(error, "Sorry, could not void the copy.");
+    return actionFailure(error, "Sorry, could not void the copy.");
   }
 }
 
@@ -112,7 +113,7 @@ export async function listPrintableHubs(): Promise<ActionResponse<PrintableHubs>
     const viewer = await requireSurveyViewer();
     return { success: true, message: "", data: await fetchPrintableHubs(viewer) };
   } catch (error) {
-    return failure(error, "Sorry, could not load the hubs.");
+    return actionFailure(error, "Sorry, could not load the hubs.");
   }
 }
 
@@ -133,6 +134,6 @@ export async function listPrintableStudents(
     }
     return { success: true, message: "", data: students };
   } catch (error) {
-    return failure(error, "Sorry, could not load the students.");
+    return actionFailure(error, "Sorry, could not load the students.");
   }
 }

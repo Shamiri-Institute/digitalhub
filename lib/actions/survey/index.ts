@@ -7,13 +7,14 @@ import type { z } from "zod";
 import { db, isUniqueViolation } from "#/db/client";
 import { SurveyAuditActor, SurveyVersionStatus } from "#/db/enums";
 import { survey, surveyVersion } from "#/db/schema";
+import { actionFailure } from "#/lib/actions/action-error";
 import { requireSurveyScope } from "#/lib/auth/admin-access";
 import { recordSurveyEvent, SurveyAuditAction, SurveyAuditEntity } from "#/lib/survey/audit";
 import { checkForm, type FormIssue, lockedQuestions } from "#/lib/survey/check-form";
 import { EMPTY_FORM, summarizeForm } from "#/lib/survey/form";
 import { publishDraftVersion, type PublishVersionResult } from "#/lib/survey/publish-version";
 import type { ActionResponse } from "#/types/actions.types";
-import { failure, invalid, SurveyError } from "./respond";
+import { invalid, SurveyError } from "./respond";
 import {
   CreateDraftVersionSchema,
   CreateSurveySchema,
@@ -83,7 +84,7 @@ export async function createSurvey(
     if (isUniqueViolation(error, "surveys_code_key")) {
       return { success: false, message: "A survey with this code already exists" };
     }
-    return failure(error, "Sorry, could not create the survey.");
+    return actionFailure(error, "Sorry, could not create the survey.");
   }
 }
 
@@ -170,7 +171,7 @@ export async function createDraftVersion(
     refresh();
     return { success: true, message: `Created draft v${versionNumber}` };
   } catch (error) {
-    return failure(error, "Sorry, could not create the draft.");
+    return actionFailure(error, "Sorry, could not create the draft.");
   }
 }
 
@@ -310,7 +311,7 @@ export async function saveDraftForm(
         };
     }
   } catch (error) {
-    return failure(error, "Sorry, could not save the draft.");
+    return actionFailure(error, "Sorry, could not save the draft.");
   }
 }
 
@@ -331,6 +332,6 @@ export async function publishVersion(
     }
     return { success: result.outcome === "published", message, data: result };
   } catch (error) {
-    return failure(error, "Sorry, could not publish the version.");
+    return actionFailure(error, "Sorry, could not publish the version.");
   }
 }

@@ -545,6 +545,77 @@ const noCaughtErrorMessage = {
   },
 };
 
+/** @param {any} root @param {(node: any) => boolean} test */
+function contains(root, test) {
+  if (!root || typeof root.type !== "string") return false;
+  if (test(root)) return true;
+  return Object.keys(root).some((key) => {
+    if (key === "parent") return false;
+    const child = root[key];
+    return Array.isArray(child) ? child.some((c) => contains(c, test)) : contains(child, test);
+  });
+}
+
+const REPORTERS = new Set([
+  "actionFailure",
+  "reportUnexpected",
+  "captureHandledError",
+  "captureException",
+  "unstable_rethrow",
+]);
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const actionCatchReports = {
+  meta: {
+    type: "problem",
+    docs: { description: "A server action's catch reports the error or throws it on" },
+    messages: {
+      swallowed:
+        'This catch drops the error: Sentry sees only errors a request throws, and console.error reaches only the logs. Return `actionFailure(error, "...")`, call `reportUnexpected(error)` before a fixed message, or throw it on.',
+    },
+  },
+  create(context) {
+    const { body } = context.sourceCode.ast;
+    const isServerFile = body.some(
+      (/** @type {any} */ s) => s.type === "ExpressionStatement" && s.directive === "use server",
+    );
+    if (!isServerFile) return {};
+    /** @param {any} node */
+    const reports = (node) =>
+      node.type === "ThrowStatement" ||
+      (node.type === "CallExpression" && REPORTERS.has(calleeName(node) ?? ""));
+    // A helper in this file that reports, such as a save's own failure mapper, reports for its caller.
+    const reportingHelpers = new Set(
+      body
+        .map((/** @type {any} */ s) => (s.type === "ExportNamedDeclaration" ? s.declaration : s))
+        .filter((/** @type {any} */ s) => s?.type === "FunctionDeclaration" && s.id)
+        .filter((/** @type {any} */ s) => contains(s.body, reports))
+        .map((/** @type {any} */ s) => s.id.name),
+    );
+    /** @param {any} handler */
+    const handles = (handler) =>
+      contains(
+        handler,
+        (node) =>
+          reports(node) ||
+          (node.type === "CallExpression" &&
+            node.callee.type === "Identifier" &&
+            reportingHelpers.has(node.callee.name)),
+      );
+    return {
+      CatchClause(node) {
+        if (!handles(node.body)) context.report({ node, messageId: "swallowed" });
+      },
+      CallExpression(node) {
+        const [handler] = node.arguments;
+        if (calleeName(node) === "catch" && isFunction(handler) && !handles(handler.body)) {
+          context.report({ node: handler, messageId: "swallowed" });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -560,5 +631,6 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "action-catch-reports": actionCatchReports,
   },
 };
