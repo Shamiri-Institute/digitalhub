@@ -23,7 +23,7 @@ The Shamiri Digital Hub is a comprehensive digital platform designed to manage y
 - **Framework**: [Next.js](https://nextjs.org/)
 - **Language**: TypeScript
 - **Database**: PostgreSQL
-- **Authentication**: [Better Auth](https://www.better-auth.com/) with Google OAuth
+- **Authentication**: [Better Auth](https://www.better-auth.com/)
 - **UI Components**: Base UI + TailwindCSS
 
 ## Open Science & Licensing
