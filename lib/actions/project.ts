@@ -10,10 +10,10 @@ import { projectsAdministeredBy } from "#/lib/auth/admin-access";
 
 export async function setActiveProject(
   projectId: string,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: true } | { success: false; message: string }> {
   const session = await getCurrentUserSession();
   if (!session?.user?.id) {
-    return { success: false, error: "Not authenticated" };
+    return { success: false, message: "Not authenticated" };
   }
 
   const [administeredProject] = await db
@@ -23,7 +23,7 @@ export async function setActiveProject(
       and(eq(project.id, projectId), inArray(project.id, projectsAdministeredBy(session.user.id))),
     );
   if (!administeredProject) {
-    return { success: false, error: "Project not found" };
+    return { success: false, message: "Project not found" };
   }
 
   await db.update(user).set({ activeProjectId: projectId }).where(eq(user.id, session.user.id));

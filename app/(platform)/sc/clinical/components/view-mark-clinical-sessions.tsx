@@ -75,7 +75,7 @@ export default function ViewMarkClinicalSessions({ currentcase }: { currentcase:
         toast({
           variant: "destructive",
           title: "Something went wrong",
-          description: response.error ?? "Failed to update session attendance",
+          description: response.message,
         });
         return;
       }

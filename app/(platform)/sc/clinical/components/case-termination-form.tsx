@@ -109,7 +109,7 @@ function CaseTerminationFields({
         });
       } else {
         toast({
-          title: "Something went wrong, please try again",
+          description: response.message,
           variant: "destructive",
         });
       }

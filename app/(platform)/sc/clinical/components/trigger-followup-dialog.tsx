@@ -49,7 +49,7 @@ function TriggerFollowupConfirm({ caseId, close }: { caseId: string; close: () =
           close();
         } else {
           toast({
-            title: "Failed to update case status",
+            description: response.message,
             variant: "destructive",
           });
         }

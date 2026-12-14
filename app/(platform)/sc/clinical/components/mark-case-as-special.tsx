@@ -81,7 +81,7 @@ function FlagCaseForm({
         } else {
           toast({
             variant: "destructive",
-            title: "Error flagging case for follow up. Please try again",
+            description: response.message,
           });
         }
       } catch {

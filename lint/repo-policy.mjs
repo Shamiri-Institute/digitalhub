@@ -545,6 +545,54 @@ const noCaughtErrorMessage = {
   },
 };
 
+/** @param {any} node */
+function failureObjectProblem(node) {
+  if (node?.type !== "ObjectExpression") return null;
+  let successFalse = false;
+  let hasMessage = false;
+  let errorProp = null;
+  for (const prop of node.properties) {
+    const key = propertyKey(prop);
+    if (key === "success" && prop.value?.type === "Literal" && prop.value.value === false) {
+      successFalse = true;
+    }
+    if (key === "message") hasMessage = true;
+    if (key === "error") errorProp = prop;
+  }
+  if (errorProp && (successFalse || !hasMessage)) return errorProp;
+  if (successFalse && !hasMessage) return node;
+  return null;
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const actionFailureMessage = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "A failed server action returns { success: false, message }, not an error field",
+    },
+    messages: {
+      shape:
+        "Return `actionFailure(error, \"...\")`. A failed action's text is `message`, which is the field the form reads. `reportUnexpected` alone drops an ActionError's text, and an `error` field is a second shape callers miss.",
+    },
+  },
+  create(context) {
+    /** @param {any} node */
+    function check(node) {
+      const problem = failureObjectProblem(node);
+      if (problem) context.report({ node: problem, messageId: "shape" });
+    }
+    return {
+      ReturnStatement(node) {
+        check(node.argument);
+      },
+      ArrowFunctionExpression(node) {
+        check(node.body);
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -560,5 +608,6 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "action-failure-message": actionFailureMessage,
   },
 };

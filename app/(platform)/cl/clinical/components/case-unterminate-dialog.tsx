@@ -56,7 +56,7 @@ function CaseUnterminateForm({ caseId, close }: { caseId: string; close: () => v
         close();
       } else {
         toast({
-          title: "Something went wrong, please try again",
+          description: response.message,
           variant: "destructive",
         });
       }

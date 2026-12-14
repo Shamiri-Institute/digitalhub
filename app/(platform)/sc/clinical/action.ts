@@ -29,7 +29,8 @@ import {
   student,
   supervisor,
 } from "#/db/schema";
-import { ActionError, reportUnexpected } from "#/lib/actions/action-error";
+import { ActionError, actionFailure, reportUnexpected } from "#/lib/actions/action-error";
+import type { ActionOutcome } from "#/types/actions.types";
 import { latestRisk } from "#/lib/actions/clinical/cases";
 import { objectId } from "#/lib/crypto";
 import { DISPLAY_DATE } from "#/lib/date-utils";
@@ -382,8 +383,7 @@ export async function referClinicalCaseToSupervisor(data: {
     refresh();
     return referred ? { success: true } : { success: false, message: TERMINATED_CASE_REFERRAL };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false };
+    return actionFailure(error, "Sorry, could not refer the case");
   }
 }
 
@@ -688,7 +688,7 @@ const asJson = (value: unknown) => value as JsonValue;
 
 export async function createTreatmentPlan(
   data: TreatmentPlanData & { role: "CLINICAL_LEAD" | "SUPERVISOR" },
-) {
+): Promise<ActionOutcome> {
   try {
     const { actor } = await requireCaseAccess(data.caseId);
 
@@ -717,8 +717,7 @@ export async function createTreatmentPlan(
     refresh();
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false };
+    return actionFailure(error, "Failed to create the treatment plan");
   }
 }
 
@@ -818,7 +817,7 @@ export async function terminateClinicalCase(data: {
   terminationReason: string;
   terminationReasonExplanation: string;
   sessionId: string;
-}) {
+}): Promise<ActionOutcome> {
   try {
     const { actor, caseSession } = await requireCaseSessionAccess(data.caseId, data.sessionId);
     if (caseSession.attendanceStatus !== true) {
@@ -860,12 +859,14 @@ export async function terminateClinicalCase(data: {
     refresh();
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false };
+    return actionFailure(error, "Failed to terminate the case");
   }
 }
 
-export async function unterminateClinicalCase(data: { caseId: string; reason: string }) {
+export async function unterminateClinicalCase(data: {
+  caseId: string;
+  reason: string;
+}): Promise<ActionOutcome> {
   try {
     const { actor } = await requireCaseAccess(data.caseId);
     if (actor.role !== ImplementerRole.CLINICAL_LEAD) {
@@ -915,8 +916,7 @@ export async function unterminateClinicalCase(data: { caseId: string; reason: st
     refresh();
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false };
+    return actionFailure(error, "Failed to reopen the case");
   }
 }
 
@@ -943,7 +943,7 @@ export async function createClinicalCaseNotes(data: {
   followUpPlan: "GROUP" | "INDIVIDUAL";
   followUpPlanExplanation: string;
   role: "CLINICAL_LEAD" | "SUPERVISOR";
-}) {
+}): Promise<ActionOutcome> {
   try {
     const { actor, clinicalCase, caseSession } = await requireCaseSessionAccess(
       data.caseId,
@@ -975,8 +975,7 @@ export async function createClinicalCaseNotes(data: {
     refresh();
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false };
+    return actionFailure(error, "Failed to save the case notes");
   }
 }
 
@@ -995,7 +994,10 @@ export async function updateClinicalCaseAttendance(data: {
       throw new ActionError("Follow-up sessions need a case in follow-up");
     }
     if (data.attendanceStatus && (await attendedSessionExists(data.caseId, data.session))) {
-      return { error: `${data.session} is already attended on this case` };
+      return {
+        success: false,
+        message: `${data.session} is already attended on this case`,
+      };
     }
 
     await db.insert(clinicalSessionAttendance).values({
@@ -1011,10 +1013,9 @@ export async function updateClinicalCaseAttendance(data: {
     return { success: true };
   } catch (error) {
     if (isUniqueViolation(error)) {
-      return { error: "This session is already marked for that date" };
+      return { success: false, message: "This session is already marked for that date" };
     }
-    reportUnexpected(error);
-    return { error: "Something went wrong" };
+    return actionFailure(error, "Something went wrong");
   }
 }
 
@@ -1050,8 +1051,7 @@ export async function referClinicalCaseToClinicalLead(data: {
     refresh();
     return referred ? { success: true } : { success: false, message: TERMINATED_CASE_REFERRAL };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false };
+    return actionFailure(error, "Sorry, could not refer the case");
   }
 }
 
@@ -1211,27 +1211,28 @@ async function answerReferral(caseId: string, decision: "Approved" | "Declined")
   refresh();
 }
 
-export async function acceptReferredClinicalCase(caseId: string) {
+export async function acceptReferredClinicalCase(caseId: string): Promise<ActionOutcome> {
   try {
     await answerReferral(caseId, "Approved");
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false, error: "Something went wrong" };
+    return actionFailure(error, "Something went wrong");
   }
 }
 
-export async function rejectReferredClinicalCase(caseId: string) {
+export async function rejectReferredClinicalCase(caseId: string): Promise<ActionOutcome> {
   try {
     await answerReferral(caseId, "Declined");
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false, error: "Something went wrong" };
+    return actionFailure(error, "Something went wrong");
   }
 }
 
-export async function flagClinicalCaseForFollowUp(data: { caseId: string; reason: string }) {
+export async function flagClinicalCaseForFollowUp(data: {
+  caseId: string;
+  reason: string;
+}): Promise<ActionOutcome> {
   try {
     await requireCaseAccess(data.caseId);
     requireUpdated(
@@ -1246,12 +1247,13 @@ export async function flagClinicalCaseForFollowUp(data: { caseId: string; reason
     refresh();
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false, error: "Something went wrong" };
+    return actionFailure(error, "Failed to flag the case for follow-up");
   }
 }
 
-export async function triggerCaseStatusToFollowup(data: { caseId: string }) {
+export async function triggerCaseStatusToFollowup(data: {
+  caseId: string;
+}): Promise<ActionOutcome> {
   try {
     await requireCaseAccess(data.caseId);
     const [movedToFollowUp] = await db
@@ -1271,7 +1273,6 @@ export async function triggerCaseStatusToFollowup(data: { caseId: string }) {
     refresh();
     return { success: true };
   } catch (error) {
-    reportUnexpected(error);
-    return { success: false };
+    return actionFailure(error, "Failed to move the case to follow-up");
   }
 }

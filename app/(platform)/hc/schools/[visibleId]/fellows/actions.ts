@@ -45,8 +45,6 @@ export async function assignFellowSupervisor({
       message: `Successfully assigned ${updated.fellowName} to ${supervisorInCoordinatorHub.supervisorName ?? "supervisor"}.`,
     };
   } catch (error: unknown) {
-    const { message } = actionFailure(error, "Something went wrong assigning a supervisor");
-    // The fellows table's select reads `error`, the assign dialog reads `message`.
-    return { success: false, message, error: message };
+    return actionFailure(error, "Something went wrong assigning a supervisor");
   }
 }

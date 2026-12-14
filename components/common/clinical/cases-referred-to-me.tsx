@@ -54,12 +54,11 @@ function ReferredCaseCard({ referredCase }: { referredCase: CaseReferredToMe }) 
           decision === "accept"
             ? await acceptReferredClinicalCase(referredCase.id)
             : await rejectReferredClinicalCase(referredCase.id);
-        const [done, doing] =
-          decision === "accept" ? ["accepted", "accepting"] : ["rejected", "rejecting"];
+        const done = decision === "accept" ? "accepted" : "rejected";
         toast(
           response.success
             ? { variant: "default", title: `Referred case ${done}` }
-            : { variant: "destructive", title: `Error ${doing} referred case. Please try again` },
+            : { variant: "destructive", description: response.message },
         );
       }),
     );

@@ -45,7 +45,7 @@ export function ProjectSwitcher({
     try {
       const result = await setActiveProject(project.id);
       if (!result.success) {
-        toast({ variant: "destructive", description: result.error ?? "Could not switch project." });
+        toast({ variant: "destructive", description: result.message });
         return;
       }
       // A hub belongs to one project, so its page is not found in the new one.

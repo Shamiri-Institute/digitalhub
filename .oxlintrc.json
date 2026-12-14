@@ -123,6 +123,18 @@
       }
     },
     {
+      "files": [
+        "app/**/action.ts",
+        "app/**/actions.ts",
+        "components/**/action.ts",
+        "components/**/actions.ts",
+        "lib/actions/**"
+      ],
+      "rules": {
+        "repo-policy/action-failure-message": "error"
+      }
+    },
+    {
       "files": ["app/**", "components/**"],
       "rules": {
         "eslint/no-console": ["error", { "allow": ["error", "warn"] }]

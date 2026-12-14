@@ -197,6 +197,30 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   ],
 });
 
+tester.run("repo-policy/action-failure-message", plugin.rules["action-failure-message"], {
+  valid: [
+    'try { await save(); } catch (error) { return actionFailure(error, "Sorry, could not refer the case"); }',
+    'try { await save(); } catch (error) { return { success: false, message: "Failed to update attendance" }; }',
+    'return { success: true, message: "Clinical case created successfully" };',
+  ],
+  invalid: [
+    {
+      // sc/clinical/action.ts in 29956e58 (#1149): reportUnexpected was added beside a failure with no message.
+      code: "try { await save(); } catch (error) { reportUnexpected(error); return { success: false }; }",
+      errors: [{ messageId: "shape" }],
+    },
+    {
+      // fellows/actions.ts in 29956e58 (#1149) copied the message onto `error` so one caller could keep reading it.
+      code: 'const { message } = actionFailure(error, "Something went wrong assigning a supervisor"); return { success: false, message, error: message };',
+      errors: [{ messageId: "shape" }],
+    },
+    {
+      code: 'return { error: "Something went wrong" };',
+      errors: [{ messageId: "shape" }],
+    },
+  ],
+});
+
 tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
   valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
   invalid: [

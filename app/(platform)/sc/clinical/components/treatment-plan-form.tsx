@@ -134,7 +134,7 @@ function TreatmentPlanFields({
         });
       } else {
         toast({
-          title: "Something went wrong, please try again",
+          description: responese.message,
           variant: "destructive",
         });
       }

@@ -35,7 +35,7 @@ export default function AssignFellowSupervisorSelect({
         toast(
           result.success
             ? { description: result.message }
-            : { variant: "destructive", description: result.error },
+            : { variant: "destructive", description: result.message },
         );
       });
     });
