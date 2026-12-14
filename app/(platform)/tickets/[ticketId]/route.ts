@@ -3,10 +3,9 @@ import { redirect } from "next/navigation";
 import { getCurrentUserSession } from "#/app/auth";
 import { roleHome } from "#/lib/auth/role-home";
 
-// Email links name no role, since a reader may hold several: open the ticket in the one they are
-// signed in as. The ticket page marks its notifications read.
-// shortcut: tickets record no role, so a reader with several memberships may land in the wrong one;
-// store the recipient's membership on the notification and switch to it here if that bites.
+// Notification links name no role, since a reader may hold several: open the ticket in the one they
+// are signed in as. Anyone on the ticket can read it in any role, but someone with several roles
+// may need to switch to act on it. The ticket page marks its notifications read.
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ ticketId: string }> },
