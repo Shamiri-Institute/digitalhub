@@ -134,7 +134,8 @@
         "repo-policy/no-fixed-time-zone": "error",
         "repo-policy/action-refreshes": "error",
         "repo-policy/design-tokens": "error",
-        "repo-policy/no-static-inline-style": "error"
+        "repo-policy/no-static-inline-style": "error",
+        "repo-policy/lazy-recharts": "error"
       }
     },
     {
@@ -189,6 +190,12 @@
       "rules": {
         "typescript/no-unsafe-return": "off",
         "typescript/no-unsafe-argument": "off"
+      }
+    },
+    {
+      "files": ["lint/repo-policy.mjs"],
+      "rules": {
+        "typescript/no-unsafe-call": "off"
       }
     }
   ],

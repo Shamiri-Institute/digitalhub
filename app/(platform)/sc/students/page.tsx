@@ -3,9 +3,11 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { redirect } from "next/navigation";
 
 import { currentSupervisor } from "#/app/auth";
-import HubStudentClinicalDataCharts from "#/components/charts/student-clinical-charts";
-import HubStudentDemographicsCharts from "#/components/charts/student-demographics-charts";
-import HubStudentsDetailsCharts from "#/components/charts/students-charts";
+import {
+  LazyStudentClinicalCharts as HubStudentClinicalDataCharts,
+  LazyStudentDemographicsCharts as HubStudentDemographicsCharts,
+  LazyStudentsDetailsCharts as HubStudentsDetailsCharts,
+} from "#/components/charts/lazy-student-charts";
 import StudentsStats from "#/components/students-stats";
 import { db } from "#/db/client";
 import {

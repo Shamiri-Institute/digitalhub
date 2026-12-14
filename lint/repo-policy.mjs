@@ -1,6 +1,9 @@
 // oxlint JS plugin: repository conventions that used to live as prose in AGENTS.md.
 // Each message says what to do instead, so the rule carries its own guidance.
 
+import * as fs from "node:fs";
+import * as path from "node:path";
+
 /** @param {any} node */
 function calleeName(node) {
   const callee = node?.callee;
@@ -545,6 +548,110 @@ const noCaughtErrorMessage = {
   },
 };
 
+const RECHARTS_IMPORT = /(?:from\s+|import\s*\(\s*|import\s+)["']recharts["']/;
+const rechartsModuleCache = new Map();
+let repoRootCache = null;
+
+function repoRoot() {
+  if (repoRootCache) return repoRootCache;
+  let dir = process.cwd();
+  for (let i = 0; i < 8; i++) {
+    if (fs.existsSync(path.join(dir, "pnpm-lock.yaml")) && fs.existsSync(path.join(dir, "lint"))) {
+      repoRootCache = dir;
+      return dir;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  repoRootCache = process.cwd();
+  return repoRootCache;
+}
+
+/** @param {string} source @param {string} filename */
+function resolveLocalModule(source, filename) {
+  if (source === "recharts" || source.startsWith("recharts/")) return null;
+  const root = repoRoot();
+  let base = null;
+  if (source.startsWith("#/")) base = path.join(root, source.slice(2));
+  else if (source.startsWith(".")) {
+    const from =
+      filename && !filename.startsWith("<") ? path.dirname(path.resolve(filename)) : root;
+    base = path.resolve(from, source);
+  }
+  if (!base) return null;
+  const resolved = [base, `${base}.tsx`, `${base}.ts`, `${base}.jsx`, `${base}.js`].find(
+    (candidate) => {
+      try {
+        return fs.statSync(candidate).isFile();
+      } catch {
+        return false;
+      }
+    },
+  );
+  if (!resolved) return null;
+  const relative = path.relative(root, resolved);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) return null;
+  return resolved;
+}
+
+/** @param {string} file */
+function moduleImportsRecharts(file) {
+  const cached = rechartsModuleCache.get(file);
+  if (cached !== undefined) return cached;
+  let text = "";
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    rechartsModuleCache.set(file, false);
+    return false;
+  }
+  const hit = RECHARTS_IMPORT.test(text);
+  rechartsModuleCache.set(file, hit);
+  return hit;
+}
+
+/** @param {any} node */
+function isTypeOnly(node) {
+  if (node.importKind === "type" || node.exportKind === "type") return true;
+  const specs = node.specifiers;
+  if (!Array.isArray(specs) || specs.length === 0) return false;
+  for (const spec of specs) {
+    if (spec.importKind !== "type" && spec.exportKind !== "type") return false;
+  }
+  return true;
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const lazyRecharts = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "A static import of a Recharts module puts Recharts in the page bundle",
+    },
+    messages: {
+      eager:
+        'Load this with `next/dynamic(() => import("..."), { ssr: false })` from a lazy wrapper, the way `components/charts/lazy-student-charts.tsx` does. A static import pulls recharts into the page bundle.',
+    },
+  },
+  create(context) {
+    /** @param {any} node */
+    function check(node) {
+      const source = node.source?.value;
+      if (typeof source !== "string" || isTypeOnly(node)) return;
+      const resolved = resolveLocalModule(source, context.filename);
+      if (resolved && moduleImportsRecharts(resolved)) {
+        context.report({ node: node.source ?? node, messageId: "eager" });
+      }
+    }
+    return {
+      ImportDeclaration: check,
+      ExportNamedDeclaration: check,
+      ExportAllDeclaration: check,
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -560,5 +667,6 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "lazy-recharts": lazyRecharts,
   },
 };

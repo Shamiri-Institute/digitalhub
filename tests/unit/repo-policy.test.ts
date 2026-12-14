@@ -197,6 +197,37 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   ],
 });
 
+tester.run("repo-policy/lazy-recharts", plugin.rules["lazy-recharts"], {
+  valid: [
+    {
+      code: 'import dynamic from "next/dynamic";\nconst Chart = dynamic(() => import("#/components/charts/students-charts"), { ssr: false });',
+      ...tsx,
+    },
+    {
+      code: 'import type HubStudentsDetailsCharts from "#/components/charts/students-charts";',
+      ...tsx,
+    },
+    {
+      code: 'import { LazyStudentsDetailsCharts } from "#/components/charts/lazy-student-charts";',
+      ...tsx,
+    },
+    { code: 'import { BarChart } from "recharts";', ...tsx },
+  ],
+  invalid: [
+    {
+      // app/(platform)/hc/students/page.tsx before 48c6c3ac (#1159). sc/students and the admin hub students page still do this.
+      code: 'import HubStudentsDetailsCharts from "#/components/charts/students-charts";',
+      ...tsx,
+      errors: [{ messageId: "eager" }],
+    },
+    {
+      code: 'export { default } from "#/components/charts/student-clinical-charts";',
+      ...tsx,
+      errors: [{ messageId: "eager" }],
+    },
+  ],
+});
+
 tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
   valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
   invalid: [
