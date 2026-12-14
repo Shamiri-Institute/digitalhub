@@ -236,6 +236,51 @@ tester.run("repo-policy/action-catch-reports", plugin.rules["action-catch-report
   ],
 });
 
+tester.run("repo-policy/no-copy-on-append", plugin.rules["no-copy-on-append"], {
+  valid: [
+    "for (const student of students) { const list = byGroup.get(id); if (list) list.push(student); else byGroup.set(id, [student]); }",
+    "for (const student of students) { byGroup.set(id, [...other.get(id), student]); }",
+    "for (const student of students) { byGroup.set(nextId, [...(byGroup.get(prevId) ?? []), student]); }",
+    "const next = new Map(prev); next.set(id, [...(next.get(id) ?? []), item]);",
+  ],
+  invalid: [
+    {
+      // components/common/student/student-attendance.tsx before 93a80166 (#1158).
+      code: 'for (const student of students) { const groupId = student.assignedGroupId ?? ""; byGroup.set(groupId, [...(byGroup.get(groupId) ?? []), student]); }',
+      errors: [{ messageId: "copy" }],
+    },
+    {
+      code: "items.forEach((item) => state.groups.set(k, [...(state.groups.get(k) || []), item]));",
+      errors: 1,
+    },
+  ],
+});
+
+tester.run("repo-policy/no-date-string-parse", plugin.rules["no-date-string-parse"], {
+  valid: [
+    "new Date(`${value}T00:00:00Z`);",
+    'new Date("2026-12-10");',
+    'new Date("2026-12-10T09:00:00+03:00");',
+    'Date.parse("2026-12-10");',
+    'new Date(day + "T09:00:00");',
+    "new Date(day + `T09:00:00`);",
+    "new Date(row.createdAt);",
+    "new Date(2026, 11, 10);",
+  ],
+  invalid: [
+    {
+      // schedule-new-session-form.tsx and reschedule-session.tsx before f30070dc (#1153).
+      code: 'const combinedDateTime = new Date(`${format(new Date(data.sessionDate), "yyyy-MM-dd")}T${new Date(`1970-01-01 ${data.sessionStartTime}`).toTimeString().slice(0, 5)}:00`);',
+      errors: [{ messageId: "parse" }],
+    },
+    { code: 'new Date("12/10/2026");', errors: 1 },
+    { code: "new Date(`12-10-2026`);", errors: 1 },
+    { code: 'Date.parse(day + " " + time);', errors: 1 },
+    { code: "new Date(day + ` ${time}`);", errors: 1 },
+    { code: "new Date(`${day}T9:00AM`);", errors: 1 },
+  ],
+});
+
 tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
   valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
   invalid: [

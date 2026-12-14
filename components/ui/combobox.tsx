@@ -34,7 +34,11 @@ export function Combobox({
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const groups = new Map<string | undefined, typeof items>();
-  for (const item of items) groups.set(item.group, [...(groups.get(item.group) ?? []), item]);
+  for (const item of items) {
+    const groupItems = groups.get(item.group);
+    if (groupItems) groupItems.push(item);
+    else groups.set(item.group, [item]);
+  }
 
   return (
     <div className={cn("rounded-md border border-input bg-white px-1.5 py-0", className)}>

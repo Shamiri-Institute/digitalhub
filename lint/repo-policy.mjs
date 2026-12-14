@@ -683,6 +683,155 @@ const actionCatchReports = {
   },
 };
 
+const ITERATORS = new Set(["forEach", "map", "reduce", "reduceRight", "flatMap"]);
+
+/** @param {any} node */
+function inLoop(node) {
+  for (let up = node.parent; up; up = up.parent) {
+    if (
+      up.type === "ForStatement" ||
+      up.type === "ForOfStatement" ||
+      up.type === "ForInStatement" ||
+      up.type === "WhileStatement" ||
+      up.type === "DoWhileStatement"
+    ) {
+      return true;
+    }
+    if (isFunction(up)) {
+      const call = up.parent;
+      return (
+        call?.type === "CallExpression" &&
+        call.arguments[0] === up &&
+        ITERATORS.has(calleeName(call) ?? "")
+      );
+    }
+    if (up.type === "FunctionDeclaration") return false;
+  }
+  return false;
+}
+
+/** @param {any} node */
+function unwrapFallback(node) {
+  if (
+    node?.type === "ParenthesizedExpression" ||
+    node?.type === "TSAsExpression" ||
+    node?.type === "TSNonNullExpression" ||
+    node?.type === "TSSatisfiesExpression"
+  ) {
+    return unwrapFallback(node.expression);
+  }
+  if (node?.type === "LogicalExpression" && (node.operator === "??" || node.operator === "||")) {
+    return unwrapFallback(node.left);
+  }
+  return node;
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noCopyOnAppend = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Grouping appends to the existing list instead of copying it" },
+    messages: {
+      copy: "`{{map}}.set(key, [...{{map}}.get(key), item])` copies the whole list for every item, so grouping n items is O(n²). Push onto the list: `const list = {{map}}.get(key); if (list) list.push(item); else {{map}}.set(key, [item]);`. Not Map.groupBy in client code: it needs Safari 17.4 or Chrome 117.",
+    },
+  },
+  create(context) {
+    const text = (/** @type {any} */ node) => context.sourceCode.getText(node);
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== "MemberExpression" || calleeName(node) !== "set") return;
+        const [key, value] = node.arguments;
+        if (!key || value?.type !== "ArrayExpression" || !inLoop(node)) return;
+        const map = text(callee.object);
+        const keyText = text(key);
+        const copiesOwnList = value.elements.some((element) => {
+          if (element?.type !== "SpreadElement") return false;
+          const read = unwrapFallback(element.argument);
+          return (
+            read?.type === "CallExpression" &&
+            read.callee.type === "MemberExpression" &&
+            calleeName(read) === "get" &&
+            text(read.callee.object) === map &&
+            Boolean(read.arguments[0]) &&
+            text(read.arguments[0]) === keyText
+          );
+        });
+        if (copiesOwnList) context.report({ node, messageId: "copy", data: { map } });
+      },
+    };
+  },
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+// Text around a template's values that no ISO 8601 string holds: a space, a slash, AM or PM.
+const NON_ISO_TEXT = /[ /]|[AaPp][Mm]/;
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noDateStringParse = {
+  meta: {
+    type: "problem",
+    docs: { description: "A date string is parsed by a format, not by the browser's Date parser" },
+    messages: {
+      parse:
+        'Browsers agree only on ISO 8601 strings: Safari reads `new Date("1970-01-01 9:00 AM")` as Invalid Date. Use date-fns `parse(value, "h:mm a", referenceDate)`, or build an ISO string such as `${day}T09:00:00`.',
+    },
+  },
+  create(context) {
+    /** @param {any} node @returns {boolean} */
+    const hasNonIsoFragment = (node) => {
+      if (node?.type === "Literal") {
+        return typeof node.value === "string" && NON_ISO_TEXT.test(node.value);
+      }
+      if (node?.type === "TemplateLiteral") {
+        /** @type {{ value: { cooked?: string } }[]} */
+        const quasis = node.quasis;
+        return quasis.some((q) => NON_ISO_TEXT.test(q.value.cooked ?? ""));
+      }
+      if (node?.type === "BinaryExpression" && node.operator === "+") {
+        return hasNonIsoFragment(node.left) || hasNonIsoFragment(node.right);
+      }
+      return false;
+    };
+    /** @param {any} arg */
+    const isNonIso = (arg) => {
+      if (arg?.type === "Literal") {
+        return typeof arg.value === "string" && !ISO_DATE.test(arg.value);
+      }
+      if (arg?.type === "TemplateLiteral") {
+        /** @type {{ value: { cooked?: string } }[]} */
+        const quasis = arg.quasis;
+        if (arg.expressions.length === 0) return !ISO_DATE.test(quasis[0]?.value.cooked ?? "");
+        return quasis.some((q) => NON_ISO_TEXT.test(q.value.cooked ?? ""));
+      }
+      if (arg?.type === "BinaryExpression" && arg.operator === "+") {
+        return hasNonIsoFragment(arg);
+      }
+      return false;
+    };
+    return {
+      NewExpression(node) {
+        if (node.callee.type === "Identifier" && node.callee.name === "Date") {
+          if (isNonIso(node.arguments[0])) context.report({ node, messageId: "parse" });
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type === "MemberExpression" &&
+          !callee.computed &&
+          callee.object.type === "Identifier" &&
+          callee.object.name === "Date" &&
+          calleeName(node) === "parse" &&
+          isNonIso(node.arguments[0])
+        ) {
+          context.report({ node, messageId: "parse" });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "repo-policy", version: "1.0.0" },
   rules: {
@@ -699,5 +848,7 @@ export default {
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
     "action-catch-reports": actionCatchReports,
+    "no-copy-on-append": noCopyOnAppend,
+    "no-date-string-parse": noDateStringParse,
   },
 };

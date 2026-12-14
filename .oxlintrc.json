@@ -113,7 +113,9 @@
     "repo-policy/query-callback-table": "error",
     "repo-policy/no-revalidate-path": "error",
     "repo-policy/no-ts-suppress": "error",
-    "repo-policy/action-catch-reports": "error"
+    "repo-policy/action-catch-reports": "error",
+    "repo-policy/no-copy-on-append": "error",
+    "oxc/no-accumulating-spread": "error"
   },
   "ignorePatterns": [".next", "node_modules", "playwright-report", ".artifacts"],
   "overrides": [
@@ -135,7 +137,8 @@
         "repo-policy/no-fixed-time-zone": "error",
         "repo-policy/action-refreshes": "error",
         "repo-policy/design-tokens": "error",
-        "repo-policy/no-static-inline-style": "error"
+        "repo-policy/no-static-inline-style": "error",
+        "repo-policy/no-date-string-parse": "error"
       }
     },
     {

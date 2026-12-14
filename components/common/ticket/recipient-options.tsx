@@ -23,7 +23,9 @@ export function RecipientOptions({ people }: { people: TicketPerson[] }) {
   const groups = new Map<string, TicketPerson[]>();
   for (const person of people) {
     const label = groupLabel(person);
-    groups.set(label, [...(groups.get(label) ?? []), person]);
+    const members = groups.get(label);
+    if (members) members.push(person);
+    else groups.set(label, [person]);
   }
   // A lone heading names nothing the field doesn't, so one group is a plain list.
   if (groups.size === 1) {
