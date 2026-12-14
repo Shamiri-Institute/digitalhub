@@ -547,7 +547,7 @@ const noCaughtErrorMessage = {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 // Text around a template's values that no ISO 8601 string holds: a space, a slash, AM or PM.
-const NON_ISO_TEXT = /[ /]|\b[AaPp][Mm]\b/;
+const NON_ISO_TEXT = /[ /]|[AaPp][Mm]/;
 
 /** @type {import("oxlint/plugins-dev").Rule} */
 const noDateStringParse = {
@@ -560,23 +560,34 @@ const noDateStringParse = {
     },
   },
   create(context) {
+    /** @param {any} node @returns {boolean} */
+    const hasNonIsoFragment = (node) => {
+      if (node?.type === "Literal") {
+        return typeof node.value === "string" && NON_ISO_TEXT.test(node.value);
+      }
+      if (node?.type === "TemplateLiteral") {
+        /** @type {{ value: { cooked?: string } }[]} */
+        const quasis = node.quasis;
+        return quasis.some((q) => NON_ISO_TEXT.test(q.value.cooked ?? ""));
+      }
+      if (node?.type === "BinaryExpression" && node.operator === "+") {
+        return hasNonIsoFragment(node.left) || hasNonIsoFragment(node.right);
+      }
+      return false;
+    };
     /** @param {any} arg */
     const isNonIso = (arg) => {
-      if (arg?.type === "Literal")
+      if (arg?.type === "Literal") {
         return typeof arg.value === "string" && !ISO_DATE.test(arg.value);
+      }
       if (arg?.type === "TemplateLiteral") {
         /** @type {{ value: { cooked?: string } }[]} */
         const quasis = arg.quasis;
+        if (arg.expressions.length === 0) return !ISO_DATE.test(quasis[0]?.value.cooked ?? "");
         return quasis.some((q) => NON_ISO_TEXT.test(q.value.cooked ?? ""));
       }
       if (arg?.type === "BinaryExpression" && arg.operator === "+") {
-        return [arg.left, arg.right].some(
-          (side) =>
-            (side.type === "Literal" &&
-              typeof side.value === "string" &&
-              NON_ISO_TEXT.test(side.value)) ||
-            isNonIso(side.type === "BinaryExpression" ? side : null),
-        );
+        return hasNonIsoFragment(arg);
       }
       return false;
     };
@@ -590,6 +601,7 @@ const noDateStringParse = {
         const { callee } = node;
         if (
           callee.type === "MemberExpression" &&
+          !callee.computed &&
           callee.object.type === "Identifier" &&
           callee.object.name === "Date" &&
           calleeName(node) === "parse" &&

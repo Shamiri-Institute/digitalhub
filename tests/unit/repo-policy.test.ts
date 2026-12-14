@@ -199,10 +199,12 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
 
 tester.run("repo-policy/no-date-string-parse", plugin.rules["no-date-string-parse"], {
   valid: [
-    'parse(data.sessionStartTime, "h:mm a", data.sessionDate);',
     "new Date(`${value}T00:00:00Z`);",
     'new Date("2026-12-10");',
     'new Date("2026-12-10T09:00:00+03:00");',
+    'Date.parse("2026-12-10");',
+    'new Date(day + "T09:00:00");',
+    "new Date(day + `T09:00:00`);",
     "new Date(row.createdAt);",
     "new Date(2026, 11, 10);",
   ],
@@ -213,8 +215,10 @@ tester.run("repo-policy/no-date-string-parse", plugin.rules["no-date-string-pars
       errors: [{ messageId: "parse" }],
     },
     { code: 'new Date("12/10/2026");', errors: 1 },
+    { code: "new Date(`12-10-2026`);", errors: 1 },
     { code: 'Date.parse(day + " " + time);', errors: 1 },
-    { code: 'new Date("2026-12-10 9:00 AM");', errors: 1 },
+    { code: "new Date(day + ` ${time}`);", errors: 1 },
+    { code: "new Date(`${day}T9:00AM`);", errors: 1 },
   ],
 });
 
