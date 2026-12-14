@@ -545,6 +545,86 @@ const noCaughtErrorMessage = {
   },
 };
 
+const ITERATORS = new Set(["forEach", "map", "reduce", "reduceRight", "flatMap"]);
+
+/** @param {any} node */
+function inLoop(node) {
+  for (let up = node.parent; up; up = up.parent) {
+    if (
+      up.type === "ForStatement" ||
+      up.type === "ForOfStatement" ||
+      up.type === "ForInStatement" ||
+      up.type === "WhileStatement" ||
+      up.type === "DoWhileStatement"
+    ) {
+      return true;
+    }
+    if (isFunction(up)) {
+      const call = up.parent;
+      return (
+        call?.type === "CallExpression" &&
+        call.arguments[0] === up &&
+        ITERATORS.has(calleeName(call) ?? "")
+      );
+    }
+    if (up.type === "FunctionDeclaration") return false;
+  }
+  return false;
+}
+
+/** @param {any} node */
+function unwrapFallback(node) {
+  if (
+    node?.type === "ParenthesizedExpression" ||
+    node?.type === "TSAsExpression" ||
+    node?.type === "TSNonNullExpression" ||
+    node?.type === "TSSatisfiesExpression"
+  ) {
+    return unwrapFallback(node.expression);
+  }
+  if (node?.type === "LogicalExpression" && (node.operator === "??" || node.operator === "||")) {
+    return unwrapFallback(node.left);
+  }
+  return node;
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const noCopyOnAppend = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Grouping appends to the existing list instead of copying it" },
+    messages: {
+      copy: "`{{map}}.set(key, [...{{map}}.get(key), item])` copies the whole list for every item, so grouping n items is O(n²). Push onto the list: `const list = {{map}}.get(key); if (list) list.push(item); else {{map}}.set(key, [item]);`. Not Map.groupBy in client code: it needs Safari 17.4 or Chrome 117.",
+    },
+  },
+  create(context) {
+    const text = (/** @type {any} */ node) => context.sourceCode.getText(node);
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== "MemberExpression" || calleeName(node) !== "set") return;
+        const [key, value] = node.arguments;
+        if (!key || value?.type !== "ArrayExpression" || !inLoop(node)) return;
+        const map = text(callee.object);
+        const keyText = text(key);
+        const copiesOwnList = value.elements.some((element) => {
+          if (element?.type !== "SpreadElement") return false;
+          const read = unwrapFallback(element.argument);
+          return (
+            read?.type === "CallExpression" &&
+            read.callee.type === "MemberExpression" &&
+            calleeName(read) === "get" &&
+            text(read.callee.object) === map &&
+            Boolean(read.arguments[0]) &&
+            text(read.arguments[0]) === keyText
+          );
+        });
+        if (copiesOwnList) context.report({ node, messageId: "copy", data: { map } });
+      },
+    };
+  },
+};
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 // Text around a template's values that no ISO 8601 string holds: a space, a slash, AM or PM.
 const NON_ISO_TEXT = /[ /]|[AaPp][Mm]/;
@@ -629,6 +709,7 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "no-copy-on-append": noCopyOnAppend,
     "no-date-string-parse": noDateStringParse,
   },
 };

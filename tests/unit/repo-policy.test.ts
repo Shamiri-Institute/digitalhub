@@ -197,6 +197,26 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   ],
 });
 
+tester.run("repo-policy/no-copy-on-append", plugin.rules["no-copy-on-append"], {
+  valid: [
+    "for (const student of students) { const list = byGroup.get(id); if (list) list.push(student); else byGroup.set(id, [student]); }",
+    "for (const student of students) { byGroup.set(id, [...other.get(id), student]); }",
+    "for (const student of students) { byGroup.set(nextId, [...(byGroup.get(prevId) ?? []), student]); }",
+    "const next = new Map(prev); next.set(id, [...(next.get(id) ?? []), item]);",
+  ],
+  invalid: [
+    {
+      // components/common/student/student-attendance.tsx before 93a80166 (#1158).
+      code: 'for (const student of students) { const groupId = student.assignedGroupId ?? ""; byGroup.set(groupId, [...(byGroup.get(groupId) ?? []), student]); }',
+      errors: [{ messageId: "copy" }],
+    },
+    {
+      code: "items.forEach((item) => state.groups.set(k, [...(state.groups.get(k) || []), item]));",
+      errors: 1,
+    },
+  ],
+});
+
 tester.run("repo-policy/no-date-string-parse", plugin.rules["no-date-string-parse"], {
   valid: [
     "new Date(`${value}T00:00:00Z`);",
