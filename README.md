@@ -1,4 +1,4 @@
-[![E2E Tests](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/e2e.yml/badge.svg)](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/e2e.yml)
+[![CI](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Version](https://img.shields.io/github/package-json/v/Shamiri-Institute/digitalhub?color=blue)](https://github.com/Shamiri-Institute/digitalhub/releases)
 
@@ -23,7 +23,7 @@ The Shamiri Digital Hub is a comprehensive digital platform designed to manage y
 - **Framework**: [Next.js](https://nextjs.org/)
 - **Language**: TypeScript
 - **Database**: PostgreSQL
-- **Authentication**: NextAuth.js with Google OAuth
+- **Authentication**: [Better Auth](https://www.better-auth.com/)
 - **UI Components**: Base UI + TailwindCSS
 
 ## Open Science & Licensing
