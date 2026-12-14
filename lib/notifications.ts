@@ -14,8 +14,7 @@ import { env } from "#/env";
 import { captureHandledError } from "#/lib/capture-error";
 import { constants } from "#/lib/constants";
 import { canViewTicket } from "#/lib/ticket-access";
-import { NOTIFICATION_TYPES } from "#/lib/notification-display";
-import { renderTicketEmail } from "#/lib/ticket-email";
+import { renderTicketEmail, TICKET_EMAIL } from "#/lib/ticket-email";
 import { getUserNamesAndRolesById } from "#/lib/ticket-people";
 
 const LISTED_NOTIFICATIONS = 20;
@@ -28,10 +27,11 @@ type TicketNotification = {
 };
 
 export async function notifyTicket({
+  ticketId,
+  type,
+  actorId,
   recipientIds,
-  ...notification
 }: TicketNotification & { recipientIds: (string | null | undefined)[] }) {
-  const { ticketId, type, actorId } = notification;
   const recipients = [...new Set(recipientIds)].filter(
     (id): id is string => !!id && id !== actorId,
   );
@@ -41,9 +41,11 @@ export async function notifyTicket({
       .insert(notifications)
       .values(recipients.map((recipientId) => ({ recipientId, type, ticketId, actorId })));
     const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = env;
-    if (apiKey && from && !NOTIFICATION_TYPES[type].inAppOnly) {
+    if (apiKey && from && !TICKET_EMAIL[type].inAppOnly) {
       // Throws outside a request scope, such as in a script.
-      after(() => emailTicketNotification({ apiKey, from }, notification, recipients));
+      after(() =>
+        emailTicketNotification({ apiKey, from }, { ticketId, type, actorId }, recipients),
+      );
     }
   } catch (error) {
     reportFailure("Ticket notifications failed", error, { ticketId, type });
@@ -93,7 +95,8 @@ async function emailTicketNotification(
           const response = await sendEmail(apiKey, { from, to: email, subject, html, text });
           if (!response.ok) {
             const message = `Resend refused a ticket email (${response.status})`;
-            // The body can repeat the recipient's address, so it stays out of Sentry.
+            // Not reportFailure: the body helps in the logs but can repeat the recipient's address,
+            // so it stays out of Sentry.
             console.error(message, await response.text());
             captureHandledError(new Error(message), "ticket-notifications", {
               extra: { ticketId },

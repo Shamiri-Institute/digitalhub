@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderTicketEmail } from "#/lib/ticket-email";
+import { renderTicketEmail, TICKET_EMAIL } from "#/lib/ticket-email";
 
 const ticket = {
   visibleId: 142,
@@ -61,5 +61,14 @@ describe("renderTicketEmail", () => {
     });
     expect(html).toContain("A ticket was escalated to you");
     expect(html).not.toContain("Raised by");
+  });
+});
+
+describe("TICKET_EMAIL", () => {
+  it("emails every type but work started and priority changes", () => {
+    const inAppOnly = Object.entries(TICKET_EMAIL)
+      .filter(([, email]) => email.inAppOnly)
+      .map(([type]) => type);
+    expect(inAppOnly.toSorted()).toEqual(["TICKET_PRIORITY_CHANGED", "TICKET_STARTED"]);
   });
 });

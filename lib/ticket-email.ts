@@ -3,8 +3,49 @@
 // web fonts; elsewhere both fall back to Arial.
 
 import type { NotificationType, TicketPriorityLevel } from "#/db/enums";
-import { NOTIFICATION_TYPES } from "#/lib/notification-display";
 import { sentenceLabel } from "#/lib/utils";
+
+const WHY_HOLDER = "You got this because the ticket is now yours.";
+
+/** What the email says about each type. The panel's view is in lib/notification-display.ts. */
+export const TICKET_EMAIL: Record<
+  NotificationType,
+  {
+    /** Follows the ticket's subject: "Laptop won't start was escalated to you". */
+    text: string;
+    /** What the actor did, said to the reader. */
+    headline?: string;
+    /** Why the reader got the email; WHY_HOLDER when absent. */
+    why?: string;
+    /** Progress the creator may like to see, but not worth an email. */
+    inAppOnly?: boolean;
+  }
+> = {
+  TICKET_ASSIGNED: { text: "was assigned to you", headline: "sent you a new ticket" },
+  TICKET_ESCALATED: { text: "was escalated to you", headline: "escalated a ticket to you" },
+  TICKET_REASSIGNED: { text: "was reassigned to you", headline: "reassigned a ticket to you" },
+  TICKET_REOPENED: {
+    text: "was reopened and sent to you",
+    headline: "reopened a ticket and sent it to you",
+  },
+  TICKET_RESOLVED: {
+    text: "was resolved",
+    headline: "resolved your ticket",
+    why: "You got this because you raised this ticket.",
+  },
+  TICKET_CANCELLED: {
+    text: "was cancelled",
+    headline: "cancelled a ticket you hold",
+    why: "You got this because you held this ticket.",
+  },
+  TICKET_COMMENTED: {
+    text: "has a new comment",
+    headline: "commented on a ticket",
+    why: "You got this because you raised or hold this ticket.",
+  },
+  TICKET_STARTED: { text: "was started", inAppOnly: true },
+  TICKET_PRIORITY_CHANGED: { text: "had its priority changed", inAppOnly: true },
+};
 
 export type TicketEmailInput = {
   type: NotificationType;
@@ -18,8 +59,6 @@ export type TicketEmailInput = {
   };
   link: string;
 };
-
-const WHY_HOLDER = "You got this because the ticket is now yours.";
 
 const PRIORITY_COLOUR: Partial<Record<TicketPriorityLevel, string>> = {
   HIGH: "#a35700",
@@ -41,7 +80,7 @@ function escape(text: string) {
 }
 
 export function renderTicketEmail({ type, actorName, ticket, link }: TicketEmailInput) {
-  const { text: done, headline: did, why: reason = WHY_HOLDER } = NOTIFICATION_TYPES[type];
+  const { text: done, headline: did, why: reason = WHY_HOLDER } = TICKET_EMAIL[type];
   const subject = `Ticket #${ticket.visibleId}: ${ticket.subject} ${done}`;
   const headline = actorName && did ? `${actorName} ${did}` : `A ticket ${done}`;
   const why = `${reason} Reply on the ticket, not to this email.`;
