@@ -78,6 +78,8 @@ const triageTab: RoleTab = { segment: "triage", label: "Triage", icon: ShieldAle
 const ticketsTab: RoleTab = { segment: "tickets", label: "Tickets", icon: Ticket };
 const surveysTab: RoleTab = { segment: "surveys", label: "Surveys", icon: ClipboardList };
 
+const UNREAD_CHECK_MS = 60_000;
+
 function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
   switch (mainRoute) {
     case "admin":
@@ -160,15 +162,25 @@ export function LayoutClient({
   const onCount = useEffectEvent((count: number | undefined) => {
     if (count !== undefined && count !== unread) router.refresh();
   });
-  // effect: this layout does not re-render on client navigation, so look for new notifications
+  // This layout does not re-render on client navigation, so look for new notifications on each
+  // page, when the tab comes back into view, and every minute while it is visible.
+  // effect: subscribes to visibilitychange and a timer
   useEffect(() => {
     if (!hasBell) return;
     let stale = false;
-    void unreadNotificationCount().then(({ data }) => {
-      if (!stale) onCount(data);
-    });
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      void unreadNotificationCount().then(({ data }) => {
+        if (!stale) onCount(data);
+      });
+    };
+    check();
+    const interval = setInterval(check, UNREAD_CHECK_MS);
+    document.addEventListener("visibilitychange", check);
     return () => {
       stale = true;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", check);
     };
   }, [pathname, hasBell]);
 

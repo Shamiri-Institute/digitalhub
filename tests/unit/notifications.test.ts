@@ -6,6 +6,7 @@ import { db } from "#/db/client";
 import type { NotificationType } from "#/db/enums";
 import { implementerMember, notifications, ticketEvents, tickets, user } from "#/db/schema";
 import {
+  listNotificationPage,
   listNotifications,
   markNotificationsRead,
   markTicketNotificationsRead,
@@ -90,7 +91,7 @@ describe("listNotifications and markNotificationsRead", () => {
     });
 
     const mine = await listNotifications(outsider);
-    const escalated = mine.items.find((item) => item.ticketId === ticketId);
+    const escalated = mine.pages.unread.items.find((item) => item.ticketId === ticketId);
     const actor = await db.query.user.findFirst({
       where: (u, { eq }) => eq(u.id, creator),
       columns: { name: true },
@@ -100,9 +101,9 @@ describe("listNotifications and markNotificationsRead", () => {
       actorName: actor?.name ?? null,
       read: false,
     });
-    expect((await listNotifications(holder)).items.map((item) => item.id)).not.toContain(
-      escalated?.id,
-    );
+    expect(
+      (await listNotifications(holder)).pages.unread.items.map((item) => item.id),
+    ).not.toContain(escalated?.id);
 
     // Someone else marking theirs leaves these alone.
     await markNotificationsRead(holder);
@@ -111,7 +112,7 @@ describe("listNotifications and markNotificationsRead", () => {
     await markNotificationsRead(outsider);
     const after = await listNotifications(outsider);
     expect(after.unread).toBe(0);
-    expect(after.items.find((item) => item.id === escalated?.id)?.read).toBe(true);
+    expect(after.pages.read.items.find((item) => item.id === escalated?.id)?.read).toBe(true);
   });
 });
 
@@ -128,8 +129,9 @@ describe("markTicketNotificationsRead", () => {
     expect(await markTicketNotificationsRead(holder, ticketId)).toBe(0);
     const outsiders = await listNotifications(outsider);
     expect(
-      outsiders.items.find((item) => item.ticketId === ticketId && item.type === "TICKET_CANCELLED")
-        ?.read,
+      outsiders.pages.unread.items.find(
+        (item) => item.ticketId === ticketId && item.type === "TICKET_CANCELLED",
+      )?.read,
     ).toBe(false);
   });
 });
@@ -144,7 +146,53 @@ describe("listNotifications", () => {
     });
 
     const theirs = await listNotifications(stranger);
-    expect(theirs.items.map((item) => item.ticketId)).not.toContain(ticketId);
+    expect(theirs.pages.unread.items.map((item) => item.ticketId)).not.toContain(ticketId);
     expect(await notifiedUsers("TICKET_REASSIGNED")).toEqual([stranger]);
+  });
+});
+
+describe("listNotificationPage", () => {
+  it("pages through every notification once, newest first, even when they share a time", async () => {
+    // Older than anything else the reader has, so these fill the last pages.
+    const createdAt = new Date("2000-01-01T00:00:00.000Z");
+    const inserted = await db
+      .insert(notifications)
+      .values(
+        Array.from({ length: 45 }, () => ({
+          recipientId: holder,
+          type: "TICKET_RESOLVED" as const,
+          ticketId,
+          actorId: creator,
+          createdAt,
+        })),
+      )
+      .returning({ id: notifications.id });
+
+    const seen: string[] = [];
+    let page = await listNotificationPage(holder, { view: "unread" });
+    seen.push(...page.items.map((item) => item.id));
+    while (page.hasEarlier) {
+      page = await listNotificationPage(holder, { view: "unread", before: seen.at(-1) });
+      seen.push(...page.items.map((item) => item.id));
+    }
+
+    const ids = inserted.map((row) => row.id);
+    const listed = seen.filter((id) => ids.includes(id));
+    expect(new Set(seen).size).toBe(seen.length);
+    // Ties fall back to id order, newest id first.
+    expect(listed).toEqual(ids.toSorted().reverse());
+  });
+
+  it("lists nothing after a notification that is not the reader's", async () => {
+    const [theirs] = await db
+      .insert(notifications)
+      .values({ recipientId: holder, type: "TICKET_STARTED", ticketId, actorId: creator })
+      .returning({ id: notifications.id });
+    if (!theirs) throw new Error("notification not created");
+
+    expect(await listNotificationPage(outsider, { view: "unread", before: theirs.id })).toEqual({
+      items: [],
+      hasEarlier: false,
+    });
   });
 });

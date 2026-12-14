@@ -15,15 +15,19 @@ export function toastResponse(response: ActionResponse) {
 
 export function ActionButton({
   action,
+  toastSuccess = true,
   ...buttonProps
 }: Omit<ButtonProps, "onClick" | "disabled" | "loading"> & {
   action: () => Promise<ActionResponse>;
+  /** False when the change is visible enough on its own; a failure always toasts. */
+  toastSuccess?: boolean;
 }) {
   const [running, setRunning] = useState(false);
   const run = toastOnError(async () => {
     setRunning(true);
     try {
-      toastResponse(await action());
+      const response = await action();
+      if (toastSuccess || !response.success) toastResponse(response);
     } finally {
       setRunning(false);
     }

@@ -8,6 +8,7 @@ import {
   canManageSurveys,
   projectsAdministeredBy,
 } from "#/lib/auth/admin-access";
+import { captureHandledError } from "#/lib/capture-error";
 import { listNotifications } from "#/lib/notifications";
 
 async function loadAdminProjects() {
@@ -31,9 +32,13 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     isCurrentUserAdmin(),
     loadAdminProjects(),
     fetchImplementerPersonnel(),
-    getCurrentUserSession().then((session) =>
-      session?.user.id ? listNotifications(session.user.id) : null,
-    ),
+    getCurrentUserSession()
+      .then((session) => (session?.user.id ? listNotifications(session.user.id) : null))
+      // A failed bell must not take every page down; without notifications the bell hides.
+      .catch((error: unknown) => {
+        captureHandledError(error, "notifications");
+        return null;
+      }),
   ]);
   const user = userSession?.session.user ?? null;
   const isAdminUser = isAdminEmail || user?.activeMembership?.role === ImplementerRole.ADMIN;

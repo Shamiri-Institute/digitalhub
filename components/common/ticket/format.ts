@@ -37,6 +37,19 @@ export function personName(person: TicketPerson, viewerId?: string | null) {
   return person.name ?? "Unknown";
 }
 
+/** A notification's event under its subject in the notification panel. */
+export const NOTIFICATION_EVENT: Record<NotificationType, string> = {
+  TICKET_ASSIGNED: "Assigned to you",
+  TICKET_ESCALATED: "Escalated to you",
+  TICKET_REASSIGNED: "Reassigned to you",
+  TICKET_REOPENED: "Reopened and sent to you",
+  TICKET_RESOLVED: "Resolved",
+  TICKET_CANCELLED: "Cancelled",
+  TICKET_COMMENTED: "New comment",
+  TICKET_STARTED: "Work started",
+  TICKET_PRIORITY_CHANGED: "Priority changed",
+};
+
 /** Follows the ticket's subject: "Laptop won't start was escalated to you". */
 export const NOTIFICATION_TEXT: Record<NotificationType, string> = {
   TICKET_ASSIGNED: "was assigned to you",

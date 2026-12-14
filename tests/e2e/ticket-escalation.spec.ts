@@ -7,7 +7,12 @@ import { signableMember, signInWithEmail, required, uniqueSuffix } from "#/tests
 import { getUrl, searchRows } from "#/tests/pages/helpers";
 import { openTicket, takeAction } from "#/tests/pages/tickets";
 
-type Fixture = { fellowEmail: string; supervisorEmail: string; clinicalLeadEmail: string };
+type Fixture = {
+  fellowEmail: string;
+  supervisorEmail: string;
+  supervisorName: string;
+  clinicalLeadEmail: string;
+};
 
 // A fellow, their supervisor, and the one clinical lead of the supervisor's hub, so the escalation
 // has a single recipient to reach.
@@ -15,7 +20,8 @@ async function pickClinicalChain() {
   const {
     rows: [row],
   } = await db.execute<Fixture>(sql`
-    select fu.email as "fellowEmail", su.email as "supervisorEmail", cu.email as "clinicalLeadEmail"
+    select fu.email as "fellowEmail", su.email as "supervisorEmail",
+      sv.supervisor_name as "supervisorName", cu.email as "clinicalLeadEmail"
     from fellows f
     join implementer_members m on m.identifier = f.id and m.role = 'FELLOW'
     join users fu on fu.id = m.user_id
@@ -73,12 +79,20 @@ test("a supervisor escalates a fellow's clinical ticket to the hub's clinical le
   await expect(await searchRows(page, subject)).toBeVisible();
 
   await page.getByRole("button", { name: /^Notifications, \d+ unread$/ }).click();
-  await page.getByRole("menuitem", { name: `${subject} was escalated to you` }).click();
+  const panel = page.getByRole("dialog", { name: "Notifications" });
+  const row = (section: string) =>
+    panel
+      .getByRole("region", { name: section })
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: subject }) });
+  // The actor is named from their role profile, as the ticket page names them.
+  await expect(row("New")).toContainText(`Escalated to you by ${fixture.supervisorName}`);
+  await row("New").getByRole("link", { name: subject }).click();
   await expect(page).toHaveURL(/\/cl\/tickets\/ticket_/);
   await expect(page.getByRole("heading", { name: subject })).toBeVisible();
-  // Opening the ticket reads its notification.
+  await expect(panel).toBeHidden();
+  // Opening the ticket reads its notification, which moves it to Earlier.
   await page.getByRole("button", { name: /^Notifications/ }).click();
-  const notification = page.getByRole("menuitem", { name: `${subject} was escalated to you` });
-  await expect(notification).toBeVisible();
-  await expect(notification).not.toContainText("Unread:");
+  await expect(row("Earlier")).toBeVisible();
+  await expect(row("Earlier")).not.toContainText("Unread:");
 });
