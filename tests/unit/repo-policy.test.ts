@@ -197,6 +197,31 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   ],
 });
 
+tester.run("repo-policy/no-date-string-parse", plugin.rules["no-date-string-parse"], {
+  valid: [
+    "new Date(`${value}T00:00:00Z`);",
+    'new Date("2026-12-10");',
+    'new Date("2026-12-10T09:00:00+03:00");',
+    'Date.parse("2026-12-10");',
+    'new Date(day + "T09:00:00");',
+    "new Date(day + `T09:00:00`);",
+    "new Date(row.createdAt);",
+    "new Date(2026, 11, 10);",
+  ],
+  invalid: [
+    {
+      // schedule-new-session-form.tsx and reschedule-session.tsx before f30070dc (#1153).
+      code: 'const combinedDateTime = new Date(`${format(new Date(data.sessionDate), "yyyy-MM-dd")}T${new Date(`1970-01-01 ${data.sessionStartTime}`).toTimeString().slice(0, 5)}:00`);',
+      errors: [{ messageId: "parse" }],
+    },
+    { code: 'new Date("12/10/2026");', errors: 1 },
+    { code: "new Date(`12-10-2026`);", errors: 1 },
+    { code: 'Date.parse(day + " " + time);', errors: 1 },
+    { code: "new Date(day + ` ${time}`);", errors: 1 },
+    { code: "new Date(`${day}T9:00AM`);", errors: 1 },
+  ],
+});
+
 tester.run("repo-policy/no-module-mocks-in-tests", plugin.rules["no-module-mocks-in-tests"], {
   valid: ['vi.mock("server-only", () => ({}));', "vi.fn();", 'vi.stubEnv("X", "y");'],
   invalid: [
