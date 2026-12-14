@@ -104,7 +104,7 @@ test("terminating a case from two tabs at once records one termination", async (
   });
 
   await expect(page.getByText("Case terminated successfully").first()).toBeVisible();
-  await expect(otherTab.getByText("Something went wrong, please try again").first()).toBeVisible();
+  await expect(otherTab.getByText("The case is already terminated").first()).toBeVisible();
   // The case lists only its latest termination, so only the database shows a second one.
   const terminations = await db.$count(
     clinicalCaseTermination,
@@ -149,7 +149,9 @@ test("a follow-up that arrives as the case is terminated leaves it terminated", 
   });
 
   await expect(page.getByText("Case terminated successfully").first()).toBeVisible();
-  await expect(otherTab.getByText("Failed to update case status").first()).toBeVisible();
+  await expect(
+    otherTab.getByText("Only an active case can move to follow-up").first(),
+  ).toBeVisible();
   await page.reload();
   await expect(await searchRows(page, clinicalCase.pseudonym)).toContainText("Terminated");
 });
