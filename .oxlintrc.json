@@ -113,6 +113,7 @@
     "repo-policy/query-callback-table": "error",
     "repo-policy/no-revalidate-path": "error",
     "repo-policy/no-ts-suppress": "error",
+    "repo-policy/action-catch-reports": "error",
     "repo-policy/no-copy-on-append": "error",
     "oxc/no-accumulating-spread": "error"
   },

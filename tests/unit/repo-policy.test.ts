@@ -197,6 +197,45 @@ tester.run("repo-policy/no-ts-suppress", plugin.rules["no-ts-suppress"], {
   ],
 });
 
+tester.run("repo-policy/action-catch-reports", plugin.rules["action-catch-reports"], {
+  valid: [
+    '"use server";\nexport async function save() { try { await write(); } catch (error) { return actionFailure(error, "Sorry"); } }',
+    '"use server";\nexport async function save() { try { await write(); } catch (error) { if (isUniqueViolation(error)) throw new ActionError("Taken"); throw error; } }',
+    '"use server";\nexport async function load() { try { return await read(); } catch (error) { if (!(error instanceof NotFoundError)) throw error; return { success: false, message: error.message }; } }',
+    '"use server";\nfunction saveFailure(error) { return actionFailure(error, "Sorry"); }\nexport async function save() { try { await write(); } catch (error) { return saveFailure(error, "Sorry"); } }',
+    '"use server";\nexport async function drop(key) { await deleteObject(key).catch((error) => { captureHandledError(error, "s3"); }); }',
+    '"use server";\nexport async function drop(key) { await deleteObject(key).catch(reportUnexpected); }',
+    "export async function read() { try { return await load(); } catch { return null; } }",
+  ],
+  invalid: [
+    {
+      // lib/actions/supervisor/index.ts before 29956e58 (#1149): the failure reached only the logs.
+      code: '"use server";\nexport async function markManySupervisorAttendance(ids, data) { try { await write(ids, data); } catch (error) { console.error(error); return { success: false, message: "Something went wrong while updating supervisor attendance" }; } }',
+      errors: [{ messageId: "swallowed" }],
+    },
+    {
+      code: '"use server";\nexport async function save() { try { await write(); } catch (error) { unstable_rethrow(error); return { success: false, message: "Sorry" }; } }',
+      errors: 1,
+    },
+    {
+      code: '"use server";\nexport async function save() { try { await write(); } catch (error) { if (isUniqueViolation(error)) throw new ActionError("Taken"); return { success: false, message: "Sorry" }; } }',
+      errors: 1,
+    },
+    {
+      code: '"use server";\nfunction assertName(x) { if (!x) throw new ActionError("Missing"); }\nexport async function save() { try { await write(); } catch { assertName("ok"); return { success: false, message: "Sorry" }; } }',
+      errors: 1,
+    },
+    {
+      code: '"use server";\nexport async function drop(key) { await deleteObject(key).catch(() => null); }',
+      errors: 1,
+    },
+    {
+      code: '"use server";\nexport async function drop(key) { await deleteObject(key).catch(console.error); }',
+      errors: 1,
+    },
+  ],
+});
+
 tester.run("repo-policy/no-copy-on-append", plugin.rules["no-copy-on-append"], {
   valid: [
     "for (const student of students) { const list = byGroup.get(id); if (list) list.push(student); else byGroup.set(id, [student]); }",

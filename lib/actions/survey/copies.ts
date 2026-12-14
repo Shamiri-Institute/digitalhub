@@ -3,10 +3,11 @@
 import type { z } from "zod";
 
 import { db } from "#/db/client";
+import { actionFailure } from "#/lib/actions/action-error";
 import { requireSurveyViewer } from "#/lib/auth/survey-access";
 import { applyCopyCommand } from "#/lib/survey/copy/copy";
 import type { ActionResponse } from "#/types/actions.types";
-import { copyActionResponse, failure, invalid } from "./respond";
+import { copyActionResponse, invalid } from "./respond";
 import { ReopenQuestionnaireSchema, VerifyQuestionnaireSchema } from "./schemas";
 
 export async function verifyQuestionnaire(
@@ -24,7 +25,7 @@ export async function verifyQuestionnaire(
     );
     return copyActionResponse(result);
   } catch (error) {
-    return failure(error, "Sorry, could not verify the copy.");
+    return actionFailure(error, "Sorry, could not verify the copy.");
   }
 }
 
@@ -43,6 +44,6 @@ export async function reopenQuestionnaire(
     );
     return copyActionResponse(result);
   } catch (error) {
-    return failure(error, "Sorry, could not reopen the copy.");
+    return actionFailure(error, "Sorry, could not reopen the copy.");
   }
 }

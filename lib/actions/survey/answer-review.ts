@@ -3,10 +3,11 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
+import { actionFailure } from "#/lib/actions/action-error";
 import { requireSurveyViewer } from "#/lib/auth/survey-access";
 import { reviewAnswer } from "#/lib/survey/answer-review";
 import type { ActionResponse } from "#/types/actions.types";
-import { failure, invalid } from "./respond";
+import { invalid } from "./respond";
 import { AcceptAnswerSchema, CorrectAnswerSchema } from "./schemas";
 
 /** Accepts an answer as it stands, for a Research admin or the hub coordinator of its copy's hub. */
@@ -28,7 +29,7 @@ export async function acceptAnswer(
     refresh();
     return { success: true, message: "Accepted" };
   } catch (error) {
-    return failure(error, "Sorry, could not accept the answer.");
+    return actionFailure(error, "Sorry, could not accept the answer.");
   }
 }
 
@@ -51,6 +52,6 @@ export async function correctAnswer(
     refresh();
     return { success: true, message: reviewStatus === "CORRECTED" ? "Corrected" : "Accepted" };
   } catch (error) {
-    return failure(error, "Sorry, could not save the correction.");
+    return actionFailure(error, "Sorry, could not save the correction.");
   }
 }

@@ -545,6 +545,144 @@ const noCaughtErrorMessage = {
   },
 };
 
+const REPORTERS = new Set([
+  "actionFailure",
+  "reportUnexpected",
+  "captureHandledError",
+  "captureException",
+]);
+
+/** @param {any} node @param {Set<string>} helpers */
+function isReporterCall(node, helpers) {
+  if (node?.type !== "CallExpression") return false;
+  if (REPORTERS.has(calleeName(node) ?? "")) return true;
+  return node.callee.type === "Identifier" && helpers.has(node.callee.name);
+}
+
+/** @param {any} node @param {Set<string>} helpers */
+function isReporterRef(node, helpers) {
+  if (node?.type === "Identifier") return REPORTERS.has(node.name) || helpers.has(node.name);
+  return (
+    node?.type === "MemberExpression" &&
+    !node.computed &&
+    node.property?.type === "Identifier" &&
+    REPORTERS.has(node.property.name)
+  );
+}
+
+/** @param {any} node @param {Set<string>} helpers @returns {boolean} */
+function exprReports(node, helpers) {
+  if (!node || typeof node.type !== "string") return false;
+  if (isFunction(node) || node.type === "FunctionDeclaration") return false;
+  if (isReporterCall(node, helpers)) return true;
+  if (node.type === "ConditionalExpression") {
+    return exprReports(node.consequent, helpers) && exprReports(node.alternate, helpers);
+  }
+  return Object.keys(node).some((key) => {
+    if (key === "parent") return false;
+    const child = node[key];
+    return Array.isArray(child)
+      ? child.some((c) => exprReports(c, helpers))
+      : exprReports(child, helpers);
+  });
+}
+
+/** @param {any} stmt @param {Set<string>} helpers @param {string | null} [catchParam] @returns {boolean} */
+function stmtHandles(stmt, helpers, catchParam = null) {
+  if (!stmt) return false;
+  if (stmt.type === "ThrowStatement") return true;
+  if (catchParam && isRejectingGuard(stmt, catchParam)) {
+    const consequent = stmt.consequent;
+    const last =
+      consequent.type === "BlockStatement"
+        ? consequent.body[consequent.body.length - 1]
+        : consequent;
+    if (last?.type === "ThrowStatement") return true;
+  }
+  if (stmt.type === "BlockStatement") {
+    /** @type {any[]} */
+    const body = stmt.body;
+    return body.some((s) => stmtHandles(s, helpers, catchParam));
+  }
+  if (stmt.type === "ExpressionStatement") return exprReports(stmt.expression, helpers);
+  if (stmt.type === "ReturnStatement") return exprReports(stmt.argument, helpers);
+  if (stmt.type === "VariableDeclaration") {
+    /** @type {any[]} */
+    const declarations = stmt.declarations;
+    return declarations.some((d) => exprReports(d.init, helpers));
+  }
+  if (stmt.type === "IfStatement") {
+    return (
+      Boolean(stmt.alternate) &&
+      stmtHandles(stmt.consequent, helpers, catchParam) &&
+      stmtHandles(stmt.alternate, helpers, catchParam)
+    );
+  }
+  if (stmt.type === "TryStatement") {
+    return (
+      stmtHandles(stmt.block, helpers, catchParam) ||
+      stmtHandles(stmt.finalizer, helpers, catchParam)
+    );
+  }
+  return false;
+}
+
+/** @type {import("oxlint/plugins-dev").Rule} */
+const actionCatchReports = {
+  meta: {
+    type: "problem",
+    docs: { description: "A server action's catch reports the error or throws it on" },
+    messages: {
+      swallowed:
+        'This catch drops the error: Sentry sees only errors a request throws, and console.error reaches only the logs. Return `actionFailure(error, "...")`, call `reportUnexpected(error)` before a fixed message, or throw it on.',
+    },
+  },
+  create(context) {
+    const { body } = context.sourceCode.ast;
+    const isServerFile = body.some(
+      (/** @type {any} */ s) => s.type === "ExpressionStatement" && s.directive === "use server",
+    );
+    if (!isServerFile) return {};
+    const noHelpers = new Set();
+    // A helper in this file that calls a reporter, such as a save's failure mapper, reports for its caller.
+    const reportingHelpers = new Set(
+      body
+        .map((/** @type {any} */ s) => (s.type === "ExportNamedDeclaration" ? s.declaration : s))
+        .filter((/** @type {any} */ s) => s?.type === "FunctionDeclaration" && s.id)
+        .filter((/** @type {any} */ s) => exprReports(s.body, noHelpers))
+        .map((/** @type {any} */ s) => s.id.name),
+    );
+    /** @param {any} handler */
+    const handlesBody = (handler) =>
+      handler.type === "BlockStatement"
+        ? stmtHandles(handler, reportingHelpers)
+        : exprReports(handler, reportingHelpers);
+    return {
+      CatchClause(node) {
+        const param = node.param?.type === "Identifier" ? node.param.name : null;
+        if (!stmtHandles(node.body, reportingHelpers, param)) {
+          context.report({ node, messageId: "swallowed" });
+        }
+      },
+      CallExpression(node) {
+        const [handler] = node.arguments;
+        if (
+          node.callee.type !== "MemberExpression" ||
+          node.callee.computed ||
+          calleeName(node) !== "catch" ||
+          !handler
+        ) {
+          return;
+        }
+        const ok = isFunction(handler)
+          ? handlesBody(handler.body)
+          : isReporterRef(handler, reportingHelpers);
+        if (!ok) context.report({ node: handler, messageId: "swallowed" });
+      },
+    };
+  },
+};
+
 const ITERATORS = new Set(["forEach", "map", "reduce", "reduceRight", "flatMap"]);
 
 /** @param {any} node */
@@ -709,6 +847,7 @@ export default {
     "e2e-drives-ui": e2eDrivesUi,
     "no-caught-error-message": noCaughtErrorMessage,
     "no-ts-suppress": noTsSuppress,
+    "action-catch-reports": actionCatchReports,
     "no-copy-on-append": noCopyOnAppend,
     "no-date-string-parse": noDateStringParse,
   },

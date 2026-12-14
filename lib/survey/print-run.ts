@@ -30,6 +30,7 @@ import {
 import type { HubSurveyScope, SurveyViewer } from "#/lib/auth/survey-access";
 import { NotFoundError } from "#/lib/auth/require-auth-role";
 import { objectId } from "#/lib/crypto";
+import { ActionError } from "#/lib/errors";
 import { recordSurveyEvent, SurveyAuditAction, SurveyAuditEntity } from "#/lib/survey/audit";
 import { type PrintRunRequest, printRunRequestKey } from "#/lib/survey/print-run-request";
 import {
@@ -79,7 +80,7 @@ export function studentPrintOrder() {
 }
 
 /** A refused request whose message is safe to show; the action reports it as is. */
-export class PrintRunError extends Error {}
+export class PrintRunError extends ActionError {}
 
 type PlannedCopy = { schoolId: string; studentId: string | null };
 
