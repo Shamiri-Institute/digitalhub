@@ -8,6 +8,7 @@ import {
   canManageSurveys,
   projectsAdministeredBy,
 } from "#/lib/auth/admin-access";
+import { listNotifications } from "#/lib/notifications";
 
 async function loadAdminProjects() {
   const session = await getCurrentUserSession();
@@ -25,11 +26,14 @@ async function loadAdminProjects() {
 export type AdminProject = NonNullable<Awaited<ReturnType<typeof loadAdminProjects>>>[number];
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
-  const [userSession, isAdminEmail, adminProjects, personnel] = await Promise.all([
+  const [userSession, isAdminEmail, adminProjects, personnel, notifications] = await Promise.all([
     getCurrentPersonnel(),
     isCurrentUserAdmin(),
     loadAdminProjects(),
     fetchImplementerPersonnel(),
+    getCurrentUserSession().then((session) =>
+      session?.user.id ? listNotifications(session.user.id) : null,
+    ),
   ]);
   const user = userSession?.session.user ?? null;
   const isAdminUser = isAdminEmail || user?.activeMembership?.role === ImplementerRole.ADMIN;
@@ -50,6 +54,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       adminTabs={adminTabs}
       adminProjects={adminProjects}
       personnel={personnel}
+      notifications={notifications}
     >
       {children}
     </LayoutClient>

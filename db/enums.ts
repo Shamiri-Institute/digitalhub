@@ -229,6 +229,19 @@ export const TicketEventKind = {
 } as const;
 export type TicketEventKind = (typeof TicketEventKind)[keyof typeof TicketEventKind];
 
+export const NotificationType = {
+  TICKET_ASSIGNED: "TICKET_ASSIGNED",
+  TICKET_ESCALATED: "TICKET_ESCALATED",
+  TICKET_REASSIGNED: "TICKET_REASSIGNED",
+  TICKET_REOPENED: "TICKET_REOPENED",
+  TICKET_RESOLVED: "TICKET_RESOLVED",
+  TICKET_CANCELLED: "TICKET_CANCELLED",
+  TICKET_COMMENTED: "TICKET_COMMENTED",
+  TICKET_STARTED: "TICKET_STARTED",
+  TICKET_PRIORITY_CHANGED: "TICKET_PRIORITY_CHANGED",
+} as const;
+export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
+
 export const SurveyStatus = {
   DRAFT: "DRAFT",
   ACTIVE: "ACTIVE",

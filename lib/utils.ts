@@ -11,6 +11,11 @@ export function enumLabel(value: string) {
   return value.toLowerCase().replaceAll("_", " ");
 }
 
+export function sentenceLabel(value: string) {
+  const label = enumLabel(value);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 export function getInitials(name: string): string {
   const words = name.split(" ");
   const firstInitial = words[0]?.charAt(0).toUpperCase() ?? "";

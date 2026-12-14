@@ -59,6 +59,7 @@ import {
   SurveyVersionStatus,
   TicketCategory,
   TicketEventKind,
+  NotificationType,
   TicketPriorityLevel,
   TicketStatus,
   TranscriptionStatus,
@@ -125,6 +126,7 @@ export const ticketPriorityLevelEnum = pgEnum(
 );
 export const ticketStatusEnum = pgEnum("ticket_status", enumValues(TicketStatus));
 export const ticketEventKindEnum = pgEnum("ticket_event_kind", enumValues(TicketEventKind));
+export const notificationTypeEnum = pgEnum("notification_type", enumValues(NotificationType));
 export const triageActionTakenEnum = pgEnum("triage_action_taken", enumValues(TriageActionTaken));
 export const surveyStatusEnum = pgEnum("survey_status", enumValues(SurveyStatus));
 export const surveyVersionStatusEnum = pgEnum(
@@ -3760,6 +3762,51 @@ export const ticketAttachments = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
+  ],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("notification")),
+    recipientId: varchar("recipient_id", { length: 255 }).notNull(),
+    type: notificationTypeEnum().notNull(),
+    ticketId: varchar("ticket_id", { length: 255 }).notNull(),
+    // Who made the change. Null once their user is deleted.
+    actorId: varchar("actor_id", { length: 255 }),
+    readAt: timestamp("read_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("notifications_recipient_id_created_at_idx").on(table.recipientId, table.createdAt),
+    index("notifications_ticket_id_idx").on(table.ticketId),
+    index("notifications_actor_id_idx").on(table.actorId),
+    foreignKey({
+      columns: [table.recipientId],
+      foreignColumns: [user.id],
+      name: "notifications_recipient_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.ticketId],
+      foreignColumns: [tickets.id],
+      name: "notifications_ticket_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.actorId],
+      foreignColumns: [user.id],
+      name: "notifications_actor_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
   ],
 );
 

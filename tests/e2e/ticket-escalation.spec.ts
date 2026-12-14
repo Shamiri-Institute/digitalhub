@@ -71,4 +71,14 @@ test("a supervisor escalates a fellow's clinical ticket to the hub's clinical le
   await signInWithEmail(context, fixture.clinicalLeadEmail);
   await page.goto(getUrl("/cl/tickets"));
   await expect(await searchRows(page, subject)).toBeVisible();
+
+  await page.getByRole("button", { name: /^Notifications, \d+ unread$/ }).click();
+  await page.getByRole("menuitem", { name: `${subject} was escalated to you` }).click();
+  await expect(page).toHaveURL(/\/cl\/tickets\/ticket_/);
+  await expect(page.getByRole("heading", { name: subject })).toBeVisible();
+  // Opening the ticket reads its notification.
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  const notification = page.getByRole("menuitem", { name: `${subject} was escalated to you` });
+  await expect(notification).toBeVisible();
+  await expect(notification).not.toContainText("Unread:");
 });

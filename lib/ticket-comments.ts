@@ -12,6 +12,7 @@ import { ticketAttachments, ticketEvents, tickets } from "#/db/schema";
 import type { TicketAttachment } from "#/lib/actions/ticket/types";
 import { NotFoundError } from "#/lib/auth/require-auth-role";
 import { objectId } from "#/lib/crypto";
+import { notifyTicket } from "#/lib/notifications";
 import { getPresignedUploadUrl, getPresignedUrl } from "#/lib/s3/s3.service";
 import { PRESIGNED_UPLOAD_TTL_SECONDS } from "#/lib/s3/s3.types";
 import { verifyUploadedObject } from "#/lib/s3/utils/verify-upload";
@@ -46,7 +47,11 @@ export function ticketTakesComments(status: TicketStatus) {
 
 async function commentableTicket(tx: Transaction | typeof db, userId: string, ticketId: string) {
   const [ticket] = await tx
-    .select({ status: tickets.status })
+    .select({
+      status: tickets.status,
+      createdById: tickets.createdById,
+      holderId: tickets.holderId,
+    })
     .from(tickets)
     .where(and(eq(tickets.id, ticketId), canViewTicket(userId)))
     .for("update");
@@ -130,8 +135,8 @@ export async function addTicketComment(
     }),
   );
 
-  await db.transaction(async (tx) => {
-    await commentableTicket(tx, userId, ticketId);
+  const ticket = await db.transaction(async (tx) => {
+    const ticket = await commentableTicket(tx, userId, ticketId);
     const [event] = await tx
       .insert(ticketEvents)
       .values({ ticketId, kind: "COMMENTED", actorId: userId, reason: body || null })
@@ -147,6 +152,14 @@ export async function addTicketComment(
         })),
       );
     }
+    return ticket;
+  });
+  // Whoever of the creator and the holder didn't write it; someone overseeing the ticket tells both.
+  await notifyTicket({
+    ticketId,
+    type: "TICKET_COMMENTED",
+    actorId: userId,
+    recipientIds: [ticket.createdById, ticket.holderId],
   });
 }
 

@@ -20,14 +20,16 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { SessionUser } from "#/lib/auth/session-user";
 import { signOut } from "#/lib/auth-client";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { AdminProject } from "#/app/(platform)/layout";
 import type { CurrentPersonnel } from "#/app/auth";
+import { NotificationBell } from "#/components/common/notification-bell";
 import { Button } from "#/components/ui/button";
 import type { ImplementerPersonnel } from "#/lib/actions/fetch-personnel";
+import { unreadNotificationCount } from "#/lib/actions/notifications";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +40,7 @@ import {
 } from "#/components/ui/dropdown-menu";
 
 import { roleHome } from "#/lib/auth/role-home";
+import type { Notifications } from "#/lib/notifications";
 import { cn, getInitials } from "#/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { toastOnError } from "#/components/ui/use-toast";
@@ -134,6 +137,7 @@ export function LayoutClient({
   adminTabs,
   adminProjects,
   personnel,
+  notifications,
 }: {
   children: React.ReactNode;
   user: SessionUser | null;
@@ -142,12 +146,31 @@ export function LayoutClient({
   adminTabs: AdminTabs;
   adminProjects: AdminProject[] | null;
   personnel: ImplementerPersonnel | null;
+  notifications: Notifications | null;
 }) {
   const pathname = usePathname();
   const [mainRoute = "", subRoute] = pathname.slice(1).split("/");
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const router = useRouter();
+  const unread = notifications?.unread;
+  const hasBell = unread !== undefined;
+  const onCount = useEffectEvent((count: number | undefined) => {
+    if (count !== undefined && count !== unread) router.refresh();
+  });
+  // effect: this layout does not re-render on client navigation, so look for new notifications
+  useEffect(() => {
+    if (!hasBell) return;
+    let stale = false;
+    void unreadNotificationCount().then(({ data }) => {
+      if (!stale) onCount(data);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [pathname, hasBell]);
 
   const displayName = user?.name || user?.email || "";
   const userInitials = user?.name ? getInitials(user.name) : displayName.charAt(0).toUpperCase();
@@ -227,7 +250,8 @@ export function LayoutClient({
               <Link href={homeHref} className="text-shamiri-new-blue text-2xl font-semibold">
                 Shamiri Hub
               </Link>
-              <div className="relative lg:hidden">
+              <div className="relative flex gap-2 lg:hidden">
+                {notifications && <NotificationBell notifications={notifications} />}
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
@@ -262,6 +286,7 @@ export function LayoutClient({
             </div>
             <div className="hidden shrink-0 items-center gap-4 py-2 lg:flex">
               {hasSwitchers && renderSwitchers("flex flex-row items-center gap-4")}
+              {notifications && <NotificationBell notifications={notifications} />}
               <DropdownMenu>
                 <DropdownMenuTrigger className="nav-link items-center rounded-md">
                   {avatar}

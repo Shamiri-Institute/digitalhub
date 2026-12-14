@@ -17,6 +17,7 @@ import {
 } from "#/db/schema";
 import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
+import { notifyTicket } from "#/lib/notifications";
 import { canViewTicket } from "#/lib/ticket-access";
 import { ticketTakesComments } from "#/lib/ticket-comments";
 import { mayReopenTicket, REOPEN_WINDOW_DAYS, REOPEN_WINDOW_MS } from "#/lib/ticket-reopen-window";
@@ -73,7 +74,7 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
 
     const ticketPayload: CreateTicketPayload = { ...ticketFields, createdById };
 
-    await db.transaction(async (tx) => {
+    const ticketId = await db.transaction(async (tx) => {
       const [ticket] = await tx
         .insert(tickets)
         .values({ ...ticketPayload, holderId: assigneeId })
@@ -87,6 +88,13 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
         assigneeId,
         reason: ticketPayload.description,
       });
+      return ticket.id;
+    });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_ASSIGNED",
+      actorId: createdById,
+      recipientIds: [assigneeId],
     });
 
     refresh();
@@ -289,6 +297,12 @@ export async function createEscalation(
         "status",
       );
     });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_ESCALATED",
+      actorId: callerUserId,
+      recipientIds: [recipientId],
+    });
   });
 }
 
@@ -297,7 +311,7 @@ export async function resolveTicket(ticketId: string, reason: string): Promise<A
     const { userId: callerUserId } = await requireAuthRole(...ESCALATION_RECIPIENT_ROLES);
     const resolutionReason = TicketReasonSchema.parse(reason);
 
-    await db.transaction(async (tx) => {
+    const creatorId = await db.transaction(async (tx) => {
       const lockedTicket = await lockTicket(tx, ticketId);
       assertActiveTicket(lockedTicket.status, "be resolved");
 
@@ -310,6 +324,13 @@ export async function resolveTicket(ticketId: string, reason: string): Promise<A
         { status: "RESOLVED", resolvedAt: new Date() },
         "status",
       );
+      return lockedTicket.createdById;
+    });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_RESOLVED",
+      actorId: callerUserId,
+      recipientIds: [creatorId],
     });
   });
 }
@@ -318,7 +339,7 @@ export async function startTicket(ticketId: string): Promise<ActionResponse> {
   return runTicketAction("Ticket started", async () => {
     const { userId: callerUserId } = await requireAuthRole(...ESCALATION_RECIPIENT_ROLES);
 
-    await db.transaction(async (tx) => {
+    const creatorId = await db.transaction(async (tx) => {
       const lockedTicket = await lockTicket(tx, ticketId);
       if (lockedTicket.status !== "OPEN" && lockedTicket.status !== "ESCALATED") {
         throw new ActionError("Only an open or escalated ticket can be started");
@@ -332,6 +353,13 @@ export async function startTicket(ticketId: string): Promise<ActionResponse> {
         { status: "IN_PROGRESS" },
         "status",
       );
+      return lockedTicket.createdById;
+    });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_STARTED",
+      actorId: callerUserId,
+      recipientIds: [creatorId],
     });
   });
 }
@@ -344,7 +372,7 @@ export async function changeTicketPriority(
     const { userId: callerUserId } = await requireAuthRole(...ESCALATION_RECIPIENT_ROLES);
     const { priority, reason } = ChangeTicketPrioritySchema.parse(input);
 
-    await db.transaction(async (tx) => {
+    const creatorId = await db.transaction(async (tx) => {
       const lockedTicket = await lockTicket(tx, ticketId);
       assertActiveTicket(lockedTicket.status, "have its priority changed");
       assertTicketHolder(lockedTicket.holderId, callerUserId, "change the priority of");
@@ -359,6 +387,13 @@ export async function changeTicketPriority(
         { priority },
         "priority",
       );
+      return lockedTicket.createdById;
+    });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_PRIORITY_CHANGED",
+      actorId: callerUserId,
+      recipientIds: [creatorId],
     });
   });
 }
@@ -378,7 +413,7 @@ export async function reopenTicket(
 
     if (!isEscalationInitiatorRole(role)) throw new Error("The role cannot reopen tickets");
 
-    await db.transaction(async (tx) => {
+    const holderId = await db.transaction(async (tx) => {
       const lockedTicket = await lockTicket(tx, ticketId);
       assertTicketCreator(lockedTicket.createdById, callerUserId, "reopen");
       if (lockedTicket.status !== "RESOLVED") {
@@ -421,6 +456,13 @@ export async function reopenTicket(
         { status: newHolderId ? "OPEN" : "IN_PROGRESS", resolvedAt: null },
         "status",
       );
+      return newHolderId ?? lockedTicket.holderId;
+    });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_REOPENED",
+      actorId: callerUserId,
+      recipientIds: [holderId],
     });
   });
 }
@@ -430,7 +472,7 @@ export async function cancelTicket(ticketId: string, reason: string): Promise<Ac
     const { userId: callerUserId } = await requireAuthRole(...ESCALATION_INITIATOR_ROLES);
     const cancelReason = TicketReasonSchema.parse(reason);
 
-    await db.transaction(async (tx) => {
+    const holderId = await db.transaction(async (tx) => {
       const lockedTicket = await lockTicket(tx, ticketId);
       assertTicketCreator(lockedTicket.createdById, callerUserId, "cancel");
       assertActiveTicket(lockedTicket.status, "be cancelled");
@@ -445,6 +487,13 @@ export async function cancelTicket(ticketId: string, reason: string): Promise<Ac
         { status: "CANCELLED" },
         "status",
       );
+      return lockedTicket.holderId;
+    });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_CANCELLED",
+      actorId: callerUserId,
+      recipientIds: [holderId],
     });
   });
 }
@@ -493,6 +542,12 @@ export async function reassignTicket(
         { status: lockedTicket.status === "IN_PROGRESS" ? "OPEN" : lockedTicket.status },
         "status",
       );
+    });
+    await notifyTicket({
+      ticketId,
+      type: "TICKET_REASSIGNED",
+      actorId: callerUserId,
+      recipientIds: [reassignedTo],
     });
   });
 }

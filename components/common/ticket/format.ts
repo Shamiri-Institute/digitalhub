@@ -1,7 +1,12 @@
-import type { ImplementerRole, TicketPriorityLevel, TicketStatus } from "#/db/enums";
+import type {
+  ImplementerRole,
+  NotificationType,
+  TicketPriorityLevel,
+  TicketStatus,
+} from "#/db/enums";
 import type { BadgeProps } from "#/components/ui/badge";
 import type { TicketPerson } from "#/lib/actions/ticket/types";
-import { enumLabel } from "#/lib/utils";
+import { sentenceLabel } from "#/lib/utils";
 
 export const prioritiesLowToHigh: TicketPriorityLevel[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -22,11 +27,6 @@ export function roleLabel(role: ImplementerRole) {
   return sentenceLabel(role);
 }
 
-export function sentenceLabel(value: string) {
-  const label = enumLabel(value);
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
 export const priorityBadgeVariant: Partial<Record<TicketPriorityLevel, BadgeProps["variant"]>> = {
   HIGH: "warning",
   URGENT: "destructive",
@@ -36,3 +36,16 @@ export function personName(person: TicketPerson, viewerId?: string | null) {
   if (viewerId && person.userId === viewerId) return "You";
   return person.name ?? "Unknown";
 }
+
+/** Follows the ticket's subject: "Laptop won't start was escalated to you". */
+export const NOTIFICATION_TEXT: Record<NotificationType, string> = {
+  TICKET_ASSIGNED: "was assigned to you",
+  TICKET_ESCALATED: "was escalated to you",
+  TICKET_REASSIGNED: "was reassigned to you",
+  TICKET_REOPENED: "was reopened and sent to you",
+  TICKET_RESOLVED: "was resolved",
+  TICKET_CANCELLED: "was cancelled",
+  TICKET_COMMENTED: "has a new comment",
+  TICKET_STARTED: "was started",
+  TICKET_PRIORITY_CHANGED: "had its priority changed",
+};

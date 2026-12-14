@@ -33,6 +33,11 @@ const schema = z.object({
   S3_TICKET_ATTACHMENTS_BUCKET: z.string().default(""),
   S3_TICKET_ATTACHMENTS_REGION: z.string().default(""),
 
+  // Ticket notification emails go through Resend. Unset, notifications are in-app only.
+  RESEND_API_KEY: z.string().optional(),
+  // The sender, such as "Shamiri Hub <hub@shamiri.institute>", on a domain verified in Resend.
+  EMAIL_FROM: z.string().optional(),
+
   // Vercel Cron sends it as a bearer token. Unset, the cron routes refuse every request.
   CRON_SECRET: z.string().min(16).optional(),
 

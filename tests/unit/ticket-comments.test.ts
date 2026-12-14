@@ -4,7 +4,13 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "#/db/client";
-import { implementerMember, ticketAttachments, ticketEvents, tickets } from "#/db/schema";
+import {
+  implementerMember,
+  notifications,
+  ticketAttachments,
+  ticketEvents,
+  tickets,
+} from "#/db/schema";
 import { getBucket } from "#/lib/s3/s3.config";
 import { deleteObject, getS3Client } from "#/lib/s3/s3.service";
 import { MAX_TICKET_ATTACHMENT_BYTES } from "#/lib/ticket-attachment-files";
@@ -44,6 +50,7 @@ afterAll(async () => {
     .where(inArray(ticketAttachments.ticketId, ticketIds));
   await Promise.all(files.map(({ s3Key }) => deleteObject({ Key: s3Key }, "ticket-attachments")));
   await db.delete(ticketAttachments).where(inArray(ticketAttachments.ticketId, ticketIds));
+  await db.delete(notifications).where(inArray(notifications.ticketId, ticketIds));
   await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, ticketIds));
   await db.delete(tickets).where(inArray(tickets.id, ticketIds));
 });
@@ -123,6 +130,33 @@ describe("ticket comments", () => {
       "Write a comment or attach a file.",
     );
     expect(await commentsOn(ticketId)).toHaveLength(1);
+  });
+
+  it("notifies the creator and the holder, but not whoever wrote the comment", async () => {
+    const ticketId = await newTicket();
+    const notified = async (actorId: string) =>
+      (
+        await db
+          .select({ recipientId: notifications.recipientId })
+          .from(notifications)
+          .where(and(eq(notifications.ticketId, ticketId), eq(notifications.actorId, actorId)))
+      )
+        .map((row) => row.recipientId)
+        .toSorted();
+
+    await addTicketComment(holder, ticketId, { body: "On it.", files: [] });
+    expect(await notified(holder)).toEqual([creator]);
+
+    // Someone the ticket passed through oversees it and tells both.
+    await db.insert(ticketEvents).values({
+      ticketId,
+      kind: "ESCALATED",
+      actorId: holder,
+      assigneeId: outsider,
+      reason: "Needs a second look.",
+    });
+    await addTicketComment(outsider, ticketId, { body: "Looking.", files: [] });
+    expect(await notified(outsider)).toEqual([creator, holder].toSorted());
   });
 
   it("gives someone who can't see the ticket no upload link, no comment and no file link", async () => {

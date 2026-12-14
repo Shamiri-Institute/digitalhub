@@ -9,9 +9,10 @@ import PageFooter from "#/components/ui/page-footer";
 import { getTicketDetails } from "#/lib/actions/ticket";
 import { ACTIVE_TICKET_STATUSES, RESOLVED_TICKET_STATUSES } from "#/lib/actions/ticket/types";
 import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
-import { cn } from "#/lib/utils";
+import { cn, sentenceLabel } from "#/lib/utils";
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
-import { sentenceLabel, statusBadgeVariant } from "./format";
+import { statusBadgeVariant } from "./format";
+import { MarkTicketRead } from "./mark-ticket-read";
 import { Person } from "./person";
 import { PriorityBadge } from "./priority-badge";
 import { TicketActivity } from "./ticket-activity";
@@ -155,6 +156,7 @@ export default async function TicketPage({
         contained={!bare}
       />
       <ViewerTimeZoneCookie serverTimeZone={timeZone} />
+      <MarkTicketRead ticketId={ticket.id} eventCount={events.length} />
     </main>
   );
   return bare ? (

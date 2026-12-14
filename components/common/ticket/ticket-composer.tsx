@@ -52,10 +52,10 @@ import {
   type TicketActions,
   TicketPriorityLevelEnum,
 } from "#/lib/actions/ticket/types";
-import { cn, stringValidation } from "#/lib/utils";
+import { cn, sentenceLabel, stringValidation } from "#/lib/utils";
 import { zodResolver } from "#/lib/zod-resolver";
 import type { ActionResponse } from "#/types/actions.types";
-import { sentenceLabel, personName, roleLabel } from "./format";
+import { personName, roleLabel } from "./format";
 import { RecipientOptions, recipientLabels } from "./recipient-options";
 import {
   composerBoxClass,

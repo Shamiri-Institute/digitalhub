@@ -10,9 +10,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 import type { FullTicket } from "#/lib/actions/ticket/types";
 import { formatDateIn } from "#/lib/date-utils";
 import { sortBy } from "#/lib/table-view";
+import { sentenceLabel } from "#/lib/utils";
 import { Person } from "./person";
 import { PriorityBadge } from "./priority-badge";
-import { sentenceLabel, personName, prioritiesLowToHigh, statusBadgeVariant } from "./format";
+import { personName, prioritiesLowToHigh, statusBadgeVariant } from "./format";
 
 export const hiddenTicketColumns = {
   "Ticket #": false,

@@ -19,8 +19,8 @@ import { Button } from "#/components/ui/button";
 import { toast } from "#/components/ui/use-toast";
 import { hideTicketComment } from "#/lib/actions/ticket/comments";
 import type { FullTicket, TicketEvent, TicketPerson } from "#/lib/actions/ticket/types";
-import { cn } from "#/lib/utils";
-import { personName, sentenceLabel } from "./format";
+import { cn, sentenceLabel } from "#/lib/utils";
+import { personName } from "./format";
 import { Person } from "./person";
 import { TicketFileList } from "./ticket-files";
 
