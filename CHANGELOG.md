@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.19.1](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.0...v2.19.1) (2026-12-14)
+
+### Bug Fixes
+
+- **actions:** reject a server-action catch that drops its error ([#1167](https://github.com/Shamiri-Institute/digitalhub/issues/1167)) ([2b012f7](https://github.com/Shamiri-Institute/digitalhub/commit/2b012f70c249fce3938b2bdbe44eb12b040afd14))
+- **lint:** reject parsing a non-ISO date string with Date ([#1169](https://github.com/Shamiri-Institute/digitalhub/issues/1169)) ([6b2a016](https://github.com/Shamiri-Institute/digitalhub/commit/6b2a016eacd9f2669bd757f2bb586d7354d9b0ef))
+
 ## [2.19.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.18.0...v2.19.0) (2026-12-10)
 
 ### Features
