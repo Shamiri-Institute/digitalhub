@@ -2,57 +2,19 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import { format } from "date-fns";
-import {
-  ArrowLeftRight,
-  ArrowUpFromLine,
-  Bell,
-  CircleCheck,
-  CircleX,
-  Flag,
-  type LucideIcon,
-  MessageSquare,
-  Play,
-  RotateCcw,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { Bell, X } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 
 import { ActionButton, toastResponse } from "#/components/common/action-button";
-import { NOTIFICATION_EVENT } from "#/components/common/ticket/format";
 import { Button } from "#/components/ui/button";
 import { toastOnError } from "#/components/ui/use-toast";
 import { listEarlierNotifications, markNotificationsRead } from "#/lib/actions/notifications";
-import { notificationSubject, shortTimeAgo } from "#/lib/notification-display";
-import type { NotificationType } from "#/db/enums";
+import { NOTIFICATION_TYPES, notificationSubject, shortTimeAgo } from "#/lib/notification-display";
 import type { NotificationPage, Notifications, NotificationView } from "#/lib/notifications";
 import { cn } from "#/lib/utils";
 
 type NotificationItem = NotificationPage["items"][number];
-
-// Icons and tones follow the ticket activity feed; `alert` reddens an unread event's line.
-const EVENT_ICON: Record<NotificationType, { icon: LucideIcon; tone: string; alert?: boolean }> = {
-  TICKET_ASSIGNED: { icon: UserPlus, tone: "bg-shamiri-new-light-blue text-shamiri-new-blue" },
-  TICKET_ESCALATED: {
-    icon: ArrowUpFromLine,
-    tone: "bg-red-bg text-shamiri-light-red",
-    alert: true,
-  },
-  TICKET_REASSIGNED: { icon: ArrowLeftRight, tone: "bg-muted text-shamiri-text-dark-grey" },
-  TICKET_REOPENED: { icon: RotateCcw, tone: "bg-shamiri-light-orange/10 text-shamiri-dark-orange" },
-  TICKET_RESOLVED: { icon: CircleCheck, tone: "bg-shamiri-light-green text-shamiri-green" },
-  TICKET_CANCELLED: { icon: CircleX, tone: "bg-muted text-shamiri-text-dark-grey" },
-  TICKET_COMMENTED: {
-    icon: MessageSquare,
-    tone: "bg-shamiri-new-light-blue text-shamiri-new-blue",
-  },
-  TICKET_STARTED: { icon: Play, tone: "bg-shamiri-new-light-blue text-shamiri-new-blue" },
-  TICKET_PRIORITY_CHANGED: {
-    icon: Flag,
-    tone: "bg-shamiri-light-orange/10 text-shamiri-dark-orange",
-  },
-};
 
 export function NotificationBell({ notifications }: { notifications: Notifications }) {
   const { unread, pages } = notifications;
@@ -222,7 +184,7 @@ function NotificationSection({
 
 function NotificationRow({ item, onOpen }: { item: NotificationItem; onOpen: () => void }) {
   const subject = notificationSubject(item);
-  const { icon: Icon, tone, alert } = EVENT_ICON[item.type];
+  const { icon: Icon, tone, alert } = NOTIFICATION_TYPES[item.type];
   return (
     <li className="hover:bg-accent has-focus-visible:bg-accent relative grid grid-cols-[2rem_1fr_auto] gap-x-3 px-4 py-2.5 transition-colors">
       <span
@@ -253,7 +215,7 @@ function NotificationRow({ item, onOpen }: { item: NotificationItem; onOpen: () 
             !item.read && alert && "text-shamiri-light-red font-medium",
           )}
         >
-          {NOTIFICATION_EVENT[item.type]}
+          {NOTIFICATION_TYPES[item.type].event}
           {item.actorName && ` by ${item.actorName}`}
         </p>
       </div>

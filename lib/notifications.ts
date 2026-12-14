@@ -14,51 +14,45 @@ import { env } from "#/env";
 import { captureHandledError } from "#/lib/capture-error";
 import { constants } from "#/lib/constants";
 import { canViewTicket } from "#/lib/ticket-access";
+import { NOTIFICATION_TYPES } from "#/lib/notification-display";
 import { renderTicketEmail } from "#/lib/ticket-email";
 import { getUserNamesAndRolesById } from "#/lib/ticket-people";
 
 const LISTED_NOTIFICATIONS = 20;
 const SEND_TIMEOUT_MS = 10_000;
-// Progress the creator may like to see, but not worth an email.
-const IN_APP_ONLY: NotificationType[] = ["TICKET_STARTED", "TICKET_PRIORITY_CHANGED"];
-
-export async function notifyTicket({
-  ticketId,
-  type,
-  actorId,
-  recipientIds,
-}: {
+type TicketNotification = {
   ticketId: string;
   type: NotificationType;
   /** Never told of their own change. */
   actorId: string;
-  recipientIds: (string | null | undefined)[];
-}) {
+};
+
+export async function notifyTicket({
+  recipientIds,
+  ...notification
+}: TicketNotification & { recipientIds: (string | null | undefined)[] }) {
+  const { ticketId, type, actorId } = notification;
   const recipients = [...new Set(recipientIds)].filter(
     (id): id is string => !!id && id !== actorId,
   );
   if (recipients.length === 0) return;
-  // The change has committed, so nothing here may throw back to the caller.
   try {
     await db
       .insert(notifications)
       .values(recipients.map((recipientId) => ({ recipientId, type, ticketId, actorId })));
     const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = env;
-    if (apiKey && from && !IN_APP_ONLY.includes(type)) {
+    if (apiKey && from && !NOTIFICATION_TYPES[type].inAppOnly) {
       // Throws outside a request scope, such as in a script.
-      after(() => emailTicketNotification({ apiKey, from }, ticketId, type, actorId, recipients));
+      after(() => emailTicketNotification({ apiKey, from }, notification, recipients));
     }
   } catch (error) {
-    console.error("Ticket notifications failed", error);
-    captureHandledError(error, "ticket-notifications", { extra: { ticketId, type } });
+    reportFailure("Ticket notifications failed", error, { ticketId, type });
   }
 }
 
 async function emailTicketNotification(
   { apiKey, from }: { apiKey: string; from: string },
-  ticketId: string,
-  type: NotificationType,
-  actorId: string,
+  { ticketId, type, actorId }: TicketNotification,
   recipientIds: string[],
 ) {
   try {
@@ -106,14 +100,12 @@ async function emailTicketNotification(
             });
           }
         } catch (error) {
-          console.error("Sending a ticket email failed", error);
-          captureHandledError(error, "ticket-notifications", { extra: { ticketId } });
+          reportFailure("Sending a ticket email failed", error, { ticketId });
         }
       }),
     );
   } catch (error) {
-    console.error("Sending ticket notification emails failed", error);
-    captureHandledError(error, "ticket-notifications", { extra: { ticketId } });
+    reportFailure("Sending ticket notification emails failed", error, { ticketId });
   }
 }
 
@@ -128,7 +120,8 @@ export async function listNotifications(userId: string) {
 }
 export type Notifications = Awaited<ReturnType<typeof listNotifications>>;
 
-export type NotificationView = "unread" | "read";
+export const NOTIFICATION_VIEWS = ["unread", "read"] as const;
+export type NotificationView = (typeof NOTIFICATION_VIEWS)[number];
 
 /** A page of the reader's notifications, newest first, after the one with id `before` if given. */
 export async function listNotificationPage(
@@ -244,4 +237,9 @@ async function nameOf(userId: string) {
     db.query.user.findFirst({ where: (u, { eq }) => eq(u.id, userId), columns: { name: true } }),
   ]);
   return people.get(userId)?.name || account?.name || null;
+}
+
+function reportFailure(message: string, error: unknown, extra: Record<string, unknown>) {
+  console.error(message, error);
+  captureHandledError(error, "ticket-notifications", { extra });
 }

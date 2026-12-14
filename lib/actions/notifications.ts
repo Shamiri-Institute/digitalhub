@@ -12,6 +12,7 @@ import {
   listNotifications,
   markNotificationsRead as markRead,
   markTicketNotificationsRead as markTicketRead,
+  NOTIFICATION_VIEWS,
   type NotificationPage,
   type Notifications,
   type NotificationView,
@@ -47,7 +48,6 @@ export async function notificationsIfChanged(
   }
 }
 
-/** The page of the caller's notifications in `view` after the one with id `before`. */
 export async function listEarlierNotifications(
   view: NotificationView,
   before: string,
@@ -55,7 +55,7 @@ export async function listEarlierNotifications(
   try {
     const { userId } = await requireAuthRole(...Object.values(ImplementerRole));
     const data = await listPage(userId, {
-      view: z.enum(["unread", "read"]).parse(view),
+      view: z.enum(NOTIFICATION_VIEWS).parse(view),
       before: z.string().max(255).parse(before),
     });
     return { success: true, message: "Listed", data };
@@ -64,7 +64,6 @@ export async function listEarlierNotifications(
   }
 }
 
-/** Marks the caller's notifications about a ticket read as they open it. */
 export async function markTicketNotificationsRead(ticketId: string): Promise<ActionResponse> {
   try {
     const { userId } = await requireAuthRole(...Object.values(ImplementerRole));

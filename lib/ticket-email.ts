@@ -3,20 +3,8 @@
 // web fonts; elsewhere both fall back to Arial.
 
 import type { NotificationType, TicketPriorityLevel } from "#/db/enums";
+import { NOTIFICATION_TYPES } from "#/lib/notification-display";
 import { sentenceLabel } from "#/lib/utils";
-
-/** Follows the ticket's subject: "Laptop won't start was escalated to you". */
-const NOTIFICATION_TEXT: Record<NotificationType, string> = {
-  TICKET_ASSIGNED: "was assigned to you",
-  TICKET_ESCALATED: "was escalated to you",
-  TICKET_REASSIGNED: "was reassigned to you",
-  TICKET_REOPENED: "was reopened and sent to you",
-  TICKET_RESOLVED: "was resolved",
-  TICKET_CANCELLED: "was cancelled",
-  TICKET_COMMENTED: "has a new comment",
-  TICKET_STARTED: "was started",
-  TICKET_PRIORITY_CHANGED: "had its priority changed",
-};
 
 export type TicketEmailInput = {
   type: NotificationType;
@@ -31,22 +19,6 @@ export type TicketEmailInput = {
   link: string;
 };
 
-// What the actor did, said to the reader.
-const HEADLINE: Partial<Record<NotificationType, string>> = {
-  TICKET_ASSIGNED: "sent you a new ticket",
-  TICKET_ESCALATED: "escalated a ticket to you",
-  TICKET_REASSIGNED: "reassigned a ticket to you",
-  TICKET_REOPENED: "reopened a ticket and sent it to you",
-  TICKET_RESOLVED: "resolved your ticket",
-  TICKET_CANCELLED: "cancelled a ticket you hold",
-  TICKET_COMMENTED: "commented on a ticket",
-};
-
-const WHY: Partial<Record<NotificationType, string>> = {
-  TICKET_RESOLVED: "You got this because you raised this ticket.",
-  TICKET_CANCELLED: "You got this because you held this ticket.",
-  TICKET_COMMENTED: "You got this because you raised or hold this ticket.",
-};
 const WHY_HOLDER = "You got this because the ticket is now yours.";
 
 const PRIORITY_COLOUR: Partial<Record<TicketPriorityLevel, string>> = {
@@ -69,12 +41,10 @@ function escape(text: string) {
 }
 
 export function renderTicketEmail({ type, actorName, ticket, link }: TicketEmailInput) {
-  const subject = `Ticket #${ticket.visibleId}: ${ticket.subject} ${NOTIFICATION_TEXT[type]}`;
-  const headline =
-    actorName && HEADLINE[type]
-      ? `${actorName} ${HEADLINE[type]}`
-      : `A ticket ${NOTIFICATION_TEXT[type]}`;
-  const why = `${WHY[type] ?? WHY_HOLDER} Reply on the ticket, not to this email.`;
+  const { text: done, headline: did, why: reason = WHY_HOLDER } = NOTIFICATION_TYPES[type];
+  const subject = `Ticket #${ticket.visibleId}: ${ticket.subject} ${done}`;
+  const headline = actorName && did ? `${actorName} ${did}` : `A ticket ${done}`;
+  const why = `${reason} Reply on the ticket, not to this email.`;
   const details: [string, string, string?][] = [
     ["Ticket", `#${ticket.visibleId}`],
     ["Category", sentenceLabel(ticket.category)],
