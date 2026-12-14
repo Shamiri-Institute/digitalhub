@@ -190,7 +190,7 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
           questionnaireType === "none" || questionnaireType == null ? null : questionnaireType,
         assignedGroupId,
       })
-      .returning();
+      .returning({ id: student.id, studentName: student.studentName });
     if (!created) {
       throw new Error("Could not create the student");
     }
@@ -199,7 +199,6 @@ export async function submitStudentDetails(data: z.infer<typeof StudentDetailsSc
     return {
       success: true,
       message: `Successfully added ${created.studentName} to group ${group.groupName}`,
-      data: created,
     };
   } catch (err) {
     return actionFailure(err, "Sorry, could not update student information.");
@@ -482,8 +481,18 @@ export async function checkExistingStudents(admissionNumber: string, schoolId: s
   return db.query.student.findMany({
     where: (s, { and, eq, isNull }) =>
       and(isNull(s.archivedAt), eq(s.admissionNumber, admissionNumber), eq(s.schoolId, schoolId)),
+    columns: {
+      id: true,
+      studentName: true,
+      admissionNumber: true,
+      form: true,
+      stream: true,
+    },
     with: {
-      assignedGroup: { with: { leader: { columns: { id: true, fellowName: true } } } },
+      assignedGroup: {
+        columns: { groupName: true },
+        with: { leader: { columns: { fellowName: true } } },
+      },
     },
   });
 }
