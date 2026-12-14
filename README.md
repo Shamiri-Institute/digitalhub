@@ -4,7 +4,7 @@
 
 # Shamiri Digital Hub
 
-The Shamiri Digital Hub is a comprehensive digital platform designed to manage youth mental health intervention programs at scale. Built by the [Shamiri Institute](https://www.shamiri.institute/), this platform streamlines the delivery of evidence-based mental health interventions across schools and communities
+The Shamiri Digital Hub is a comprehensive digital platform designed to manage youth mental health intervention programs at scale. Built by the [Shamiri Institute](https://www.shamiri.institute/), this platform streamlines the delivery of evidence-based mental health interventions across schools and communities.
 
 ## Key Features
 
