@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.20.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.3...v2.20.0) (2026-12-15)
+
+### Features
+
+- ask for cookie consent before optional tracking ([#1173](https://github.com/Shamiri-Institute/digitalhub/issues/1173)) ([c887254](https://github.com/Shamiri-Institute/digitalhub/commit/c88725449e369380a063ca2f81721288cac77071))
+
 ## [2.19.3](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.2...v2.19.3) (2026-12-14)
 
 ## [2.19.2](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.1...v2.19.2) (2026-12-14)
