@@ -6,6 +6,8 @@ import {
   AdminTeam,
   caseStatusOptions,
   clinicalSessionLabels,
+  FacilityOwnership,
+  FacilityService,
   FollowUpPlanOptions,
   ImplementerRole,
   RecordingProcessingStatus,
@@ -2218,6 +2220,7 @@ async function main() {
 
   await createDemoRecords(schoolsWithGroupsAndFellows, students, interventionSessions);
   await createResearchPrintRun(arsenal);
+  await createReferralFacilities(arsenal, otherHubs);
 
   // Until autovacuum analyzes the new rows, the planner has no statistics and some fixture queries
   // that take under a second instead run for minutes.
@@ -2273,6 +2276,67 @@ async function createResearchPrintRun(arsenal: Hub) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one file's copies at a time, as the job does
     await db.transaction((tx) => issuePrintFile(tx, file.id));
   }
+}
+
+type ReferralFacility = InferInsertModel<typeof schema.referralFacility>;
+
+const murangaMentalHealthClinic: Omit<ReferralFacility, "hubId"> = {
+  name: "Murang'a Level 5 Hospital – Mental Health Clinic",
+  county: "Murang'a",
+  subCounty: "Kiharu",
+  level: 5,
+  ownership: FacilityOwnership.PUBLIC,
+  address: "Hospital Road, Murang'a town",
+  hours: "Mon–Fri, 8:00–17:00; casualty 24 h",
+  services: [
+    FacilityService.PSYCHIATRY,
+    FacilityService.COUNSELLING,
+    FacilityService.ADOLESCENT_CLINIC,
+    FacilityService.GBV_POST_RAPE_CARE,
+  ],
+  mentalHealthContactName: "Nurse Grace Mwangi",
+  mentalHealthContactPhone: "0712000501",
+  handlesEmergencies: true,
+  emergencyPhone: "0712000599",
+};
+
+function fakeReferralFacility(hubId: string): ReferralFacility {
+  const county = faker.helpers.arrayElement(KENYAN_COUNTIES);
+  const handlesEmergencies = faker.datatype.boolean();
+  return {
+    id: objectId("fac"),
+    hubId,
+    name: `${county.name} ${faker.helpers.arrayElement(["Health Centre", "Sub-County Hospital", "Medical Centre"])}`,
+    county: county.name,
+    subCounty: faker.helpers.arrayElement(county.sub_counties),
+    level: faker.number.int({ min: 2, max: 6 }),
+    ownership: faker.helpers.enumValue(FacilityOwnership),
+    address: faker.location.streetAddress(),
+    hours: "Mon–Fri, 8:00–17:00",
+    services: faker.helpers.arrayElements(Object.values(FacilityService), { min: 1, max: 3 }),
+    mentalHealthContactName: faker.person.fullName(),
+    mentalHealthContactPhone: faker.helpers.fromRegExp("07[1-9]{8}"),
+    mentalHealthContactEmail: faker.datatype.boolean()
+      ? faker.internet.email().toLowerCase()
+      : null,
+    handlesEmergencies,
+    emergencyPhone: handlesEmergencies ? faker.helpers.fromRegExp("07[1-9]{8}") : null,
+  };
+}
+
+/** Two or three facilities in every hub; Arsenal's include the Murang'a clinic. */
+async function createReferralFacilities(arsenal: Hub, otherHubs: Hub[]) {
+  console.log("creating referral facilities");
+  const facilities = [
+    { ...murangaMentalHealthClinic, id: objectId("fac"), hubId: arsenal.id },
+    fakeReferralFacility(arsenal.id),
+    ...otherHubs.flatMap((hub) =>
+      Array.from({ length: faker.number.int({ min: 2, max: 3 }) }, () =>
+        fakeReferralFacility(hub.id),
+      ),
+    ),
+  ];
+  await insertMany(schema.referralFacility, facilities);
 }
 
 main()

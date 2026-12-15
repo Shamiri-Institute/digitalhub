@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Cookie,
   GraduationCap,
+  Hospital,
   LogOut,
   type LucideIcon,
   Menu,
@@ -113,7 +114,14 @@ function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
     case "cl":
       return [supervisorsTab, fellowsTab, studentsTab, clinicalTab, triageTab, ticketsTab];
     case "ct":
-      return [supervisorsTab, fellowsTab, studentsTab, clinicalTab, ticketsTab];
+      return [
+        supervisorsTab,
+        fellowsTab,
+        studentsTab,
+        clinicalTab,
+        { segment: "facilities", label: "Facilities", icon: Hospital },
+        ticketsTab,
+      ];
     default:
       return [];
   }
