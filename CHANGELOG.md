@@ -2,6 +2,75 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.19.3](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.2...v2.19.3) (2026-12-14)
+
+## [2.19.2](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.1...v2.19.2) (2026-12-14)
+
+### Bug Fixes
+
+- **student:** restrict student query column projections sent to browser ([#1171](https://github.com/Shamiri-Institute/digitalhub/issues/1171)) ([0fd6ff8](https://github.com/Shamiri-Institute/digitalhub/commit/0fd6ff883f81846033a9a5dbd83f86a41d310f4a))
+
+## [2.19.1](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.0...v2.19.1) (2026-12-14)
+
+### Bug Fixes
+
+- **actions:** reject a server-action catch that drops its error ([#1167](https://github.com/Shamiri-Institute/digitalhub/issues/1167)) ([2b012f7](https://github.com/Shamiri-Institute/digitalhub/commit/2b012f70c249fce3938b2bdbe44eb12b040afd14))
+- **lint:** reject parsing a non-ISO date string with Date ([#1169](https://github.com/Shamiri-Institute/digitalhub/issues/1169)) ([6b2a016](https://github.com/Shamiri-Institute/digitalhub/commit/6b2a016eacd9f2669bd757f2bb586d7354d9b0ef))
+
+## [2.19.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.18.0...v2.19.0) (2026-12-10)
+
+### Features
+
+- **recordings:** listen to the recording from its transcript and feedback ([#1160](https://github.com/Shamiri-Institute/digitalhub/issues/1160)) ([3f72286](https://github.com/Shamiri-Institute/digitalhub/commit/3f7228664f1af812cc5c5480e8a24c79f1128968))
+
+### Bug Fixes
+
+- **actions:** stop showing a caught error's message ([#1155](https://github.com/Shamiri-Institute/digitalhub/issues/1155)) ([f7e221a](https://github.com/Shamiri-Institute/digitalhub/commit/f7e221a4bf850231f09967cf0041f888edcecd68))
+- **types:** drop the session report ts-expect-error ([#1156](https://github.com/Shamiri-Institute/digitalhub/issues/1156)) ([fa01e9a](https://github.com/Shamiri-Institute/digitalhub/commit/fa01e9acad04b6793c457c2598ec325242152351))
+- **ui:** reject console.log in app and components ([#1157](https://github.com/Shamiri-Institute/digitalhub/issues/1157)) ([80c0393](https://github.com/Shamiri-Institute/digitalhub/commit/80c03936f56a71d571df24b5cd8fc37baa54cc06))
+
+## [2.18.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.17.0...v2.18.0) (2026-12-10)
+
+### Features
+
+- **observability:** close Sentry error blind spots and add OTEL pipeline spans ([#1148](https://github.com/Shamiri-Institute/digitalhub/issues/1148)) ([260f6be](https://github.com/Shamiri-Institute/digitalhub/commit/260f6bee5deea854c536474bbeaf7cf9e9a84cb9))
+
+### Bug Fixes
+
+- **attendance:** show the attendance option labels again ([#1151](https://github.com/Shamiri-Institute/digitalhub/issues/1151)) ([f80d4d4](https://github.com/Shamiri-Institute/digitalhub/commit/f80d4d4616cc44deb05c92b73b3a1eaa44265f30))
+- **clinical:** keep the footer at the bottom of the clinical cases page ([#1152](https://github.com/Shamiri-Institute/digitalhub/issues/1152)) ([9177fff](https://github.com/Shamiri-Institute/digitalhub/commit/9177fff41d0213c42de52c33aacf13e9814ea868))
+- **db:** catch every drop migration without a leading lock_timeout ([#1139](https://github.com/Shamiri-Institute/digitalhub/issues/1139)) ([fad2fd1](https://github.com/Shamiri-Institute/digitalhub/commit/fad2fd1f09b419752e1e7ee39fb052418bc8d7a2))
+- **db:** refuse to reset a preview database another branch owns ([#1140](https://github.com/Shamiri-Institute/digitalhub/issues/1140)) ([e067bfb](https://github.com/Shamiri-Institute/digitalhub/commit/e067bfbbce6cdbf4058a1312b2b8ecd0c78abe9c))
+- **layout:** keep the page footer at the bottom of every page ([#1154](https://github.com/Shamiri-Institute/digitalhub/issues/1154)) ([1243815](https://github.com/Shamiri-Institute/digitalhub/commit/1243815cdb4a700ab0b5e63528c1ba1b779ff4e9))
+- **observability:** report unexpected server-action errors to Sentry, and redact database errors ([#1149](https://github.com/Shamiri-Institute/digitalhub/issues/1149)) ([29956e5](https://github.com/Shamiri-Institute/digitalhub/commit/29956e58c134fdb5af8db90eba1a74c691d68309))
+- **payouts:** date a payout statement by when it is written ([#1142](https://github.com/Shamiri-Institute/digitalhub/issues/1142)) ([d10394b](https://github.com/Shamiri-Institute/digitalhub/commit/d10394b23857e676de8f807bf66563957136dc63))
+- **schedule:** parse the session start time so Safari can schedule and reschedule sessions ([#1153](https://github.com/Shamiri-Institute/digitalhub/issues/1153)) ([f30070d](https://github.com/Shamiri-Institute/digitalhub/commit/f30070dc3f074380f64a0726a9d3c4dda01efc96))
+- **students:** re-check school and group inside a student's transfer and move ([#1141](https://github.com/Shamiri-Institute/digitalhub/issues/1141)) ([f37e446](https://github.com/Shamiri-Institute/digitalhub/commit/f37e446e9bec47205f37e703e65da9e3f19397cc))
+- **triage:** stop the two triage-referral e2e tests failing on dev ([#1147](https://github.com/Shamiri-Institute/digitalhub/issues/1147)) ([67981d0](https://github.com/Shamiri-Institute/digitalhub/commit/67981d096fa0669bb6859986acda4345785a8c21))
+
+## [2.17.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.16.0...v2.17.0) (2026-12-09)
+
+### Features
+
+- **survey:** place unidentified pages by their printed code, and list missing pages ([#1116](https://github.com/Shamiri-Institute/digitalhub/issues/1116)) ([1bac67f](https://github.com/Shamiri-Institute/digitalhub/commit/1bac67fb833bd04546caf3cf9072248ff92820c1))
+- **survey:** run an upload the pipeline stopped again once, automatically ([#1144](https://github.com/Shamiri-Institute/digitalhub/issues/1144)) ([4784059](https://github.com/Shamiri-Institute/digitalhub/commit/4784059aa32412a50b1f558bad68173a877143ba))
+- **survey:** set aside scanned pages that aren't survey pages, and name people in copy history ([#1117](https://github.com/Shamiri-Institute/digitalhub/issues/1117)) ([6f500e0](https://github.com/Shamiri-Institute/digitalhub/commit/6f500e0ee80e75926c76bee2ccb3a944b9f9d14a))
+- **survey:** show progress by hub and school, and export chosen versions and copies as CSV ([#1111](https://github.com/Shamiri-Institute/digitalhub/issues/1111)) ([9ffcfc9](https://github.com/Shamiri-Institute/digitalhub/commit/9ffcfc99a7d709a94df6b4a8fd68600016cdc12a))
+- **survey:** verify and reopen a copy from its own page ([#1115](https://github.com/Shamiri-Institute/digitalhub/issues/1115)) ([b51f1eb](https://github.com/Shamiri-Institute/digitalhub/commit/b51f1eb5d190e13da87bd9dc8febfbda574accdb))
+
+### Bug Fixes
+
+- **auth:** sign out archived fellows and supervisors ([#1133](https://github.com/Shamiri-Institute/digitalhub/issues/1133)) ([859cfa6](https://github.com/Shamiri-Institute/digitalhub/commit/859cfa647bd44a228dc8a09acb4fbbe8c5fb315d))
+- **auth:** sign out fellows and supervisors who drop out ([#1131](https://github.com/Shamiri-Institute/digitalhub/issues/1131)) ([f9e7d33](https://github.com/Shamiri-Institute/digitalhub/commit/f9e7d33924511c21c1b7521498106443d20308e0))
+- **auth:** stop profile edits from moving a shared login's email ([#1126](https://github.com/Shamiri-Institute/digitalhub/issues/1126)) ([299748b](https://github.com/Shamiri-Institute/digitalhub/commit/299748bd10c1df8cb35632a2d2369f06dc16da6a))
+- **db:** fail db:check when the migration journal is out of order ([#1129](https://github.com/Shamiri-Institute/digitalhub/issues/1129)) ([97f8a81](https://github.com/Shamiri-Institute/digitalhub/commit/97f8a811bb41c36ccab347a6d8db67970f5c3795))
+- **payouts:** list fellows with no supervisor in a payout's breakdown ([#1128](https://github.com/Shamiri-Institute/digitalhub/issues/1128)) ([edb504d](https://github.com/Shamiri-Institute/digitalhub/commit/edb504d07dce8cd2b8141bb1a40af3a6017bccee))
+- **schedule:** keep calendar navigation buttons in place across periods ([#1112](https://github.com/Shamiri-Institute/digitalhub/issues/1112)) ([1d06350](https://github.com/Shamiri-Institute/digitalhub/commit/1d0635064f4f163642e02539935402f6d08b2472))
+- **sessions,clinical:** stop two submits at once from saving duplicates ([#1134](https://github.com/Shamiri-Institute/digitalhub/issues/1134)) ([9f3a4d7](https://github.com/Shamiri-Institute/digitalhub/commit/9f3a4d77566061da6c3da98518202e98ce72120a))
+- **survey:** refuse a number range its digit boxes can't hold ([#1137](https://github.com/Shamiri-Institute/digitalhub/issues/1137)) ([788fb5f](https://github.com/Shamiri-Institute/digitalhub/commit/788fb5f03262f0059356796ee7bbe4844dc8728b))
+- **triage:** stop sending fellows the referred supervisor's record ([#1127](https://github.com/Shamiri-Institute/digitalhub/issues/1127)) ([2a0fa9b](https://github.com/Shamiri-Institute/digitalhub/commit/2a0fa9b4df3a43bd4c6338e84625609f51f9c6d2))
+- **ui:** keep menus, selects and popovers still while they open ([#1113](https://github.com/Shamiri-Institute/digitalhub/issues/1113)) ([0f94c89](https://github.com/Shamiri-Institute/digitalhub/commit/0f94c89ce624a26e988a31d747044eafed117247))
+
 ## [2.16.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.15.0...v2.16.0) (2026-11-26)
 
 ### Features

@@ -37,10 +37,12 @@ export const SurveyAuditAction = {
 } as const;
 export type SurveyAuditAction = (typeof SurveyAuditAction)[keyof typeof SurveyAuditAction];
 
+export type SurveyEventActor =
+  | { kind: typeof SurveyAuditActor.USER; userId: string }
+  | { kind: typeof SurveyAuditActor.PIPELINE | typeof SurveyAuditActor.SYSTEM };
+
 type SurveyEvent = {
-  actor:
-    | { kind: typeof SurveyAuditActor.USER; userId: string }
-    | { kind: typeof SurveyAuditActor.PIPELINE | typeof SurveyAuditActor.SYSTEM };
+  actor: SurveyEventActor;
   entityId: string;
   action: SurveyAuditAction;
   before?: JsonValue;

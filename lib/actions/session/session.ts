@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq, inArray, isNotNull, isNull, ne, or, type SQL } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import {
@@ -13,14 +13,17 @@ import {
 import { db } from "#/db/client";
 import { ImplementerRole, SessionStatus } from "#/db/enums";
 import {
+  hub as hubTable,
   interventionGroup,
   interventionSession,
   interventionSessionRating,
+  school,
   sessionComment,
   student,
   studentAttendance,
 } from "#/db/schema";
 import { getActiveProjectId } from "#/lib/active-project-id";
+import { actionFailure, ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { clinicalCasesCountExtras, fetchScheduleSupervisors } from "#/lib/actions/schedule-data";
 import { NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
 import {
@@ -70,7 +73,9 @@ async function updateSessionOrThrow(
     .where(and(eq(interventionSession.id, id), from))
     .returning({ id: interventionSession.id });
   if (updated.length === 0) {
-    throw new Error("This session changed since you opened it. Reload the page and try again.");
+    throw new ActionError(
+      "This session changed since you opened it. Reload the page and try again.",
+    );
   }
 }
 
@@ -94,52 +99,64 @@ export async function createNewSession(data: z.infer<typeof ScheduleNewSessionSc
     if (parsedData.schoolId) {
       await requireSchoolInHub(parsedData.schoolId, callerHubId);
     }
-    if (
+    const isHubSession =
       hubSessionType.sessionType === "SUPERVISION" ||
       hubSessionType.sessionType === "TRAINING" ||
-      hubSessionType.sessionType === "SPECIAL"
-    ) {
-      const existingSession = await db.query.interventionSession.findFirst({
-        where: (s, { and, eq }) => and(eq(s.hubId, hub.id), eq(s.sessionId, parsedData.sessionId)),
-      });
-      if (existingSession) {
-        console.error(`This session already exists for hub ${hub.hubName}`);
-        return {
-          success: false,
-          data: existingSession,
-          message: "This session already exists for this hub",
-        };
-      }
-    } else {
-      const { schoolId } = parsedData;
-      if (!schoolId) {
-        throw new Error("A school is required for this session type.");
-      }
-      const existingSession = await db.query.interventionSession.findFirst({
-        where: (s, { and, eq }) =>
-          and(eq(s.schoolId, schoolId), eq(s.sessionId, parsedData.sessionId)),
-        with: { school: true },
-      });
-      if (existingSession) {
-        console.error(`This session already exists for ${existingSession?.school?.schoolName}`);
-        return {
-          success: false,
-          data: existingSession,
-          message: `This session already exists for ${existingSession?.school?.schoolName}`,
-        };
-      }
+      hubSessionType.sessionType === "SPECIAL";
+    const { schoolId } = parsedData;
+    if (!isHubSession && !schoolId) {
+      throw new Error("A school is required for this session type.");
     }
-    await db.insert(interventionSession).values({
-      id: objectId("isess"),
-      sessionId: parsedData.sessionId,
-      sessionDate: parsedData.sessionDate,
-      yearOfImplementation: parsedData.sessionDate.getFullYear() || new Date().getFullYear(),
-      schoolId: parsedData.schoolId !== "" ? parsedData.schoolId : undefined,
-      occurred: false,
-      projectId: hubSessionType.hub.projectId,
-      hubId: hub.id,
-      venue: parsedData.venue,
+    const clash = await db.transaction(async (tx) => {
+      // Two schedules of one session each found no session before either inserted. Locking the
+      // hub or school the session belongs to makes the second wait and then find the first.
+      if (isHubSession) {
+        await tx
+          .select({ id: hubTable.id })
+          .from(hubTable)
+          .where(eq(hubTable.id, hub.id))
+          .for("no key update");
+        const existingSession = await tx.query.interventionSession.findFirst({
+          where: (s, { and, eq }) =>
+            and(eq(s.hubId, hub.id), eq(s.sessionId, parsedData.sessionId)),
+        });
+        if (existingSession) {
+          return { existingSession, message: "This session already exists for this hub" };
+        }
+      } else if (schoolId) {
+        await tx
+          .select({ id: school.id })
+          .from(school)
+          .where(eq(school.id, schoolId))
+          .for("no key update");
+        const existingSession = await tx.query.interventionSession.findFirst({
+          where: (s, { and, eq }) =>
+            and(eq(s.schoolId, schoolId), eq(s.sessionId, parsedData.sessionId)),
+          with: { school: true },
+        });
+        if (existingSession) {
+          return {
+            existingSession,
+            message: `This session already exists for ${existingSession.school?.schoolName}`,
+          };
+        }
+      }
+      await tx.insert(interventionSession).values({
+        id: objectId("isess"),
+        sessionId: parsedData.sessionId,
+        sessionDate: parsedData.sessionDate,
+        yearOfImplementation: parsedData.sessionDate.getFullYear() || new Date().getFullYear(),
+        schoolId: schoolId !== "" ? schoolId : undefined,
+        occurred: false,
+        projectId: hubSessionType.hub.projectId,
+        hubId: hub.id,
+        venue: parsedData.venue,
+      });
+      return null;
     });
+    if (clash) {
+      return { success: false, data: clash.existingSession, message: clash.message };
+    }
     refresh();
 
     return {
@@ -147,7 +164,7 @@ export async function createNewSession(data: z.infer<typeof ScheduleNewSessionSc
       message: "Successfully scheduled new session.",
     };
   } catch (error: unknown) {
-    console.error(error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Something went wrong while scheduling a new session",
@@ -165,11 +182,11 @@ export async function cancelSession(id: string) {
       caller.role === ImplementerRole.SUPERVISOR &&
       session.school?.assignedSupervisorId !== caller.profileId
     ) {
-      throw new Error(`You are not assigned to ${session.school?.schoolName}`);
+      throw new ActionError(`You are not assigned to ${session.school?.schoolName}`);
     }
 
     if (session.occurred) {
-      throw new Error("This session has already occurred, so it cannot be cancelled.");
+      throw new ActionError("This session has already occurred, so it cannot be cancelled.");
     }
 
     await updateSessionOrThrow(id, { status: "Cancelled" }, sessionNotOccurred);
@@ -180,11 +197,7 @@ export async function cancelSession(id: string) {
       message: "Successfully cancelled session.",
     };
   } catch (error: unknown) {
-    console.error(error);
-    return {
-      success: false,
-      message: (error as Error)?.message ?? "An error occurred while marking attendance.",
-    };
+    return actionFailure(error, "An error occurred while marking attendance.");
   }
 }
 
@@ -200,11 +213,11 @@ export async function rescheduleSession(id: string, data: z.infer<typeof Resched
       caller.role === ImplementerRole.SUPERVISOR &&
       session.school?.assignedSupervisorId !== caller.profileId
     ) {
-      throw new Error(`You are not assigned to ${session.school?.schoolName}`);
+      throw new ActionError(`You are not assigned to ${session.school?.schoolName}`);
     }
 
     if (session.occurred) {
-      throw new Error("This session has already occurred, so it cannot be rescheduled.");
+      throw new ActionError("This session has already occurred, so it cannot be rescheduled.");
     }
 
     await updateSessionOrThrow(
@@ -219,11 +232,7 @@ export async function rescheduleSession(id: string, data: z.infer<typeof Resched
       message: "Successfully rescheduled session.",
     };
   } catch (error: unknown) {
-    console.error(error);
-    return {
-      success: false,
-      message: (error as Error)?.message ?? "An error occurred while marking attendance.",
-    };
+    return actionFailure(error, "An error occurred while marking attendance.");
   }
 }
 
@@ -243,10 +252,10 @@ export async function submitQualitativeFeedback({
       content: notes,
       userId,
     });
-    revalidatePath("/sc/reporting/school-reports/session");
+    refresh();
     return { success: true, message: "Notes submitted successfully" };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return { success: false, message: "Something went wrong" };
   }
 }
@@ -272,7 +281,7 @@ export async function submitSessionRatings(data: z.infer<typeof SessionRatingsSc
     requireSessionInCallerHub(session, supervisorHubId);
 
     if (session.school?.assignedSupervisorId !== supervisorId) {
-      throw new Error(`You are not assigned to ${session.school?.schoolName}`);
+      throw new ActionError(`You are not assigned to ${session.school?.schoolName}`);
     }
     const savedRating = await db.query.interventionSessionRating.findFirst({
       where: (r, { and, eq }) => and(eq(r.sessionId, sessionId), eq(r.supervisorId, supervisorId)),
@@ -305,11 +314,7 @@ export async function submitSessionRatings(data: z.infer<typeof SessionRatingsSc
       message: "Successfully submitted session ratings.",
     };
   } catch (error: unknown) {
-    console.error(error);
-    return {
-      success: false,
-      message: (error as Error)?.message ?? "An error occurred while submitting session ratings.",
-    };
+    return actionFailure(error, "An error occurred while submitting session ratings.");
   }
 }
 
@@ -322,7 +327,9 @@ export async function markSessionOccurrence(data: z.infer<typeof MarkSessionOccu
     requireSessionInCallerHub(session, hubId);
 
     if (session.sessionDate > new Date()) {
-      throw new Error("This session's date has not arrived yet. Please check the date and time.");
+      throw new ActionError(
+        "This session's date has not arrived yet. Please check the date and time.",
+      );
     }
 
     const schoolSessionTypes = ["INTERVENTION", "DATA_COLLECTION", "CLINICAL"];
@@ -333,7 +340,7 @@ export async function markSessionOccurrence(data: z.infer<typeof MarkSessionOccu
       session.school?.assignedSupervisorId !== profileId &&
       role === ImplementerRole.SUPERVISOR
     ) {
-      throw new Error(
+      throw new ActionError(
         `Something went wrong. You are not assigned to ${session.school?.schoolName}`,
       );
     }
@@ -342,7 +349,7 @@ export async function markSessionOccurrence(data: z.infer<typeof MarkSessionOccu
       venueSessionTypes.includes(session.session?.sessionType) &&
       role === ImplementerRole.SUPERVISOR
     ) {
-      throw new Error("Something went wrong. You are not authorized to perform this action.");
+      throw new ActionError("Something went wrong. You are not authorized to perform this action.");
     }
     if (!session.session) {
       throw new Error(
@@ -351,13 +358,13 @@ export async function markSessionOccurrence(data: z.infer<typeof MarkSessionOccu
     }
 
     if (session.occurred) {
-      throw new Error(
+      throw new ActionError(
         "This session has already been marked as occurred. Contact support to change it.",
       );
     }
     const occurred = parsedData.occurrence === "attended";
     if (occurred && session.status === SessionStatus.Cancelled) {
-      throw new Error("This session has been cancelled, so it cannot be marked as occurred.");
+      throw new ActionError("This session has been cancelled, so it cannot be marked as occurred.");
     }
 
     await updateSessionOrThrow(
@@ -372,11 +379,7 @@ export async function markSessionOccurrence(data: z.infer<typeof MarkSessionOccu
       message: "Successfully updated session occurrence",
     };
   } catch (error: unknown) {
-    console.error(error);
-    return {
-      success: false,
-      message: (error as Error)?.message ?? "An error occurred while marking attendance.",
-    };
+    return actionFailure(error, "An error occurred while marking attendance.");
   }
 }
 

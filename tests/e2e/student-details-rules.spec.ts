@@ -195,6 +195,48 @@ test("a hub coordinator moves a student to another school of the hub, into a gro
   await expect(await searchRows(page, studentName)).toHaveCount(0);
 });
 
+test("a student is not moved into a group archived while the move was being chosen", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const school = await createStudentSchool(undo);
+  const { studentName } = await school.addStudent();
+  const destinationGroupId = objectId("group");
+  const destinationGroupName = `${school.secondSchoolName} archived group`;
+  await db.insert(interventionGroup).values({
+    id: destinationGroupId,
+    groupName: destinationGroupName,
+    schoolId: school.secondSchoolId,
+    leaderId: school.fellowId,
+    projectId: school.projectId,
+  });
+  await signInWithEmail(context, school.coordinatorEmail);
+
+  await openStudentAction(
+    page,
+    `/hc/schools/${school.visibleId}/students`,
+    studentName,
+    "Move to another school",
+  );
+  const move = page.getByRole("dialog", { name: "Move student to another school" });
+  await move.getByRole("combobox", { name: /Destination school/ }).click();
+  await page.getByRole("option", { name: school.secondSchoolName, exact: true }).click();
+  await move.getByRole("combobox", { name: /Group \/ Fellow/ }).click();
+  await page
+    .getByRole("option", { name: `${destinationGroupName} · ${school.fellowName}`, exact: true })
+    .click();
+  await db
+    .update(interventionGroup)
+    .set({ archivedAt: new Date() })
+    .where(eq(interventionGroup.id, destinationGroupId));
+  await move.getByRole("button", { name: "Move student" }).click();
+  await expect(page.getByText(`Group ${destinationGroupName} is archived.`).first()).toBeVisible();
+
+  await page.goto(getUrl(`/hc/schools/${school.visibleId}/students`));
+  await expect(await rowWithCell(page, page.getByRole("main"), studentName)).toBeVisible();
+});
+
 test("a hub coordinator moved to another hub cannot archive their old hub's student", async ({
   page,
   context,

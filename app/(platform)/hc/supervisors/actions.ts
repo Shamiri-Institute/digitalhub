@@ -23,10 +23,13 @@ import {
   weeklyTeamMeetingReport,
 } from "#/db/schema";
 import { ImplementerRole } from "#/db/enums";
+import { actionFailure, ActionError, reportUnexpected } from "#/lib/actions/action-error";
+import { moveProfileLoginEmail } from "#/lib/actions/admin/members";
 import { requireHubRole } from "#/lib/auth/require-hub-role";
 import { objectId } from "#/lib/crypto";
 import { requireEvaluationEditable } from "#/lib/evaluation-edit-window";
 
+// no-refresh: no page reads team meeting reports
 export async function submitWeeklyTeamMeeting(data: z.infer<typeof WeeklyHubTeamMeetingSchema>) {
   try {
     const hubCoordinator = await checkAuth();
@@ -44,7 +47,7 @@ export async function submitWeeklyTeamMeeting(data: z.infer<typeof WeeklyHubTeam
       message: "Successfully submitted the weekly team meeting report",
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong. Please try again",
@@ -61,7 +64,7 @@ async function checkAuth() {
   const hubCoordinator = await currentHubCoordinator();
 
   if (!hubCoordinator) {
-    throw new Error("The session has not been authenticated");
+    throw new ActionError("The session has not been authenticated");
   }
   return hubCoordinator;
 }
@@ -76,7 +79,7 @@ async function checkSupervisorInHub(supervisorId: string) {
       columns: { id: true },
     })) !== undefined;
   if (!inHub) {
-    throw new Error("Supervisor not found in your hub");
+    throw new ActionError("Supervisor not found in your hub");
   }
   return hubCoordinator;
 }
@@ -105,7 +108,7 @@ export async function dropoutSupervisor(supervisorId: string, dropoutReason: str
       data: result,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong while trying to drop out the supervisor",
@@ -135,7 +138,7 @@ export async function undropSupervisor(supervisorId: string) {
       data: result,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong while trying to drop out the school",
@@ -143,6 +146,7 @@ export async function undropSupervisor(supervisorId: string) {
   }
 }
 
+// no-refresh: no page reads supervisor complaints
 export async function submitSupervisorComplaint(data: z.infer<typeof SubmitComplaintSchema>) {
   try {
     const parsedData = SubmitComplaintSchema.parse(data);
@@ -170,7 +174,7 @@ export async function submitSupervisorComplaint(data: z.infer<typeof SubmitCompl
       data: result,
     };
   } catch (e) {
-    console.error(e);
+    reportUnexpected(e);
     return {
       success: false,
       message: "Something went wrong while trying to submit a complaint",
@@ -195,32 +199,16 @@ export async function updateSupervisorDetails(data: z.infer<typeof EditSuperviso
     } = EditSupervisorSchema.parse(data);
     await checkSupervisorInHub(supervisorId);
 
-    const supervisorMember = await db.query.implementerMember.findFirst({
-      where: (m, { and, eq }) => and(eq(m.identifier, supervisorId), eq(m.role, "SUPERVISOR")),
-      columns: { userId: true },
-    });
-
-    if (!supervisorMember) {
-      return {
-        success: false,
-        message: "Something went wrong. Supervisor user record not found",
-      };
-    }
-
-    const existingUser = await db.query.user.findFirst({
-      where: (u, { and, eq, ne }) =>
-        and(eq(u.email, personalEmail), ne(u.id, supervisorMember.userId)),
-    });
-
-    if (existingUser) {
-      return {
-        success: false,
-        message: "Something went wrong. A user with this email already exists",
-      };
-    }
-
     await db.transaction(async (tx) => {
-      const updated = await tx
+      const [previous] = await tx
+        .select({ personalEmail: supervisor.personalEmail })
+        .from(supervisor)
+        .where(eq(supervisor.id, supervisorId))
+        .for("update");
+      if (!previous) {
+        throw new ActionError(`Supervisor ${supervisorId} not found`);
+      }
+      await tx
         .update(supervisor)
         .set({
           supervisorName,
@@ -234,19 +222,14 @@ export async function updateSupervisorDetails(data: z.infer<typeof EditSuperviso
           idNumber,
           dateOfBirth,
         })
-        .where(eq(supervisor.id, supervisorId))
-        .returning({ id: supervisor.id });
-      if (updated.length === 0) {
-        throw new Error(`Supervisor ${supervisorId} not found`);
-      }
+        .where(eq(supervisor.id, supervisorId));
 
-      const updatedUsers = await tx
-        .update(user)
-        .set({ email: personalEmail })
-        .where(eq(user.id, supervisorMember.userId))
-        .returning({ id: user.id });
-      if (updatedUsers.length === 0) {
-        throw new Error(`User ${supervisorMember.userId} not found`);
+      if (previous.personalEmail !== personalEmail) {
+        await moveProfileLoginEmail(
+          tx,
+          { identifier: supervisorId, role: ImplementerRole.SUPERVISOR, name: supervisorName },
+          personalEmail,
+        );
       }
     });
 
@@ -256,11 +239,7 @@ export async function updateSupervisorDetails(data: z.infer<typeof EditSuperviso
       message: `Successfully updated details for ${supervisorName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not update supervisor details.",
-    };
+    return actionFailure(err, "Sorry, could not update supervisor details.");
   }
 }
 
@@ -269,12 +248,12 @@ export async function createNewSupervisor(data: z.infer<typeof AddNewSupervisorS
     const hc = await currentHubCoordinator();
 
     if (!hc) {
-      throw new Error("The session has not been authenticated");
+      throw new ActionError("The session has not been authenticated");
     }
 
     const assignedHub = hc.profile?.assignedHub;
     if (!assignedHub) {
-      throw new Error("Hub coordinator has no assigned hub");
+      throw new ActionError("Hub coordinator has no assigned hub");
     }
 
     const parsedData = AddNewSupervisorSchema.parse(data);
@@ -339,11 +318,7 @@ export async function createNewSupervisor(data: z.infer<typeof AddNewSupervisorS
       message: `Successfully added ${result.supervisorName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not add new supervisor details.",
-    };
+    return actionFailure(err, "Sorry, could not add new supervisor details.");
   }
 }
 
@@ -377,7 +352,7 @@ export async function submitMonthlySupervisorEvaluation(
 
     const projectId = hc.profile?.assignedHub?.projectId;
     if (!projectId) {
-      throw new Error("Assigned hub has no project");
+      throw new ActionError("Assigned hub has no project");
     }
 
     const match = await db.query.monthlySupervisorEvaluation.findFirst({
@@ -445,11 +420,7 @@ export async function submitMonthlySupervisorEvaluation(
       message: "Successfully updated monthly evaluation.",
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not submit supervisor evaluation.",
-    };
+    return actionFailure(err, "Sorry, could not submit supervisor evaluation.");
   }
 }
 

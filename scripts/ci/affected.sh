@@ -18,7 +18,7 @@ everything() {
 [ "$event" = pull_request ] || everything
 changed=$(git diff --name-only "$base"..."$head")
 
-inert='^(.*\.md|LICENSE|\.agents/.*|\.claude/.*|\.github/copilot-instructions\.md)$'
+inert='^(.*\.md|LICENSE|\.claude/.*)$'
 # Reach unit tests without an import `vitest --changed` can follow.
 unit_wide='^(drizzle/.*|db/seed/.*|package\.json|pnpm-lock\.yaml|vitest\.config\.ts|tests/unit/setup\.ts|tsconfig\.json|\.github/.*|scripts/ci/.*)$'
 # Specs drive the app over HTTP, so no import graph links app code to them: any change other than a

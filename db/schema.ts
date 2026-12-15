@@ -639,11 +639,6 @@ export const hubCoordinator = pgTable(
     implementerId: varchar("implementer_id", { length: 255 }).notNull(),
     county: varchar({ length: 255 }),
     subCounty: varchar("sub_county", { length: 255 }),
-    bankName: varchar("bank_name", { length: 255 }),
-    bankBranch: varchar("bank_branch", { length: 255 }),
-    bankAccountNumber: varchar("bank_account_number", { length: 255 }),
-    bankAccountName: varchar("bank_account_name", { length: 255 }),
-    kra: varchar({ length: 255 }),
     dateOfBirth: date("date_of_birth", { mode: "date" }),
     gender: varchar({ length: 10 }),
     droppedOut: boolean("dropped_out"),
@@ -785,6 +780,7 @@ export const interventionSession = pgTable(
       .onUpdate("cascade")
       .onDelete("set null"),
     index("intervention_sessions_hub_id_idx").on(table.hubId),
+    index("intervention_sessions_hub_id_session_date_idx").on(table.hubId, table.sessionDate),
     foreignKey({
       columns: [table.hubId],
       foreignColumns: [hub.id],
@@ -826,11 +822,6 @@ export const supervisor = pgTable(
     implementerId: varchar("implementer_id", { length: 255 }).notNull(),
     county: varchar({ length: 255 }),
     subCounty: varchar("sub_county", { length: 255 }),
-    bankName: varchar("bank_name", { length: 255 }),
-    bankBranch: varchar("bank_branch", { length: 255 }),
-    bankAccountName: varchar("bank_account_name", { length: 255 }),
-    bankAccountNumber: varchar("bank_account_number", { length: 255 }),
-    kra: varchar({ length: 255 }),
     dateOfBirth: date("date_of_birth", { mode: "date" }),
     gender: varchar({ length: 10 }),
     droppedOut: boolean("dropped_out"),
@@ -2235,8 +2226,10 @@ export const payoutStatements = pgTable(
       .primaryKey()
       .notNull()
       .$defaultFn(() => objectId("payout")),
+    // When the row is written, not when its transaction began: the latest statement decides what an
+    // attendance change writes, and a transaction that began first can write after another.
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .default(sql`CURRENT_TIMESTAMP`)
+      .default(sql`clock_timestamp()`)
       .notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
@@ -2415,6 +2408,7 @@ export const adminUser = pgTable(
   },
   (table) => [
     uniqueIndex("admin_users_implementer_id_email_key").on(table.implementerId, table.email),
+    index("admin_users_email_idx").on(table.email),
     foreignKey({
       columns: [table.implementerId],
       foreignColumns: [implementer.id],
@@ -2692,11 +2686,6 @@ export const clinicalLead = pgTable(
     clinicalLeadEmail: varchar("clinical_lead_email", { length: 255 }).notNull(),
     county: varchar({ length: 255 }),
     subCounty: varchar("sub_county", { length: 255 }),
-    bankName: varchar("bank_name", { length: 255 }),
-    bankBranch: varchar("bank_branch", { length: 255 }),
-    bankAccountName: varchar("bank_account_name", { length: 255 }),
-    bankAccountNumber: varchar("bank_account_number", { length: 255 }),
-    kra: varchar({ length: 255 }),
     dateOfBirth: date("date_of_birth", { mode: "date" }),
     gender: varchar({ length: 10 }),
     droppedOut: boolean("dropped_out"),
@@ -3116,6 +3105,9 @@ export const surveyUpload = pgTable(
     notifyError: text("notify_error"),
     // Past this, the unfinished job counts as stuck (lib/survey/pipeline-deadlines.ts).
     stuckAfter: timestamp("stuck_after", { withTimezone: true, mode: "date" }),
+    // SDH started the current attempt itself, after the pipeline stopped the one before. Another
+    // stop then waits for a person, so a pipeline that keeps stopping can't loop.
+    rerunAutomatically: boolean("rerun_automatically").default(false).notNull(),
   },
   (table) => [
     uniqueIndex("survey_uploads_sha256_key").on(table.sha256),

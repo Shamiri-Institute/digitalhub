@@ -1,6 +1,8 @@
-import type { ImplementerRole } from "#/db/enums";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
 
 import { db } from "#/db/client";
+import { ImplementerRole } from "#/db/enums";
+import { fellow, supervisor } from "#/db/schema";
 import { getDefaultProjectId } from "#/lib/default-project-id";
 
 export interface JWTMembership {
@@ -23,32 +25,34 @@ export type SessionUser = {
 };
 
 export async function loadSessionUser(userId: string): Promise<SessionUser | null> {
-  const [defaultProjectId, user] = await Promise.all([
-    getDefaultProjectId(),
-    db.query.user.findFirst({
-      where: (u, { and, eq, isNull }) => and(eq(u.id, userId), isNull(u.archivedAt)),
-      columns: { id: true, email: true, name: true, image: true, activeProjectId: true },
-      with: {
-        memberships: {
-          columns: { id: true, role: true, identifier: true, updatedAt: true },
-          orderBy: (m, { sql }) => sql`${m.updatedAt} desc nulls last`,
-          with: {
-            implementer: {
-              columns: { id: true, implementerName: true },
-              with: { hubs: { columns: { projectId: true } } },
-            },
+  const user = await db.query.user.findFirst({
+    where: (u, { and, eq, isNull }) => and(eq(u.id, userId), isNull(u.archivedAt)),
+    columns: { id: true, email: true, name: true, image: true, activeProjectId: true },
+    with: {
+      memberships: {
+        columns: { id: true, role: true, identifier: true, updatedAt: true },
+        orderBy: (m, { sql }) => sql`${m.updatedAt} desc nulls last`,
+        with: {
+          implementer: {
+            columns: { id: true, implementerName: true },
+            with: { hubs: { columns: { projectId: true } } },
           },
         },
       },
-    }),
-  ]);
+    },
+  });
   if (!user) {
     return null;
   }
 
-  const activeProjectId = user.activeProjectId ?? defaultProjectId;
-  const inProject = user.memberships.filter((m) =>
-    m.implementer.hubs.some((h) => h.projectId === activeProjectId),
+  const [activeProjectId, inactiveIds] = await Promise.all([
+    user.activeProjectId ? Promise.resolve(user.activeProjectId) : getDefaultProjectId(),
+    inactiveProfileIds(user.memberships),
+  ]);
+  const inProject = user.memberships.filter(
+    (m) =>
+      m.implementer.hubs.some((h) => h.projectId === activeProjectId) &&
+      !(m.identifier && inactiveIds.has(m.identifier)),
   );
 
   // Ordered by updatedAt desc; setActiveMembership bumps updatedAt, so the first row is active.
@@ -70,4 +74,40 @@ export async function loadSessionUser(userId: string): Promise<SessionUser | nul
     memberships,
     activeProjectId,
   };
+}
+
+// A fellow or supervisor who drops out or is archived keeps their membership, so undoing it gives
+// their access back, but cannot act through it meanwhile. Fellow and supervisor ids differ by prefix.
+async function inactiveProfileIds(
+  memberships: { role: ImplementerRole; identifier: string | null }[],
+) {
+  const profileIdsOf = (role: ImplementerRole) =>
+    memberships.flatMap((m) => (m.role === role && m.identifier ? [m.identifier] : []));
+  const fellowIds = profileIdsOf(ImplementerRole.FELLOW);
+  const supervisorIds = profileIdsOf(ImplementerRole.SUPERVISOR);
+  const [inactiveFellows, inactiveSupervisors] = await Promise.all([
+    fellowIds.length === 0
+      ? []
+      : db
+          .select({ id: fellow.id })
+          .from(fellow)
+          .where(
+            and(
+              inArray(fellow.id, fellowIds),
+              or(eq(fellow.droppedOut, true), isNotNull(fellow.archivedAt)),
+            ),
+          ),
+    supervisorIds.length === 0
+      ? []
+      : db
+          .select({ id: supervisor.id })
+          .from(supervisor)
+          .where(
+            and(
+              inArray(supervisor.id, supervisorIds),
+              or(eq(supervisor.droppedOut, true), isNotNull(supervisor.archivedAt)),
+            ),
+          ),
+  ]);
+  return new Set([...inactiveFellows, ...inactiveSupervisors].map((profile) => profile.id));
 }

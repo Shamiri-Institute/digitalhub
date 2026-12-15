@@ -10,11 +10,6 @@ export interface SafetyFlag {
   requires_follow_up?: boolean;
 }
 
-export interface V1QuestionScore {
-  score: number;
-  justification: string;
-}
-
 export interface V1FidelityScores {
   overall_score: string;
   overall_assessment: string;
@@ -42,12 +37,6 @@ export interface V2SessionParticipation {
   total_student_speaking_time: string;
   participation_distribution: string;
   prosodic_observations: string;
-}
-
-export interface V2QuestionScore {
-  score: string;
-  justification: string;
-  open_closed_question_ratio?: string;
 }
 
 export interface V2FidelityScores {

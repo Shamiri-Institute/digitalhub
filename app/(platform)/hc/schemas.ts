@@ -163,8 +163,6 @@ export const EditSchoolSchema = BaseSchoolSchema.extend({
 });
 
 // For backward compatibility
-export const SchoolInformationSchema = EditSchoolSchema;
-
 export const EditSupervisorSchema = z
   .object({
     supervisorName: z.string({ error: "Please enter the supervisor's name" }),
@@ -432,19 +430,3 @@ export const StudentReportingNotesSchema = z.object({
   studentId: stringValidation("Student ID is required"),
   notes: stringValidation("Please add your note"),
 });
-
-export const HubCoordinatorSchema = z.object({
-  coordinatorEmail: z.email(),
-  coordinatorName: z.string(),
-  idNumber: z.string(),
-  cellNumber: z.string(),
-  mpesaNumber: z.string(),
-  dateOfBirth: z.string().optional(),
-  gender: z.string(),
-  county: z.string(),
-  subCounty: z.string(),
-  bankName: z.string(),
-  bankBranch: z.string(),
-});
-
-export type HubCoordinatorType = z.infer<typeof HubCoordinatorSchema>;

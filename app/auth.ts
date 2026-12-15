@@ -117,7 +117,6 @@ export const currentClinicalLead = cache(async () => {
     where: (cl, { eq }) => eq(cl.id, identifier),
     with: {
       assignedHub: true,
-      clinicalScreeningCases: true,
     },
   });
 
@@ -241,15 +240,8 @@ export const getCurrentPersonnel = cache(async () => {
     }
     case ImplementerRole.FELLOW:
       return currentFellow();
-    case ImplementerRole.CLINICAL_LEAD: {
-      const clinicalLead = await currentClinicalLead();
-      return (
-        clinicalLead && {
-          session: clinicalLead.session,
-          profile: { ...clinicalLead.profile, clinicalScreeningCases: undefined },
-        }
-      );
-    }
+    case ImplementerRole.CLINICAL_LEAD:
+      return currentClinicalLead();
     case ImplementerRole.CLINICAL_TEAM:
       return currentClinicalTeam();
     case ImplementerRole.ADMIN:

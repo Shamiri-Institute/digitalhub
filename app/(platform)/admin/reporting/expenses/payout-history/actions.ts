@@ -12,6 +12,7 @@ import {
   payoutStatements,
   supervisor,
 } from "#/db/schema";
+import { actionFailure } from "#/lib/actions/action-error";
 import { requirePayoutScope } from "#/lib/auth/admin-access";
 import { implementerHubsInProject } from "#/lib/auth/require-hub-role";
 
@@ -65,7 +66,8 @@ export async function loadImplementerPayoutHistory() {
       .innerJoin(fellowAttendance, eq(fellowAttendance.id, payoutStatements.fellowAttendanceId))
       .innerJoin(fellow, eq(fellow.id, fellowAttendance.fellowId))
       .innerJoin(hub, eq(hub.id, fellow.hubId))
-      .innerJoin(supervisor, eq(supervisor.id, fellow.supervisorId))
+      // A fellow a coordinator adds has no supervisor until one is assigned, and is still paid.
+      .leftJoin(supervisor, eq(supervisor.id, fellow.supervisorId))
       .where(and(isNotNull(payoutStatements.executedAt), inArray(hub.id, implementerHubIds)))
       .groupBy(
         payoutStatements.executedAt,
@@ -201,10 +203,9 @@ export async function triggerPayoutAction() {
     refresh();
     return result;
   } catch (error) {
-    console.error("Error in triggerPayoutAction:", error);
-    throw new Error(
+    return actionFailure(
+      error,
       "Failed to process payouts. Please try again or contact support if the issue persists.",
-      { cause: error },
     );
   }
 }
@@ -265,10 +266,9 @@ export async function confirmPayoutAction(executedAt: Date) {
     refresh();
     return result;
   } catch (error) {
-    console.error("Error in confirmPayoutAction:", error);
-    throw new Error(
+    return actionFailure(
+      error,
       "Failed to confirm payouts. Please try again or contact support if the issue persists.",
-      { cause: error },
     );
   }
 }

@@ -505,6 +505,41 @@
       "when": 1795859317016,
       "tag": "0071_survey_scan_not_a_survey_page",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796209803786,
+      "tag": "0072_drop_hub_coordinator_bank_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796213979379,
+      "tag": "0073_drop_staff_bank_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796377386422,
+      "tag": "0074_survey_upload_rerun_automatically",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796884918114,
+      "tag": "0075_payout_statements_created_at_clock",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796905558949,
+      "tag": "0076_add_schedule_and_admin_email_indexes",
+      "breakpoints": true
     }
   ]
 }

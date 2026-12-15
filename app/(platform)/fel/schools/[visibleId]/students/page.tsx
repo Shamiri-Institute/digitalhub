@@ -6,6 +6,7 @@ import StudentsDatatable from "#/components/common/student/students-datatable";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { interventionGroup, school } from "#/db/schema";
+import { schoolStudentColumns } from "#/lib/actions/schedule-data";
 
 export default async function StudentsPage({ params }: { params: Promise<{ visibleId: string }> }) {
   const { visibleId } = await params;
@@ -37,6 +38,7 @@ export default async function StudentsPage({ params }: { params: Promise<{ visib
           inArray(st.schoolId, schoolIds),
           inArray(st.assignedGroupId, fellowGroupIds),
         ),
+      columns: schoolStudentColumns,
       with: {
         clinicalCases: {
           columns: { id: true },

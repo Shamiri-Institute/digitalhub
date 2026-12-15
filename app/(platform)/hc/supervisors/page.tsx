@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import PageFooter from "#/components/ui/page-footer";
 import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
+import { Skeleton } from "#/components/ui/skeleton";
 
 export default async function SupervisorsPage() {
   const coordinator = await currentHubCoordinator();
@@ -40,11 +41,13 @@ export default async function SupervisorsPage() {
 
         <Separator />
 
-        <SupervisorsTable
-          hubId={hubId}
-          projectId={coordinator.profile.assignedHub?.projectId ?? null}
-          role={coordinator.session.user.activeMembership?.role ?? "HUB_COORDINATOR"}
-        />
+        <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg" />}>
+          <SupervisorsTable
+            hubId={hubId}
+            projectId={coordinator.profile.assignedHub?.projectId ?? null}
+            role={coordinator.session.user.activeMembership?.role ?? "HUB_COORDINATOR"}
+          />
+        </Suspense>
       </div>
       <PageFooter />
     </div>

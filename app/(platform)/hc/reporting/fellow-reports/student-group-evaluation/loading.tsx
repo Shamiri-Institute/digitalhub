@@ -1,45 +1,5 @@
-"use client";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 
-import type { ColumnDef } from "@tanstack/react-table";
-import type { StudentGroupEvaluationType } from "#/components/common/fellow-reports/student-group-evaluation/actions";
-import { columns } from "#/components/common/fellow-reports/student-group-evaluation/columns";
-import DataTable from "#/components/data-table";
-import { SkeletonCell } from "#/components/ui/skeleton";
-
-export default function ComplaintsTableSkeleton() {
-  const loadingColumns: ColumnDef<StudentGroupEvaluationType>[] = columns.map((column) => {
-    const columnId = typeof column.header === "string" ? column.header : (column.id ?? "unknown");
-    return {
-      accessorFn: () => null,
-      header: columnId !== "checkbox" && columnId !== "button" ? columnId : "",
-      id: columnId,
-      cell: columnId !== "checkbox" && columnId !== "button" ? SkeletonCell : undefined,
-    };
-  });
-
-  const emptyData: StudentGroupEvaluationType[] = Array.from(Array(10).keys()).map(() => ({
-    id: "",
-    fellowName: "",
-    hub: "",
-    supervisorName: "",
-    specialSession: 0,
-    preVsMain: "",
-    trainingSupervision: "",
-    groupName: "",
-    avgCooperation: 0,
-    avgEngagement: 0,
-    session: [],
-  }));
-
-  return (
-    <div className="space-y-3 px-6 py-10">
-      <DataTable
-        key="skeleton-complaints-table"
-        columns={loadingColumns}
-        data={emptyData}
-        className="data-table data-table-action lg:mt-4"
-        emptyStateMessage=""
-      />
-    </div>
-  );
+export default function Loading() {
+  return <TableLoadingSkeleton columns={6} />;
 }

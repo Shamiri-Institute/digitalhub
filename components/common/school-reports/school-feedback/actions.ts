@@ -7,6 +7,7 @@ import type { SchoolFeedbackFormValues } from "#/components/common/school-report
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { school, schoolFeedback } from "#/db/schema";
+import { ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { requireHubRole } from "#/lib/auth/require-hub-role";
 
 /**
@@ -38,7 +39,7 @@ export async function editSchoolFeedback(feedbackId: string, data: SchoolFeedbac
       .where(and(eq(schoolFeedback.id, feedbackId), feedbackInCallerScope))
       .returning({ id: schoolFeedback.id });
     if (updated.length === 0) {
-      throw new Error(`School feedback ${feedbackId} not found`);
+      throw new ActionError(`School feedback ${feedbackId} not found`);
     }
 
     refresh();
@@ -47,7 +48,7 @@ export async function editSchoolFeedback(feedbackId: string, data: SchoolFeedbac
       message: "School feedback updated successfully",
     };
   } catch (error) {
-    console.error(error);
+    reportUnexpected(error);
     return {
       message: "Something went wrong",
       success: false,

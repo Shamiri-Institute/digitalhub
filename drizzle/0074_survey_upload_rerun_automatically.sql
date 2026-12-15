@@ -1,0 +1,1 @@
+ALTER TABLE "survey_uploads" ADD COLUMN "rerun_automatically" boolean DEFAULT false NOT NULL;

@@ -44,15 +44,23 @@ import {
 } from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
 import { toast } from "#/components/ui/use-toast";
-import { fetchSessionStudentAttendance } from "#/lib/actions/session/session";
+import {
+  loadTriageEvents,
+  type SessionAttendance,
+  startStudentAttendanceOpening,
+  type StudentAttendanceData,
+  type StudentAttendanceOpening,
+  type TriageEventsLoad,
+} from "#/components/common/student/student-attendance-opening";
 import { markManyStudentsAttendance, markStudentAttendance } from "#/lib/actions/student";
-import type { TriageEventWithRelations } from "#/lib/actions/triage";
+import type { FellowTriageEvent } from "#/lib/actions/triage";
 import {
   getStudentTriageHistory,
   getSupervisorsInFellowHub,
   getTriageEventByStudentAndSession,
-  getTriageEventsForSession,
 } from "#/lib/actions/triage";
+
+export { startStudentAttendanceOpening, type StudentAttendanceData, type StudentAttendanceOpening };
 import { cn, sessionDisplayName } from "#/lib/utils";
 
 export default function StudentAttendance({
@@ -102,79 +110,6 @@ export default function StudentAttendance({
       </DialogContent>
     </Dialog>
   );
-}
-
-type SessionAttendance = Awaited<
-  ReturnType<typeof fetchSessionStudentAttendance>
->["attendances"][number];
-
-type StudentsLoad =
-  | {
-      status: "loaded";
-      studentsByGroup: Map<string, StudentAttendanceData[]>;
-      attendances: SessionAttendance[];
-    }
-  | { status: "failed" };
-
-type TriageEventsLoad =
-  | { status: "loaded"; byStudent: Record<string, TriageEventWithRelations> }
-  | { status: "failed" };
-
-/** One opening of the dialog on a session, with the loads it started. */
-export type StudentAttendanceOpening = {
-  /** Counts openings, so each one mounts fresh content, even on the session shown before. */
-  number: number;
-  sessionId: string;
-  students: Promise<StudentsLoad>;
-  /** Null for roles that don't triage. */
-  triageEvents: Promise<TriageEventsLoad> | null;
-};
-
-let openingsStarted = 0;
-
-/**
- * Starts the loads of an opening of the dialog on a session, for the handler that opens it. The
- * loads never reject: use() would throw a failure to the page's error boundary.
- */
-export function startStudentAttendanceOpening(
-  sessionId: string,
-  role: ImplementerRole,
-): StudentAttendanceOpening {
-  openingsStarted += 1;
-  return {
-    number: openingsStarted,
-    sessionId,
-    students: loadStudents(sessionId),
-    triageEvents: role === ImplementerRole.FELLOW ? loadTriageEvents(sessionId) : null,
-  };
-}
-
-function loadStudents(sessionId: string): Promise<StudentsLoad> {
-  return fetchSessionStudentAttendance(sessionId)
-    .then(({ students, attendances }): StudentsLoad => ({
-      status: "loaded",
-      studentsByGroup: studentsByAssignedGroup(students),
-      attendances,
-    }))
-    .catch((): StudentsLoad => ({ status: "failed" }));
-}
-
-function loadTriageEvents(sessionId: string): Promise<TriageEventsLoad> {
-  return getTriageEventsForSession(sessionId)
-    .then((events): TriageEventsLoad => ({
-      status: "loaded",
-      byStudent: Object.fromEntries(events.map((event) => [event.studentId, event])),
-    }))
-    .catch((): TriageEventsLoad => ({ status: "failed" }));
-}
-
-function studentsByAssignedGroup(students: StudentAttendanceData[]) {
-  const byGroup = new Map<string, StudentAttendanceData[]>();
-  for (const student of students) {
-    const groupId = student.assignedGroupId ?? "";
-    byGroup.set(groupId, [...(byGroup.get(groupId) ?? []), student]);
-  }
-  return byGroup;
 }
 
 type ContentProps = {
@@ -516,10 +451,6 @@ type TriageDialog = {
   supervisors: Awaited<ReturnType<typeof getSupervisorsInFellowHub>>;
 };
 
-export type StudentAttendanceData = Awaited<
-  ReturnType<typeof fetchSessionStudentAttendance>
->["students"][number];
-
 const NO_STUDENTS: StudentAttendanceData[] = [];
 
 const TRIAGE_BADGE_CONFIG: Record<string, { label: string; className: string }> = {
@@ -545,7 +476,7 @@ const TRIAGE_BADGE_CONFIG: Record<string, { label: string; className: string }> 
   },
 };
 
-function TriageBadge({ event }: { event: TriageEventWithRelations }) {
+function TriageBadge({ event }: { event: FellowTriageEvent }) {
   const action = event.actionTaken;
   const isIncomplete = event.riskScreenOutcome === "NOT_COMPLETED" && !action;
 
@@ -570,7 +501,7 @@ function TriageBadge({ event }: { event: TriageEventWithRelations }) {
 function TriageSessionSummary({
   triageEventsByStudent,
 }: {
-  triageEventsByStudent: Record<string, TriageEventWithRelations>;
+  triageEventsByStudent: Record<string, FellowTriageEvent>;
 }) {
   const events = Object.values(triageEventsByStudent);
   const total = events.length;
@@ -598,7 +529,7 @@ function TriageSessionSummary({
 }
 
 function triageOf(
-  triageEventsByStudent: Record<string, TriageEventWithRelations> | null,
+  triageEventsByStudent: Record<string, FellowTriageEvent> | null,
   studentId: string,
 ): StudentTriage {
   if (!triageEventsByStudent) return "unavailable";
@@ -610,7 +541,7 @@ const columns = (state: {
   setAttendanceDialog: Dispatch<SetStateAction<boolean>>;
   openTriageModal: (triageTarget: StudentAttendanceData, readOnly: boolean) => void;
   openHistory: (student: StudentAttendanceData) => void;
-  triageEventsByStudent: Record<string, TriageEventWithRelations> | null;
+  triageEventsByStudent: Record<string, FellowTriageEvent> | null;
   attendanceByStudentId: Record<string, SessionAttendance>;
   role: ImplementerRole;
 }): ColumnDef<StudentAttendanceData>[] => [

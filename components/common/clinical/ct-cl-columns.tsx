@@ -25,9 +25,9 @@ export const columns = ({ mayReopen }: { mayReopen: boolean }): ColumnDef<HubCli
           className="cursor-pointer px-4 py-2"
         >
           {row.getIsExpanded() ? (
-            <Image unoptimized priority src={ArrowUpIcon} alt="" width={16} height={16} />
+            <Image unoptimized preload src={ArrowUpIcon} alt="" width={16} height={16} />
           ) : (
-            <Image unoptimized priority src={ArrowDownIcon} alt="" width={16} height={16} />
+            <Image unoptimized preload src={ArrowDownIcon} alt="" width={16} height={16} />
           )}
         </button>
       );

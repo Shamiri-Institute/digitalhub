@@ -1,0 +1,2 @@
+CREATE INDEX "admin_users_email_idx" ON "admin_users" USING btree ("email");--> statement-breakpoint
+CREATE INDEX "intervention_sessions_hub_id_session_date_idx" ON "intervention_sessions" USING btree ("hub_id","session_date");

@@ -1,14 +1,16 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { currentSupervisor } from "#/app/auth";
 import { db, isUniqueViolation } from "#/db/client";
 import { FidelityRatingStatus, RecordingProcessingStatus, TranscriptionStatus } from "#/db/enums";
 import { fidelityRating, sessionRecording, transcription } from "#/db/schema";
+import { reportUnexpected } from "#/lib/actions/action-error";
 import { isSupervisorInFidelityAbTest } from "#/lib/fidelity-ab-test";
 import { rerateAfterSessionChange } from "#/lib/fidelity-rating/sessions";
+import { getPresignedUrl } from "#/lib/s3/s3.service";
 import {
   discardOrphanedUpload,
   verifyUploadClaim,
@@ -19,6 +21,9 @@ import { supervisedFellowIds } from "#/lib/auth/require-hub-role";
 export type FellowGroup = Awaited<ReturnType<typeof loadFellowGroups>>[number];
 export type GroupSession = Awaited<ReturnType<typeof loadGroupSessions>>[number];
 export type SupervisorRecording = Awaited<ReturnType<typeof loadSupervisorRecordings>>[number];
+// Long enough to listen through a 75-minute session with the dialog left open.
+const AUDIO_LINK_SECONDS = 2 * 60 * 60;
+
 export type RecordingTranscript = NonNullable<Awaited<ReturnType<typeof loadRecordingTranscript>>>;
 
 export async function loadFellowGroups(fellowId: string) {
@@ -211,7 +216,7 @@ export async function createSessionRecording(input: {
     }
 
     await discardOrphanedUpload(input.s3Key, "recordings");
-    console.error("Error creating session recording:", error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Failed to save recording metadata",
@@ -419,8 +424,9 @@ export async function loadRecordingTranscript(recordingId: string) {
   if (!isSupervisorInFidelityAbTest(supervisorId)) return null;
 
   const ownedRecording = await db.query.sessionRecording.findFirst({
-    where: (r, { and, eq }) => and(eq(r.id, recordingId), eq(r.supervisorId, supervisorId)),
-    columns: { id: true },
+    where: (r, { and, eq, isNull }) =>
+      and(eq(r.id, recordingId), eq(r.supervisorId, supervisorId), isNull(r.archivedAt)),
+    columns: { id: true, s3Key: true },
     with: {
       transcriptions: {
         where: (t, { eq }) => eq(t.status, TranscriptionStatus.COMPLETED),
@@ -430,7 +436,29 @@ export async function loadRecordingTranscript(recordingId: string) {
       },
     },
   });
-  return ownedRecording?.transcriptions[0] ?? null;
+  const latest = ownedRecording?.transcriptions[0];
+  if (!ownedRecording || !latest) return null;
+  // The transcript's times are seconds into this file, so the dialog can play from any line.
+  return { ...latest, audioUrl: await signAudio(ownedRecording.s3Key) };
+}
+
+/** A link to play the supervisor's own recording, for the times its feedback cites. */
+export async function loadRecordingAudioUrl(recordingId: string) {
+  const supervisor = await currentSupervisor();
+  if (!supervisor?.profile?.id) {
+    throw new Error("Unauthorized user");
+  }
+  const supervisorId = supervisor.profile.id;
+  const ownedRecording = await db.query.sessionRecording.findFirst({
+    where: (r, { and, eq, isNull }) =>
+      and(eq(r.id, recordingId), eq(r.supervisorId, supervisorId), isNull(r.archivedAt)),
+    columns: { s3Key: true },
+  });
+  return ownedRecording ? signAudio(ownedRecording.s3Key) : null;
+}
+
+function signAudio(s3Key: string) {
+  return getPresignedUrl(s3Key, "recordings", AUDIO_LINK_SECONDS);
 }
 
 export async function updateSessionRecording(input: {
@@ -528,7 +556,7 @@ export async function updateSessionRecording(input: {
       }
     });
 
-    revalidatePath("/sc/reporting/recordings");
+    refresh();
 
     return { success: true, message: "Recording updated successfully" };
   } catch (error) {
@@ -538,54 +566,7 @@ export async function updateSessionRecording(input: {
         message: "A recording already exists for this combination",
       };
     }
-    console.error("Error updating session recording:", error);
+    reportUnexpected(error);
     return { success: false, message: "Failed to update recording" };
-  }
-}
-
-export async function archiveRecording(recordingId: string) {
-  const supervisor = await currentSupervisor();
-
-  if (!supervisor?.profile?.id) {
-    return {
-      success: false,
-      message: "Unauthorized user",
-    };
-  }
-
-  try {
-    const supervisorId = supervisor.profile.id;
-    const recording = await db.query.sessionRecording.findFirst({
-      where: (r, { and, eq }) => and(eq(r.id, recordingId), eq(r.supervisorId, supervisorId)),
-    });
-
-    if (!recording) {
-      return {
-        success: false,
-        message: "Recording not found or unauthorized",
-      };
-    }
-
-    const archived = await db
-      .update(sessionRecording)
-      .set({ archivedAt: new Date() })
-      .where(eq(sessionRecording.id, recordingId))
-      .returning({ id: sessionRecording.id });
-    if (archived.length === 0) {
-      throw new Error(`Recording ${recordingId} not found`);
-    }
-
-    revalidatePath("/sc/reporting/recordings");
-
-    return {
-      success: true,
-      message: "Recording archived",
-    };
-  } catch (error) {
-    console.error("Error archiving recording:", error);
-    return {
-      success: false,
-      message: "Failed to archive recording",
-    };
   }
 }

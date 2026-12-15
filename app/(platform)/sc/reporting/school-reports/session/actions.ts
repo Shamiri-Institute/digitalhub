@@ -6,7 +6,7 @@ import { currentSupervisor } from "#/app/auth";
 import { db } from "#/db/client";
 import { DISPLAY_DATE } from "#/lib/date-utils";
 
-type SchoolGroup = {
+type SchoolReport = {
   id: string;
   schoolName: string;
   avgStudentBehaviour: number;
@@ -32,8 +32,9 @@ type SchoolGroup = {
     schoolName: string;
     date: string;
   }[];
-  count: number;
 };
+
+type SchoolTally = SchoolReport & { count: number };
 
 export async function loadSessionReport() {
   const supervisor = await currentSupervisor();
@@ -62,7 +63,7 @@ export async function loadSessionReport() {
     orderBy: (r, { asc }) => [asc(r.createdAt), asc(r.id)],
   });
 
-  const groupedBySchool = sessions.reduce<SchoolGroup[]>((acc, session) => {
+  const groupedBySchool = sessions.reduce<SchoolTally[]>((acc, session) => {
     const schoolId = session?.session?.schoolId ?? "N/A";
     const schoolName = session?.session?.school?.schoolName || "N/A";
 
@@ -119,18 +120,12 @@ export async function loadSessionReport() {
     return acc;
   }, []);
 
-  groupedBySchool.forEach((school) => {
-    school.avgStudentBehaviour = Number.parseFloat(
-      (school.avgStudentBehaviour / school.count).toFixed(2),
-    );
-    school.avgAdminSupport = Number.parseFloat((school.avgAdminSupport / school.count).toFixed(2));
-    school.avgWorkload = Number.parseFloat((school.avgWorkload / school.count).toFixed(2));
-
-    // @ts-expect-error
-    delete school.count;
-  });
-
-  return groupedBySchool || [];
+  return groupedBySchool.map(({ count, ...school }) => ({
+    ...school,
+    avgStudentBehaviour: Number.parseFloat((school.avgStudentBehaviour / count).toFixed(2)),
+    avgAdminSupport: Number.parseFloat((school.avgAdminSupport / count).toFixed(2)),
+    avgWorkload: Number.parseFloat((school.avgWorkload / count).toFixed(2)),
+  }));
 }
 
 export type SessionReportType = Awaited<ReturnType<typeof loadSessionReport>>[number];

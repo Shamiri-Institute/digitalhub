@@ -35,7 +35,7 @@ import {
 } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import { toast } from "#/components/ui/use-toast";
-import type { TriageEventWithRelations } from "#/lib/actions/triage";
+import type { FellowTriageEvent } from "#/lib/actions/triage";
 import { createTriageEvent, updateTriageEvent } from "#/lib/actions/triage";
 import { zodResolver } from "#/lib/zod-resolver";
 
@@ -79,7 +79,7 @@ type TriageEventModalProps = {
   studentName?: string | null;
   sessionId: string;
   sessionName?: string;
-  existingEvent?: TriageEventWithRelations | null;
+  existingEvent?: FellowTriageEvent | null;
   loadingExistingEvent?: boolean;
   supervisors: { id: string; supervisorName: string | null }[];
   readOnly?: boolean;

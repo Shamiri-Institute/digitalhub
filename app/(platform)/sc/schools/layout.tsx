@@ -12,5 +12,5 @@ export default async function SupervisorSchoolData({ children }: { children: Rea
     return <div>Supervisor has no assigned hub</div>;
   }
 
-  return <div className="w-full self-stretch">{children}</div>;
+  return <div className="h-full">{children}</div>;
 }

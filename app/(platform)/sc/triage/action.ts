@@ -1,10 +1,10 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { currentSupervisor } from "#/app/auth";
 import { db } from "#/db/client";
-import { clinicalScreeningInfo, triageEvent } from "#/db/schema";
+import { clinicalScreeningInfo, student, triageEvent } from "#/db/schema";
 import { supervisedFellowIds } from "#/lib/auth/require-hub-role";
 
 export type TriageEventForSupervisor = Awaited<
@@ -126,38 +126,54 @@ export async function getTriageDashboardStats() {
 
 export async function createClinicalCaseFromTriage(triageEventId: string, pseudonym: string) {
   const supervisor = await currentSupervisor();
-  if (!supervisor?.profile) throw new Error("Unauthorised");
+  if (!supervisor?.profile) return { success: false, message: "Unauthorised" };
   const supervisorId = supervisor.profile.id;
 
   const event = await db.query.triageEvent.findFirst({
     where: (t, { eq }) => eq(t.id, triageEventId),
     with: { student: { columns: { schoolId: true } } },
   });
-  if (!event) throw new Error("Triage event not found.");
+  if (!event) return { success: false, message: "Triage event not found." };
 
-  if (event.referredSupervisorId !== supervisorId) throw new Error("Forbidden");
+  if (event.referredSupervisorId !== supervisorId) return { success: false, message: "Forbidden" };
 
   const schoolId = event.student.schoolId;
-  if (!schoolId) throw new Error("Student has no school assigned.");
+  if (!schoolId) return { success: false, message: "Student has no school assigned." };
 
-  const existing = await db.query.clinicalScreeningInfo.findFirst({
-    where: (c, { eq }) => eq(c.studentId, event.studentId),
+  const created = await db.transaction(async (tx) => {
+    // Two cases opened from one student's triage at once each found no case before either
+    // inserted. Locking the student makes the second wait and then find the first.
+    await tx
+      .select({ id: student.id })
+      .from(student)
+      .where(eq(student.id, event.studentId))
+      .for("no key update");
+    const existing = await tx.query.clinicalScreeningInfo.findFirst({
+      where: (c, { eq }) => eq(c.studentId, event.studentId),
+      columns: { id: true },
+    });
+    if (existing) return false;
+
+    await tx.insert(clinicalScreeningInfo).values({
+      studentId: event.studentId,
+      currentSupervisorId: supervisorId,
+      initialReferredFrom: event.fellowId,
+      initialReferredFromSpecified: "fellow",
+      sessionWhenCaseIsFlaggedId: event.sessionId,
+      pseudonym: pseudonym.trim(),
+      flagged: false,
+      riskStatus: event.riskScreenOutcome === "ANY_YES" ? "High" : "No",
+      caseStatus: "Active",
+    });
+    return true;
   });
-  if (existing) throw new Error("A clinical case already exists for this student.");
+  // Returned, not thrown: production builds replace a thrown action error's message.
+  if (!created) {
+    return { success: false, message: "A clinical case already exists for this student." };
+  }
 
-  await db.insert(clinicalScreeningInfo).values({
-    studentId: event.studentId,
-    currentSupervisorId: supervisorId,
-    initialReferredFrom: event.fellowId,
-    initialReferredFromSpecified: "fellow",
-    sessionWhenCaseIsFlaggedId: event.sessionId,
-    pseudonym: pseudonym.trim(),
-    flagged: false,
-    riskStatus: event.riskScreenOutcome === "ANY_YES" ? "High" : "No",
-    caseStatus: "Active",
-  });
-
-  revalidatePath("/sc/triage");
+  refresh();
+  return { success: true, message: "Clinical case created." };
 }
 
 export async function markTriageReviewed(triageEventId: string, note: string) {

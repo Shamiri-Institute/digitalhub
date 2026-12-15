@@ -10,7 +10,7 @@ import { adminUser } from "#/db/schema";
 import { requireSuperAdmin } from "#/lib/auth/admin-access";
 import { ForbiddenRoleError } from "#/lib/auth/require-auth-role";
 import type { ActionResponse } from "#/types/actions.types";
-import { actionFailure, AdminActionError } from "./action-error";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { CreateAdminSchema, UpdateAdminAccessSchema } from "./access-schemas";
 import { addImplementerMember } from "./members";
 
@@ -28,7 +28,7 @@ export async function createAdmin(
         columns: { id: true },
       });
       if (existingAdmin) {
-        throw new AdminActionError("An admin with this email already exists");
+        throw new ActionError("An admin with this email already exists");
       }
 
       const [createdAdmin] = await tx
@@ -87,7 +87,7 @@ export async function updateAdminAccess(
 
       const isDemotion = !parsed.isSuperAdmin;
       if (isDemotion && parsed.adminId === identifier) {
-        throw new AdminActionError(
+        throw new ActionError(
           "You cannot remove your own super admin access. Ask another super admin to do it.",
         );
       }
@@ -98,7 +98,7 @@ export async function updateAdminAccess(
         .where(and(eq(adminUser.id, parsed.adminId), eq(adminUser.implementerId, implementerId)))
         .returning({ id: adminUser.id });
       if (updated.length === 0) {
-        throw new AdminActionError("Admin not found");
+        throw new ActionError("Admin not found");
       }
     });
 

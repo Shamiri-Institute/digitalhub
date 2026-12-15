@@ -19,6 +19,7 @@ import {
   interventionSession,
   sessionName,
 } from "#/db/schema";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { requireAuthRole } from "#/lib/auth/require-auth-role";
 import {
   requireFellowsInHub,
@@ -54,7 +55,7 @@ async function setArchivedAt(groupId: string, archivedAt: Date | null) {
       .where(eq(interventionGroup.id, groupId))
       .returning({ groupName: interventionGroup.groupName, leaderId: interventionGroup.leaderId });
     if (!result) {
-      throw new Error("Record to update not found.");
+      throw new ActionError("Record to update not found.");
     }
     if (archivedAt === null) {
       await requireFellowsMayLeadGroups(tx, [result.leaderId]);
@@ -72,18 +73,14 @@ export async function archiveInterventionGroup(groupId: string) {
       message: `Successfully archived group ${result.groupName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not archive group.",
-    };
+    return actionFailure(err, "Sorry, could not archive group.");
   }
 }
 
 export async function unarchiveInterventionGroup(groupId: string) {
   try {
     await requireAuthRole(ImplementerRole.HUB_COORDINATOR).catch(() => {
-      throw new Error("Only hub coordinators can unarchive groups.");
+      throw new ActionError("Only hub coordinators can unarchive groups.");
     });
     const result = await setArchivedAt(groupId, null);
     refresh();
@@ -92,11 +89,7 @@ export async function unarchiveInterventionGroup(groupId: string) {
       message: `Successfully unarchived group ${result.groupName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not unarchive group.",
-    };
+    return actionFailure(err, "Sorry, could not unarchive group.");
   }
 }
 
@@ -114,7 +107,7 @@ export async function createInterventionGroup(data: z.infer<typeof CreateGroupSc
       with: { hub: { columns: { projectId: true } } },
     });
     if (!school) {
-      throw new Error("No School found");
+      throw new ActionError("No School found");
     }
     const groupCount = await db.$count(interventionGroup, eq(interventionGroup.schoolId, schoolId));
 
@@ -155,11 +148,7 @@ export async function createInterventionGroup(data: z.infer<typeof CreateGroupSc
         };
       }
     }
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Sorry, could not create group.",
-    };
+    return actionFailure(err, "Sorry, could not create group.");
   }
 }
 
@@ -167,7 +156,7 @@ export async function submitGroupEvaluation(data: z.infer<typeof StudentGroupEva
   try {
     const fellow = await currentFellow();
     if (!fellow?.profile || fellow.session.user.activeMembership?.role !== ImplementerRole.FELLOW) {
-      throw new Error("User not authorised to perform this action");
+      throw new ActionError("User not authorised to perform this action");
     }
     const fellowId = fellow.profile.id;
 
@@ -213,7 +202,7 @@ export async function submitGroupEvaluation(data: z.infer<typeof StudentGroupEva
       }),
     ]);
     if (!ledGroup || session?.schoolId !== ledGroup.schoolId) {
-      throw new Error("No InterventionGroup found");
+      throw new ActionError("No InterventionGroup found");
     }
     requireEvaluationEditable(savedReport, new Date());
 
@@ -230,11 +219,7 @@ export async function submitGroupEvaluation(data: z.infer<typeof StudentGroupEva
       message: `Successfully submitted evaluation for ${ledGroup.groupName}`,
     };
   } catch (err) {
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Something went wrong.",
-    };
+    return actionFailure(err, "Something went wrong.");
   }
 }
 
@@ -242,7 +227,7 @@ export async function submitFellowGroupReport(data: z.infer<typeof FellowGroupRe
   try {
     const fellow = await currentFellow();
     if (!fellow?.profile || fellow.session.user.activeMembership?.role !== ImplementerRole.FELLOW) {
-      throw new Error("User not authorised to perform this action");
+      throw new ActionError("User not authorised to perform this action");
     }
 
     const parsed = FellowGroupReportSchema.parse(data);
@@ -253,7 +238,7 @@ export async function submitFellowGroupReport(data: z.infer<typeof FellowGroupRe
       columns: { id: true, groupName: true, schoolId: true },
     });
     if (!group) {
-      throw new Error("No InterventionGroup found");
+      throw new ActionError("No InterventionGroup found");
     }
     // Each session name once, should a school ever hold two sessions of one name.
     const [held] = await db
@@ -326,10 +311,6 @@ export async function submitFellowGroupReport(data: z.infer<typeof FellowGroupRe
         message: "A report has already been submitted for this group.",
       };
     }
-    console.error(err);
-    return {
-      success: false,
-      message: (err as Error)?.message ?? "Something went wrong.",
-    };
+    return actionFailure(err, "Something went wrong.");
   }
 }

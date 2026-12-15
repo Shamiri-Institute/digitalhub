@@ -9,6 +9,7 @@ import { InvalidPersonnelRole } from "#/components/common/invalid-personnel-role
 import PageFooter from "#/components/ui/page-footer";
 import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
+import { Skeleton } from "#/components/ui/skeleton";
 import { ImplementerRole } from "#/db/enums";
 
 export default async function FellowPage() {
@@ -30,10 +31,12 @@ export default async function FellowPage() {
         <Suspense fallback={<GraphLoadingIndicator />}>
           <FellowsChartsWrapper coordinator={{ assignedHubId: hubId }} />
         </Suspense>
-        <FellowsTable
-          hubId={hubId}
-          role={hc.session?.user.activeMembership?.role ?? ImplementerRole.HUB_COORDINATOR}
-        />
+        <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg" />}>
+          <FellowsTable
+            hubId={hubId}
+            role={hc.session?.user.activeMembership?.role ?? ImplementerRole.HUB_COORDINATOR}
+          />
+        </Suspense>
       </div>
       <PageFooter />
     </div>

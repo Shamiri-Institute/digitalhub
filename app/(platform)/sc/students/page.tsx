@@ -7,7 +7,6 @@ import HubStudentClinicalDataCharts from "#/components/charts/student-clinical-c
 import HubStudentDemographicsCharts from "#/components/charts/student-demographics-charts";
 import HubStudentsDetailsCharts from "#/components/charts/students-charts";
 import StudentsStats from "#/components/students-stats";
-import PageFooter from "#/components/ui/page-footer";
 import { db } from "#/db/client";
 import {
   clinicalScreeningInfo,
@@ -111,8 +110,6 @@ export default async function SupervisorStudentsPage() {
         studentsGroupedByGender={studentsGroupedByGender}
         studentsGroupedByForm={studentsGroupedByForm}
       />
-
-      <PageFooter />
     </>
   );
 }

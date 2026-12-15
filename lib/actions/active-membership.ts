@@ -7,6 +7,7 @@ import { implementerMember } from "#/db/schema";
 import { getCachedSession } from "#/lib/auth";
 
 // The session callback treats the most recently updated membership as the active one.
+// no-refresh: the client reloads the whole app next
 export async function setActiveMembership(membershipId: number): Promise<void> {
   const userId = (await getCachedSession())?.user.id;
   if (!userId) {

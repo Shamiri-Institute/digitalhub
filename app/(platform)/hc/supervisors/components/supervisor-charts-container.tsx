@@ -5,7 +5,7 @@ import {
   fetchSupervisorDropoutReasons,
   fetchSupervisorSessionRatingAverages,
 } from "#/app/(platform)/hc/supervisors/actions";
-import SupervisorCharts from "#/app/(platform)/hc/supervisors/components/superivor-charts";
+import SupervisorCharts from "#/app/(platform)/hc/supervisors/components/lazy-supervisor-charts";
 
 export default async function SupervisorChartsWrapper({
   coordinator,

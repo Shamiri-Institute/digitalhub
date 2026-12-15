@@ -29,6 +29,9 @@ export type ScheduleView = {
 
 export const TIME_ZONE_COOKIE = "tz";
 
+// oxlint-disable-next-line repo-policy/no-fixed-time-zone -- a school's sessions happen at the school
+export const SCHOOL_TIME_ZONE = "Africa/Nairobi";
+
 const SPANS: Span[] = ["day", "week", "month"];
 const WEEK_LOCALE = "en-US";
 

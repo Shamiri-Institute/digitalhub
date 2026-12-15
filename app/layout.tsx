@@ -27,8 +27,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <div className="isolate w-full">{children}</div>
         </Providers>
+        <SpeedInsights />
       </body>
-      <SpeedInsights />
     </html>
   );
 }

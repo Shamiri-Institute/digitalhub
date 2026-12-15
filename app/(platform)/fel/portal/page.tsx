@@ -10,6 +10,7 @@ import { Separator } from "#/components/ui/separator";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { interventionGroup } from "#/db/schema";
+import { clinicalCasesCountExtras, groupStudentColumns } from "#/lib/actions/schedule-data";
 
 export default async function FellowsPage() {
   const fellow = await currentFellow();
@@ -49,12 +50,8 @@ export default async function FellowsPage() {
           with: {
             interventionGroupReports: { with: { session: true } },
             students: {
-              extras: (st, { sql }) => ({
-                clinicalCasesCount:
-                  sql<number>`(select count(*)::int from (select student_id from clinical_screening_info) c where c.student_id = ${st.id})`.as(
-                    "clinical_cases_count",
-                  ),
-              }),
+              columns: groupStudentColumns,
+              extras: clinicalCasesCountExtras,
             },
           },
         },

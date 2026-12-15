@@ -19,8 +19,8 @@ export default async function AdminSchedulePage({
     redirect("/login");
   }
   const role = admin?.session.user.activeMembership?.role ?? ImplementerRole.ADMIN;
-  const schedule = await loadScheduleSessions(searchParams, role);
-  const [fellowRatings, stats] = await Promise.all([
+  const [schedule, fellowRatings, stats] = await Promise.all([
+    loadScheduleSessions(searchParams, role),
     fetchImplementerFellowRatings(),
     fetchImplementerStats(),
   ]);
@@ -35,7 +35,7 @@ export default async function AdminSchedulePage({
             { title: "Students", count: stats.student_count },
           ]}
         />
-        <Separator className="my-5 bg-[#E8E8E8]" />
+        <Separator className="my-5 bg-shamiri-light-grey" />
         <ScheduleCalendar
           aria-label="Session schedule"
           sessions={schedule.sessions}

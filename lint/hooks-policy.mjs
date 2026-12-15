@@ -1,7 +1,6 @@
 // oxlint JS plugin: every listed React hook call must carry a justification comment
 // directly above it. The comment starts with the hook name minus "use", lower-cased,
 // followed by a colon, e.g. `// memo: avoids re-sorting 5k rows on every keystroke`.
-// Policy: AGENTS.md > React Hooks Policy.
 
 /**
  * @param {{ type: string; name?: string; property?: { type: string; name?: string } }} callee
@@ -29,7 +28,7 @@ const rule = {
     ],
     messages: {
       missing:
-        "`{{hook}}` needs a justification. Put `// {{prefix}}: <reason>` on the line above it, or remove the hook.",
+        "`{{hook}}` needs a justification: put `// {{prefix}}: <reason>` on the line above it, or remove the hook. Work a user event starts goes in its handler; values derived from props or state are computed during render; data comes from a Server Component or server action. An effect is only for an external subscription (DOM listener, timer, third-party widget); memoize only a measured or obvious hot path.",
     },
   },
   create(context) {

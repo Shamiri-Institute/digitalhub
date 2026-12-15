@@ -39,15 +39,32 @@ const s3RegionOrigins = [
   .map((region) => `https://*.s3.${region}.amazonaws.com`)
   .join(" ");
 
+// Recordings play in the transcript dialog from signed links to their bucket.
+const recordingsOrigin = process.env.S3_RECORDINGS_REGION
+  ? `https://*.s3.${process.env.S3_RECORDINGS_REGION}.amazonaws.com`
+  : "";
+
 const PRINT_FONTS = ["./public/fonts/figtree/*.ttf"];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // An ablation showed agents never opened the docs the managed AGENTS.md block points to, and
+  // the block made no measurable difference, so `next dev` must not write it back.
+  agentRules: false,
   // CI's E2E build skips the type check its typecheck job runs on the same commit.
   typescript: { ignoreBuildErrors: process.env.CI_TYPES_CHECKED_ELSEWHERE === "1" },
-  // ffmpeg-static locates its binary beside its own files, so it is loaded at runtime, and the
-  // binary and the transcription and rating prompts are traced into the route that runs them.
-  serverExternalPackages: ["ffmpeg-static"],
+  experimental: {
+    optimizePackageImports: [
+      "@base-ui/react",
+      "react-aria",
+      "react-aria-components",
+      "react-day-picker",
+      "date-fns-tz",
+    ],
+  },
+  // ffmpeg-static locates its binary beside its own files; @google/genai and @aws-sdk/client-s3
+  // stay external so Sentry's OpenTelemetry integrations can hook them at module load.
+  serverExternalPackages: ["ffmpeg-static", "@google/genai", "@aws-sdk/client-s3"],
   outputFileTracingIncludes: {
     "/api/cron/transcriptions": [
       "./node_modules/ffmpeg-static/ffmpeg",
@@ -84,6 +101,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'; " +
               // Scanned page images are shown from signed S3 links, as uploads are sent to them.
               `img-src 'self' data: blob: https://lh3.googleusercontent.com ${s3EndpointOrigin} ${s3RegionOrigins} https://*.s3.amazonaws.com; ` +
+              `media-src 'self' ${s3EndpointOrigin} ${recordingsOrigin}; ` +
               "font-src 'self'; " +
               `connect-src 'self' ${sentryIngestOrigin} ${s3EndpointOrigin} ${s3RegionOrigins} https://*.s3.amazonaws.com; ` +
               "frame-src https://dash.shamiri.institute; " +

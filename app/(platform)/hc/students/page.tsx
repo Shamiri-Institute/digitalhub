@@ -3,9 +3,11 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { redirect } from "next/navigation";
 
 import { currentHubCoordinator } from "#/app/auth";
-import HubStudentClinicalDataCharts from "#/components/charts/student-clinical-charts";
-import HubStudentDemographicsCharts from "#/components/charts/student-demographics-charts";
-import HubStudentsDetailsCharts from "#/components/charts/students-charts";
+import {
+  LazyStudentClinicalCharts as HubStudentClinicalDataCharts,
+  LazyStudentDemographicsCharts as HubStudentDemographicsCharts,
+  LazyStudentsDetailsCharts as HubStudentsDetailsCharts,
+} from "#/components/charts/lazy-student-charts";
 import StudentsStats from "#/components/students-stats";
 import PageFooter from "#/components/ui/page-footer";
 import PageHeading from "#/components/ui/page-heading";
@@ -96,32 +98,33 @@ export default async function StudentsPage() {
   });
 
   return (
-    <div className="container w-full grow space-y-3 py-10">
-      <PageHeading title="Students" />
+    <div className="flex h-full flex-col">
+      <div className="container w-full grow space-y-3 py-10">
+        <PageHeading title="Students" />
 
-      <Separator />
+        <Separator />
 
-      <StudentsStats
-        totalNumberOfStudentsInHub={totalNumberOfStudentsInHub}
-        totalGroupSessions={totalGroupSessions}
-        clinicalCaseCount={clinicalStats.caseCount}
-        clinicalSessionCount={clinicalStats.sessionCount}
-      />
+        <StudentsStats
+          totalNumberOfStudentsInHub={totalNumberOfStudentsInHub}
+          totalGroupSessions={totalGroupSessions}
+          clinicalCaseCount={clinicalStats.caseCount}
+          clinicalSessionCount={clinicalStats.sessionCount}
+        />
 
-      <HubStudentsDetailsCharts
-        studentsAttendanceGroupedBySession={studentsAttendanceGroupedBySession}
-        studentsDropOutReasonsGroupedByReason={studentsDropOutReasonsGroupedByReason}
-      />
+        <HubStudentsDetailsCharts
+          studentsAttendanceGroupedBySession={studentsAttendanceGroupedBySession}
+          studentsDropOutReasonsGroupedByReason={studentsDropOutReasonsGroupedByReason}
+        />
 
-      <HubStudentClinicalDataCharts clinicalStats={clinicalStats} />
+        <HubStudentClinicalDataCharts clinicalStats={clinicalStats} />
 
-      <HubStudentDemographicsCharts
-        totalStudents={totalNumberOfStudentsInHub}
-        studentsGroupedByAge={studentsGroupedByAge}
-        studentsGroupedByGender={studentsGroupedByGender}
-        studentsGroupedByForm={studentsGroupedByForm}
-      />
-
+        <HubStudentDemographicsCharts
+          totalStudents={totalNumberOfStudentsInHub}
+          studentsGroupedByAge={studentsGroupedByAge}
+          studentsGroupedByGender={studentsGroupedByGender}
+          studentsGroupedByForm={studentsGroupedByForm}
+        />
+      </div>
       <PageFooter />
     </div>
   );

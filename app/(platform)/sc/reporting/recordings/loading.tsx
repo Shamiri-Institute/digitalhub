@@ -1,45 +1,5 @@
-"use client";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 
-import DataTable from "#/components/data-table";
-import { Icons } from "#/components/icons";
-import { Button } from "#/components/ui/button";
-import { SkeletonCell } from "#/components/ui/skeleton";
-
-export default function RecordingsTableSkeleton() {
-  const loadingColumns = [
-    { header: "Date Uploaded", id: "dateUploaded" },
-    { header: "Fellow", id: "fellow" },
-    { header: "School", id: "school" },
-    { header: "Group", id: "group" },
-    { header: "Session", id: "session" },
-    { header: "Size", id: "size" },
-    { header: "Status", id: "status" },
-    { header: "Score", id: "score" },
-  ].map((column) => ({
-    header: column.header,
-    id: column.id,
-    cell: SkeletonCell,
-  }));
-
-  function renderTableActions() {
-    return (
-      <Button disabled className="gap-1">
-        <Icons.plusCircle className="h-4 w-4" />
-        <span>Upload recording</span>
-      </Button>
-    );
-  }
-
-  return (
-    <div className="px-6 py-5">
-      <DataTable
-        key="skeleton-recordings-table"
-        columns={loadingColumns}
-        data={Array.from(Array(5).keys()).map(() => ({}))}
-        className="data-table data-table-action lg:mt-4"
-        emptyStateMessage=""
-        renderTableActions={renderTableActions()}
-      />
-    </div>
-  );
+export default function Loading() {
+  return <TableLoadingSkeleton columns={6} />;
 }

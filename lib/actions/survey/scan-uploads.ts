@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
+import { actionFailure } from "#/lib/actions/action-error";
 import { requireSurveyScope } from "#/lib/auth/admin-access";
 import { requireSurveyViewer, surveyHubScope } from "#/lib/auth/survey-access";
 import { rerunScanUpload as rerunUpload } from "#/lib/survey/pipeline-jobs";
@@ -15,7 +16,7 @@ import {
   startScanUpload as startUpload,
 } from "#/lib/survey/scan-uploads";
 import type { ActionResponse } from "#/types/actions.types";
-import { failure, invalid } from "./respond";
+import { invalid } from "./respond";
 import { ScanUploadSchema, StartScanUploadSchema } from "./schemas";
 
 /**
@@ -37,7 +38,7 @@ export async function startScanUpload(
     const scope = await surveyHubScope(viewer, requestedHubId);
     return { success: true, message: "Uploading", data: await startUpload(scope, file) };
   } catch (error) {
-    return failure(error, "Sorry, could not start the upload.");
+    return actionFailure(error, "Sorry, could not start the upload.");
   }
 }
 
@@ -55,7 +56,7 @@ export async function finishScanUpload(
     refresh();
     return { success: true, message: `Uploaded ${uploaded.fileName}` };
   } catch (error) {
-    return failure(error, "Sorry, could not save the upload.");
+    return actionFailure(error, "Sorry, could not save the upload.");
   }
 }
 
@@ -72,7 +73,7 @@ export async function keepScanUploadHeld(
     await keepHeld(viewer, input.data.uploadId);
     return { success: true, message: "Still uploading" };
   } catch (error) {
-    return failure(error, "Sorry, could not keep the upload going.");
+    return actionFailure(error, "Sorry, could not keep the upload going.");
   }
 }
 
@@ -92,7 +93,7 @@ export async function cancelScanUpload(
     await releaseUpload(viewer, input.data.uploadId);
     return { success: true, message: "Cancelled" };
   } catch (error) {
-    return failure(error, "Sorry, could not cancel the upload.");
+    return actionFailure(error, "Sorry, could not cancel the upload.");
   }
 }
 
@@ -114,6 +115,6 @@ export async function rerunScanUpload(
     refresh();
     return { success: true, message: `Running ${rerun.fileName} again (attempt ${rerun.attempt})` };
   } catch (error) {
-    return failure(error, "Sorry, could not run the upload again.");
+    return actionFailure(error, "Sorry, could not run the upload again.");
   }
 }

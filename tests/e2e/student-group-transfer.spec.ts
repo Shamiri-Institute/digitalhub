@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
-import { db } from "#/db/client";
+import { db, pool } from "#/db/client";
 import { interventionGroup, student, studentGroupTransferTrail } from "#/db/schema";
 import { objectId } from "#/lib/crypto";
 import { createStudentSchool } from "#/tests/delivery-student-helpers";
@@ -172,4 +172,78 @@ test("a student is not moved into a group archived while the move was being conf
   await expect(
     page.getByRole("dialog", { name: "View group transfer history" }).locator("tbody"),
   ).not.toContainText(school.otherGroupName);
+});
+
+test("a student moved to another school while a transfer is confirmed stays with their school", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const school = await createStudentSchool(undo);
+  const { studentId, studentName } = await school.addStudent();
+  const stored = await db.query.student.findFirst({
+    where: (s, { eq }) => eq(s.id, studentId),
+    columns: { admissionNumber: true },
+  });
+  required(stored?.admissionNumber, "the new student's admission number");
+  await signInWithEmail(context, school.coordinatorEmail);
+
+  await page.goto(getUrl(`/hc/schools/${school.visibleId}/groups`));
+  await chooseRowAction(
+    page,
+    await rowWithCell(page, page.getByRole("main"), school.otherGroupName),
+    "View students in group",
+  );
+  await page
+    .getByRole("dialog", { name: "Students in group" })
+    .getByRole("button", { name: "Add Student" })
+    .click();
+  const form = page.getByRole("dialog", { name: "Add student to group" });
+  await form.getByLabel("Student name").fill(studentName);
+  await form.getByRole("combobox", { name: /Gender/ }).click();
+  await page.getByRole("option", { name: "Female" }).click();
+  await form.getByLabel("Year of birth").fill(String(new Date().getFullYear() - 14));
+  await form.getByLabel("Admission number").fill(stored.admissionNumber);
+  await form.getByLabel("Grade/Form").fill("2");
+  await form.getByLabel("Stream").fill("B");
+  await form.getByRole("button", { name: "Submit" }).click();
+  const transfer = page.getByRole("dialog", { name: "Confirm transfer student" });
+  await transfer
+    .getByRole("radio", { name: new RegExp(`Admission no. ${stored.admissionNumber}`) })
+    .click();
+
+  // The student's move to the second school, as moveStudentToSchool writes it, commits while the
+  // transfer waits on the student's row.
+  const mover = await pool.connect();
+  try {
+    await mover.query("begin");
+    await mover.query(
+      "update students set school_id = $1, assigned_group_id = null where id = $2",
+      [school.secondSchoolId, studentId],
+    );
+    const {
+      rows: [moverBackend],
+    } = await mover.query<{ pid: number }>("select pg_backend_pid() as pid");
+    await transfer.getByRole("button", { name: "Confirm transfer" }).click();
+    await expect
+      .poll(async () => {
+        const { rows } = await pool.query<{ waiting: number }>(
+          "select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))",
+          [moverBackend?.pid],
+        );
+        return rows[0]?.waiting;
+      })
+      .toBe(1);
+    await mover.query("commit");
+  } finally {
+    mover.release();
+  }
+  await expect(page.getByText("Student or group not found").first()).toBeVisible();
+
+  // No page shows a student's group next to their school, so the database shows they agree.
+  const moved = await db.query.student.findFirst({
+    where: (s, { eq }) => eq(s.id, studentId),
+    columns: { schoolId: true, assignedGroupId: true },
+  });
+  expect(moved).toEqual({ schoolId: school.secondSchoolId, assignedGroupId: null });
 });

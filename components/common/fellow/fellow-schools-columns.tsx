@@ -50,14 +50,14 @@ export const fellowSchoolsColumns = ({
           {row.getIsExpanded() ? (
             <Image
               unoptimized
-              priority
+              preload
               src={ArrowUpIcon}
               alt="Telephone Icon"
               width={16}
               height={16}
             />
           ) : (
-            <Image unoptimized priority src={ArrowDownIcon} alt="" width={16} height={16} />
+            <Image unoptimized preload src={ArrowDownIcon} alt="" width={16} height={16} />
           )}
         </button>
       );
@@ -214,41 +214,5 @@ export const subColumns = ({
     id: "button",
     cell: ({ row }) => <FellowSchoolDatatableDropdownMenu group={row.original} state={state} />,
     enableHiding: false,
-  },
-];
-
-export const studentsTableColumns: ColumnDef<
-  FellowsData["sessions"][number]["students"][number]
->[] = [
-  {
-    id: "checkbox",
-    header: ({ table }) => (
-      <Checkbox
-        checked={
-          table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")
-        }
-        onCheckedChange={(val) => table.toggleAllPageRowsSelected(!!val)}
-        aria-label="Select all"
-        className={"h-5 w-5 border-shamiri-light-grey bg-white data-checked:bg-shamiri-new-blue"}
-      />
-    ),
-  },
-  {
-    accessorKey: "studentName",
-    header: "Student Name",
-  },
-  {
-    accessorKey: "visibleId",
-    header: "Shamiri ID",
-  },
-  {
-    accessorKey: "age",
-    header: "Age",
-    meta: { numeric: true },
-  },
-  {
-    accessorKey: "numClinicalCases",
-    header: "Clinical Cases",
-    meta: { numeric: true },
   },
 ];

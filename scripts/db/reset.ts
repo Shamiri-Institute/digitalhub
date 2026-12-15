@@ -1,26 +1,14 @@
-import { Client } from "pg";
-
 import { pool } from "#/db/client";
 import { databaseUrl } from "#/db/url";
-
-// A preview branch owns its whole database, so recreating it also covers the first build.
-async function recreatePreviewDatabase(url: URL) {
-  const name = url.pathname.slice(1);
-  url.pathname = "/postgres";
-  const admin = new Client({ connectionString: url.toString() });
-  await admin.connect();
-  try {
-    await admin.query(`drop database if exists "${name}" with (force)`);
-    await admin.query(`create database "${name}"`);
-  } finally {
-    await admin.end();
-  }
-}
+import { recreatePreviewDatabase } from "./preview-database";
 
 async function main() {
   const url = new URL(databaseUrl());
   console.log(`reset: ${url.hostname}${url.pathname}`);
-  if (process.env.PREVIEW_DATABASE_URL) return recreatePreviewDatabase(url);
+  if (process.env.PREVIEW_DATABASE_URL) {
+    // databaseUrl() has already required the branch for a preview.
+    return recreatePreviewDatabase(url, process.env.VERCEL_GIT_COMMIT_REF ?? "");
+  }
   if (
     url.hostname !== "localhost" &&
     url.hostname !== "127.0.0.1" &&

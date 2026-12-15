@@ -47,14 +47,6 @@ const REQUIRED_FIELDS = [
   { name: "idNumber", label: "ID number", type: "text" },
 ] as const;
 
-const OPTIONAL_FIELDS = [
-  { name: "bankName", label: "Bank name" },
-  { name: "bankBranch", label: "Bank branch" },
-  { name: "bankAccountNumber", label: "Account number" },
-  { name: "bankAccountName", label: "Account name" },
-  { name: "kra", label: "KRA PIN" },
-] as const;
-
 export function AddHubManagerDialog({
   open,
   onOpenChange,
@@ -82,11 +74,6 @@ function AddHubManagerForm({ hubId, onDone }: { hubId: string; onDone: () => voi
       cellNumber: "",
       idNumber: "",
       subCounty: "",
-      bankName: null,
-      bankBranch: null,
-      bankAccountNumber: null,
-      bankAccountName: null,
-      kra: null,
     },
   });
   const selectedCounty = useWatch({ control: form.control, name: "county" });
@@ -211,28 +198,6 @@ function AddHubManagerForm({ hubId, onDone }: { hubId: string; onDone: () => voi
               </FormItem>
             )}
           />
-          <div className="col-span-2 pt-2">
-            <span className="text-xs uppercase text-shamiri-text-grey">
-              Bank and tax details (optional)
-            </span>
-            <Separator />
-          </div>
-          {OPTIONAL_FIELDS.map(({ name, label }) => (
-            <FormField
-              key={name}
-              control={form.control}
-              name={name}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{label}</FormLabel>
-                  <FormControl>
-                    <Input {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          ))}
         </div>
         <Separator className="mb-4" />
         <DialogFooter className="flex justify-end gap-2">

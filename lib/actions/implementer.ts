@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 
 import { currentAdminUser } from "#/app/auth";
 import { db } from "#/db/client";
+import { reportUnexpected } from "#/lib/actions/action-error";
 import { getActiveProjectId } from "#/lib/active-project-id";
 
 async function requireAdminImplementerId() {
@@ -60,7 +61,7 @@ export async function fetchImplementerFellowRatings() {
   GROUP BY fel.id`);
     return { success: true, data: fellowRatings };
   } catch (error) {
-    console.error("Error fetching implementer fellow ratings:", error);
+    reportUnexpected(error);
     return {
       success: false,
       message: "Error fetching implementer fellow ratings",

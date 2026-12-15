@@ -24,6 +24,7 @@ function inViewerZone(column: AnyPgColumn, timeZone: string) {
  * match what users saw until the metrics are rebuilt.
  */
 export function updatedAtAsMetabaseRead(column: AnyPgColumn) {
+  // oxlint-disable-next-line repo-policy/no-fixed-time-zone -- reproduces the Metabase reading above
   return sql`(${column} at time zone 'Africa/Nairobi')`;
 }
 

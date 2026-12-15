@@ -1,39 +1,5 @@
-"use client";
+import { TableLoadingSkeleton } from "#/components/common/table-loading-skeleton";
 
-import type { ColumnDef } from "@tanstack/react-table";
-import type { HubPayoutHistoryType } from "#/app/(platform)/hc/reporting/expenses/payout-history/actions";
-import { columns } from "#/components/common/expenses/fellows/columns";
-import DataTable from "#/components/data-table";
-import { SkeletonCell } from "#/components/ui/skeleton";
-
-export default function FellowsTableSkeleton() {
-  const loadingColumns: ColumnDef<HubPayoutHistoryType>[] = columns.map((column) => {
-    const columnId = typeof column.header === "string" ? column.header : (column.id ?? "unknown");
-    return {
-      accessorFn: () => null,
-      header: columnId !== "checkbox" && columnId !== "button" ? columnId : "",
-      id: columnId,
-      cell: SkeletonCell,
-    };
-  });
-
-  const emptyData: HubPayoutHistoryType[] = Array.from(Array(10).keys()).map(() => ({
-    id: "",
-    dateAdded: new Date(),
-    duration: "",
-    totalPayoutAmount: 0,
-    fellowDetails: [],
-  }));
-
-  return (
-    <div className="space-y-3 px-6 py-10">
-      <DataTable
-        key="skeleton-fellows-table"
-        columns={loadingColumns}
-        data={emptyData}
-        className="data-table data-table-action lg:mt-4"
-        emptyStateMessage=""
-      />
-    </div>
-  );
+export default function Loading() {
+  return <TableLoadingSkeleton columns={7} />;
 }

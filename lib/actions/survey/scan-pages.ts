@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import { db, isUniqueViolation } from "#/db/client";
+import { actionFailure } from "#/lib/actions/action-error";
 import { requireSurveyViewer } from "#/lib/auth/survey-access";
 import { copyHref } from "#/lib/survey/copy/paths";
 import {
@@ -16,7 +17,7 @@ import {
   setScanPageAside as setAside,
 } from "#/lib/survey/scan-pages/set-aside";
 import type { ActionResponse } from "#/types/actions.types";
-import { failure, invalid, SCAN_PAGE_GONE_MESSAGE, scanPageMoveResponse } from "./respond";
+import { invalid, SCAN_PAGE_GONE_MESSAGE, scanPageMoveResponse } from "./respond";
 import { PlaceScanPageSchema, ScanPageIdSchema } from "./schemas";
 
 /**
@@ -77,7 +78,7 @@ export async function placeScanPage(
         message: "Another scan was placed on that page at the same time. Try again.",
       };
     }
-    return failure(error, "Sorry, could not place the page.");
+    return actionFailure(error, "Sorry, could not place the page.");
   }
 }
 
@@ -97,7 +98,7 @@ export async function setScanPageAside(
     const result = await db.transaction((tx) => setAside(tx, viewer, input.data));
     return scanPageMoveResponse(result, "Set aside as not a survey page");
   } catch (error) {
-    return failure(error, "Sorry, could not set the page aside.");
+    return actionFailure(error, "Sorry, could not set the page aside.");
   }
 }
 
@@ -113,6 +114,6 @@ export async function putScanPageBack(
     const result = await db.transaction((tx) => putBack(tx, viewer, input.data));
     return scanPageMoveResponse(result, "Put back among the pages to place");
   } catch (error) {
-    return failure(error, "Sorry, could not put the page back.");
+    return actionFailure(error, "Sorry, could not put the page back.");
   }
 }

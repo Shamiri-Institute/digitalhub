@@ -33,6 +33,7 @@ import {
 } from "#/components/ui/select";
 import { Separator } from "#/components/ui/separator";
 import { toast, toastOnError } from "#/components/ui/use-toast";
+import { ActionError } from "#/lib/errors";
 import { useS3Upload } from "#/lib/hooks/use-s3-upload";
 import { cn, formatBytes, sessionDisplayName } from "#/lib/utils";
 import { zodResolver } from "#/lib/zod-resolver";
@@ -288,7 +289,12 @@ function UploadRecordingForm({
         });
 
         if (!key || !token) {
-          throw new Error("Upload failed - no key returned");
+          toast({
+            title: "Upload failed",
+            description: "Failed to upload recording",
+            variant: "destructive",
+          });
+          return;
         }
 
         const result = await createSessionRecording({
@@ -301,20 +307,24 @@ function UploadRecordingForm({
           token,
         });
 
-        if (result.success) {
+        if (!result.success) {
           toast({
-            title: "Success",
-            description: "Recording uploaded successfully",
+            title: "Upload failed",
+            description: result.message,
+            variant: "destructive",
           });
-          close();
-        } else {
-          throw new Error(result.message);
+          return;
         }
+        toast({
+          title: "Success",
+          description: "Recording uploaded successfully",
+        });
+        close();
       } catch (error) {
         console.error("Upload error:", error);
         toast({
           title: "Upload failed",
-          description: error instanceof Error ? error.message : "Failed to upload recording",
+          description: error instanceof ActionError ? error.message : "Failed to upload recording",
           variant: "destructive",
         });
       }

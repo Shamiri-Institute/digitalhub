@@ -151,61 +151,81 @@ function report(run: ClaimedRating, reason: string, message: string) {
 }
 
 async function runRating(run: ClaimedRating) {
-  const label = `[fidelity rating ${run.id} attempt ${run.attempts}]`;
-  if (run.attempts > MAX_ATTEMPTS) {
-    const errorMessage = `Feedback generation stopped responding ${MAX_ATTEMPTS} times`;
-    await finishRating(run, { status: FidelityRatingStatus.FAILED, errorMessage });
-    report(run, "stopped_responding", errorMessage);
-    return;
-  }
-  try {
-    const recording = await db.query.sessionRecording.findFirst({
-      where: (r, { eq }) => eq(r.id, run.recordingId),
-      columns: { archivedAt: true },
-      with: {
-        session: { columns: {}, with: { session: { columns: { sessionName: true } } } },
-        transcriptions: {
-          where: (t, { eq }) => eq(t.id, run.transcriptionId),
-          columns: { segments: true },
-        },
+  return Sentry.startSpan(
+    {
+      name: "fidelity_rating.run",
+      op: "queue.process",
+      attributes: {
+        "fidelity_rating.id": run.id,
+        "fidelity_rating.recording_id": run.recordingId,
+        "fidelity_rating.attempt": run.attempts,
+        "fidelity_rating.prompt_version": RATING_PROMPT_VERSION,
+        "gen_ai.request.model": RATING_MODEL,
       },
-    });
-    if (!recording) throw new Error(`Recording ${run.recordingId} not found`);
-    // Archiving withdraws the recording, so its transcript must not reach Gemini.
-    if (recording.archivedAt) {
-      await finishRating(run, {
-        status: FidelityRatingStatus.FAILED,
-        errorMessage: ARCHIVED_MESSAGE,
-      });
-      return;
-    }
-    // The supervisor can move a recording to another session after it was queued.
-    const sessionLine = ratedSessionLine(recording.session.session?.sessionName);
-    if (!sessionLine) {
-      await finishRating(run, {
-        status: FidelityRatingStatus.FAILED,
-        errorMessage: "Feedback is only generated for sessions 1 to 4",
-      });
-      return;
-    }
-    const segments = recording.transcriptions[0]?.segments;
-    if (!segments?.length) throw new Error(`Transcription ${run.transcriptionId} has no segments`);
+    },
+    async (span) => {
+      const label = `[fidelity rating ${run.id} attempt ${run.attempts}]`;
+      if (run.attempts > MAX_ATTEMPTS) {
+        const errorMessage = `Feedback generation stopped responding ${MAX_ATTEMPTS} times`;
+        await finishRating(run, { status: FidelityRatingStatus.FAILED, errorMessage });
+        report(run, "stopped_responding", errorMessage);
+        return;
+      }
+      try {
+        const recording = await db.query.sessionRecording.findFirst({
+          where: (r, { eq }) => eq(r.id, run.recordingId),
+          columns: { archivedAt: true },
+          with: {
+            session: { columns: {}, with: { session: { columns: { sessionName: true } } } },
+            transcriptions: {
+              where: (t, { eq }) => eq(t.id, run.transcriptionId),
+              columns: { segments: true },
+            },
+          },
+        });
+        if (!recording) throw new Error(`Recording ${run.recordingId} not found`);
+        // Archiving withdraws the recording, so its transcript must not reach Gemini.
+        if (recording.archivedAt) {
+          await finishRating(run, {
+            status: FidelityRatingStatus.FAILED,
+            errorMessage: ARCHIVED_MESSAGE,
+          });
+          return;
+        }
+        // The supervisor can move a recording to another session after it was queued.
+        const sessionLine = ratedSessionLine(recording.session.session?.sessionName);
+        if (!sessionLine) {
+          await finishRating(run, {
+            status: FidelityRatingStatus.FAILED,
+            errorMessage: "Feedback is only generated for sessions 1 to 4",
+          });
+          return;
+        }
+        const segments = recording.transcriptions[0]?.segments;
+        if (!segments?.length) {
+          throw new Error(`Transcription ${run.transcriptionId} has no segments`);
+        }
+        span.setAttribute("fidelity_rating.segment_count", segments.length);
 
-    const feedback = await rateTranscript(
-      segments,
-      sessionLine,
-      AbortSignal.timeout(RUN_DEADLINE_MS),
-    );
-    const recorded = await finishRating(run, { status: FidelityRatingStatus.COMPLETED, feedback });
-    console.log(`${label} ${recorded ? "completed" : "result dropped: claimed again"}`);
-  } catch (error) {
-    const errorMessage = errorMessageWithoutQuery(error).slice(0, 500);
-    const status =
-      run.attempts >= MAX_ATTEMPTS ? FidelityRatingStatus.FAILED : FidelityRatingStatus.QUEUED;
-    await finishRating(run, { status, errorMessage });
-    console.error(`${label} ${status}: ${errorMessage}`);
-    if (status === FidelityRatingStatus.FAILED) report(run, "failed", errorMessage);
-  }
+        const feedback = await Sentry.startSpan(
+          { name: "fidelity_rating.rate_transcript", op: "gen_ai.invoke" },
+          () => rateTranscript(segments, sessionLine, AbortSignal.timeout(RUN_DEADLINE_MS)),
+        );
+        const recorded = await finishRating(run, {
+          status: FidelityRatingStatus.COMPLETED,
+          feedback,
+        });
+        console.log(`${label} ${recorded ? "completed" : "result dropped: claimed again"}`);
+      } catch (error) {
+        const errorMessage = errorMessageWithoutQuery(error).slice(0, 500);
+        const status =
+          run.attempts >= MAX_ATTEMPTS ? FidelityRatingStatus.FAILED : FidelityRatingStatus.QUEUED;
+        await finishRating(run, { status, errorMessage });
+        console.error(`${label} ${status}: ${errorMessage}`);
+        if (status === FidelityRatingStatus.FAILED) report(run, "failed", errorMessage);
+      }
+    },
+  );
 }
 
 export async function runQueuedRatings() {

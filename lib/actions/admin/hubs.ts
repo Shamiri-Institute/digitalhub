@@ -15,7 +15,7 @@ import {
 import { requireSuperAdmin } from "#/lib/auth/admin-access";
 import { objectId } from "#/lib/crypto";
 import type { ActionResponse } from "#/types/actions.types";
-import { actionFailure, AdminActionError } from "./action-error";
+import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { CreateHubSchema, UpdateHubSchema } from "./hub-schemas";
 
 const DUPLICATE_NAME_MESSAGE = "A hub with this name already exists in this project";
@@ -42,7 +42,7 @@ async function assertHubNameIsFree(
     columns: { id: true },
   });
   if (clashing) {
-    throw new AdminActionError(DUPLICATE_NAME_MESSAGE);
+    throw new ActionError(DUPLICATE_NAME_MESSAGE);
   }
 }
 
@@ -62,7 +62,7 @@ function newSessionNameRows(
   return rows.flatMap((row, index) => {
     if (row.sessionNameId) return [];
     if (!isHubSessionCategory(row.type)) {
-      throw new AdminActionError(INVALID_SESSION_TYPES_MESSAGE);
+      throw new ActionError(INVALID_SESSION_TYPES_MESSAGE);
     }
     return [
       {
@@ -130,7 +130,7 @@ async function updateSessionNames(
 
   const loaded = new Set(loadedSessionNameIds);
   if (loaded.size !== stored.length || stored.some((n) => !loaded.has(n.id))) {
-    throw new AdminActionError(
+    throw new ActionError(
       "This hub's session types changed since you opened it. Please reload the page and try again.",
     );
   }
@@ -140,7 +140,7 @@ async function updateSessionNames(
     if (!row.sessionNameId) return false;
     const current = storedById.get(row.sessionNameId);
     if (!current || kept.has(row.sessionNameId) || current.sessionType !== row.type) {
-      throw new AdminActionError(INVALID_SESSION_TYPES_MESSAGE);
+      throw new ActionError(INVALID_SESSION_TYPES_MESSAGE);
     }
     kept.add(row.sessionNameId);
     return current.sessionLabel !== row.label || current.amount !== row.amount;
@@ -154,7 +154,7 @@ async function updateSessionNames(
       .where(and(inArray(sessionName.id, removedIds), eq(sessionName.hubId, hubId)))
       .catch((error: unknown) => {
         if (!isForeignKeyViolation(error)) throw error;
-        throw new AdminActionError(
+        throw new ActionError(
           "A session type you removed already has intervention sessions attached to it, so it cannot be removed.",
         );
       });
@@ -193,7 +193,7 @@ export async function updateHub(data: z.infer<typeof UpdateHubSchema>): Promise<
         .where(and(eq(hub.id, parsed.hubId), eq(hub.implementerId, implementerId)))
         .for("update");
       if (!existing) {
-        throw new AdminActionError("Hub not found");
+        throw new ActionError("Hub not found");
       }
 
       if (parsed.hubName !== existing.hubName) {

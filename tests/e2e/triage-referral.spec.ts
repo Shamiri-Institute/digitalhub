@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
@@ -14,6 +14,7 @@ import { objectId } from "#/lib/crypto";
 import { sessionDisplayName } from "#/lib/utils";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import {
+  raceOnRow,
   signableMember,
   signInWithEmail,
   required,
@@ -32,6 +33,7 @@ type Fixture = {
   admissionNumber: string;
   supervisorEmail: string;
   supervisorName: string;
+  supervisorIdNumber: string;
 };
 
 // A fellow's student with no triage events and no clinical case, at an occurred session, and a
@@ -45,7 +47,7 @@ async function pickReferral() {
     select u.email as "fellowEmail", s.visible_id as "visibleId", i.id as "sessionId",
       sn.session_name as "sessionLabel", st.id as "studentId", st.student_name as "studentName",
       st.admission_number as "admissionNumber", su.email as "supervisorEmail",
-      sv.supervisor_name as "supervisorName"
+      sv.supervisor_name as "supervisorName", sv.id_number as "supervisorIdNumber"
     from intervention_groups g
     join fellows f on f.id = g.leader_id
     join implementer_members m on m.identifier = f.id and m.role = 'FELLOW'
@@ -58,7 +60,7 @@ async function pickReferral() {
       and coalesce(st.dropped_out, false) = false
       and st.admission_number is not null and st.student_name is not null
     join supervisors sv on sv.hub_id = i.hub_id and sv.id is distinct from f.supervisor_id
-      and sv.supervisor_name is not null
+      and sv.supervisor_name is not null and length(sv.id_number) >= 5
     join implementer_members sm on sm.identifier = sv.id and sm.role = 'SUPERVISOR'
       and ${signableMember("sm")}
     join users su on su.id = sm.user_id
@@ -74,6 +76,17 @@ async function pickReferral() {
   return row && { ...row, sessionLabel: sessionDisplayName(row.sessionLabel) ?? row.sessionLabel };
 }
 
+async function deleteTriageEvents(studentId: string) {
+  const events = await db
+    .select({ id: triageEvent.id })
+    .from(triageEvent)
+    .where(eq(triageEvent.studentId, studentId));
+  for (const { id } of events) {
+    await db.delete(triageEventAudit).where(eq(triageEventAudit.triageEventId, id));
+    await db.delete(triageEvent).where(eq(triageEvent.id, id));
+  }
+}
+
 test("changing a referral to peer counselling takes it off the supervisor's queue", async ({
   page,
   context,
@@ -82,16 +95,18 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   test.slow();
   const fixture = await pickReferral();
   required(fixture, "a fellow's untriaged student and another supervisor in the hub");
-  undo(async () => {
-    const events = await db
-      .select({ id: triageEvent.id })
-      .from(triageEvent)
-      .where(eq(triageEvent.studentId, fixture.studentId));
-    for (const { id } of events) {
-      await db.delete(triageEventAudit).where(eq(triageEventAudit.triageEventId, id));
-      await db.delete(triageEvent).where(eq(triageEvent.id, id));
-    }
-  });
+  undo(() => deleteTriageEvents(fixture.studentId));
+  const fellowResponses: string[] = [];
+  // A server action's request names it in this header. Its response is read on its way to the
+  // page, since the browser can discard a body before the test asks for it. Saving also starts a
+  // read that is still in this handler when the form closes, so stop with `behavior: "wait"`: a
+  // navigation would cancel the request under it and its fulfill would throw.
+  async function recordFellowResponses(route: Route) {
+    if (!route.request().headers()["next-action"]) return route.fallback();
+    const response = await route.fetch();
+    fellowResponses.push(await response.text());
+    return route.fulfill({ response });
+  }
 
   const form = page.getByRole("dialog", { name: "Document triage" });
   const action = form.getByRole("combobox", { name: "Action taken (required)" });
@@ -112,6 +127,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   }
 
   await signInWithEmail(context, fixture.fellowEmail);
+  await page.route("**/*", recordFellowResponses);
   await chooseTriageAction("Triage occurred");
   await form.getByRole("combobox", { name: "Risk screen outcome (required)" }).click();
   await page.getByRole("option", { name: "All NO (Risk negative)" }).click();
@@ -122,6 +138,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await page.getByRole("option", { name: "Warm handoff completed (same day)" }).click();
   await form.getByRole("button", { name: "Save triage" }).click();
   await expect(form).toBeHidden();
+  await page.unrouteAll({ behavior: "wait" });
 
   await signInWithEmail(context, fixture.supervisorEmail);
   const requiresAction = page.locator("div.space-y-3", {
@@ -135,6 +152,7 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await expect(studentCell).toBeVisible();
 
   await signInWithEmail(context, fixture.fellowEmail);
+  await page.route("**/*", recordFellowResponses);
   await chooseTriageAction("Edit triage");
   await chooseAction("Provided peer counselling");
   await chooseAction("Referred to supervisor (risk-negative)");
@@ -145,6 +163,12 @@ test("changing a referral to peer counselling takes it off the supervisor's queu
   await chooseAction("Provided peer counselling");
   await form.getByRole("button", { name: "Save triage" }).click();
   await expect(form).toBeHidden();
+  await page.unrouteAll({ behavior: "wait" });
+  // Saving and reopening the referral returns the event, whose rows name the student; none of it
+  // may carry the referred supervisor's personal details.
+  const fellowBodies = fellowResponses.join("\n");
+  expect(fellowBodies).toContain(fixture.studentId);
+  expect(fellowBodies).not.toContain(fixture.supervisorIdNumber);
 
   await signInWithEmail(context, fixture.supervisorEmail);
   await page.goto(getUrl("/sc/triage"));
@@ -275,7 +299,7 @@ async function seedReferral(
       await tx.delete(student).where(eq(student.id, studentId));
     }),
   );
-  return { studentName, admissionNumber, triageEventId };
+  return { studentId, studentName, admissionNumber, triageEventId };
 }
 
 function requiresActionSection(page: Page) {
@@ -494,6 +518,51 @@ test("a supervisor's queue counts a referral, opens it and turns it into a clini
   await expect(await searchRows(page, pseudonym)).toContainText(/active/i);
 });
 
+test("a clinical case created from one referral in two tabs at once is saved once", async ({
+  page,
+  context,
+  undo,
+}) => {
+  test.slow();
+  const fixture = await pickReroute();
+  required(fixture, "a fellow's group with an occurred session, two supervisors and a lead");
+  const { studentId, studentName } = await seedReferral(fixture, undo);
+  const raceLabel = `e2e-triage-race-${uniqueSuffix()}`;
+  // seedReferral removes the student, so the cases must go first.
+  undo(() =>
+    db.delete(clinicalScreeningInfo).where(eq(clinicalScreeningInfo.studentId, studentId)),
+  );
+  await signInWithEmail(context, fixture.reviewerEmail);
+  const otherTab = await context.newPage();
+  async function fillCreateCase(tab: Page, pseudonym: string) {
+    await tab.goto(getUrl("/sc/triage"));
+    const queue = requiresActionSection(tab);
+    await chooseRowAction(tab, await rowWithCell(tab, queue, studentName), "Create clinical case");
+    const create = tab.getByRole("dialog", { name: "Create clinical case" });
+    await create.getByRole("textbox").fill(pseudonym);
+    return create.getByRole("button", { name: "Create case" });
+  }
+  const firstCreate = await fillCreateCase(page, `${raceLabel}-a`);
+  const secondCreate = await fillCreateCase(otherTab, `${raceLabel}-b`);
+
+  await raceOnRow("students", studentId, async (waitForWaiting) => {
+    await firstCreate.click();
+    await waitForWaiting(1);
+    await secondCreate.click();
+    await waitForWaiting(2);
+  });
+
+  const refusal = "A clinical case already exists for this student.";
+  await expect
+    .poll(
+      async () =>
+        (await page.getByText(refusal).count()) + (await otherTab.getByText(refusal).count()),
+    )
+    .toBeGreaterThan(0);
+  await page.goto(getUrl("/sc/clinical"));
+  await expect(await searchRows(page, raceLabel)).toHaveCount(1);
+});
+
 test("the triage form offers only the session hub's supervisors, and only fellows triage", async ({
   page,
   context,
@@ -520,7 +589,7 @@ test("the triage form offers only the session hub's supervisors, and only fellow
     // A supervisor picks whose group to show, and any group will do; a fellow sees their own.
     if (rolePrefix === "sc") {
       await attendance.getByRole("combobox", { name: "Select group leader" }).click();
-      await page.getByRole("option").first().click();
+      await page.getByRole("option", { disabled: false }).first().click();
     }
     const row =
       rolePrefix === "fel"

@@ -29,6 +29,7 @@ import {
 } from "#/lib/survey/ingest-pages";
 import { rejectionOfPrintedPage } from "#/lib/survey/ingest-rules";
 import { StuckAfter } from "#/lib/survey/pipeline-deadlines";
+import { startNextAttempt } from "#/lib/survey/pipeline-jobs";
 import { pageIdFromQrText } from "#/lib/survey/print-qr";
 import { scanPageImageKey } from "#/lib/survey/scan-files";
 import {
@@ -121,6 +122,7 @@ async function lockUpload(tx: Transaction, uploadId: string, attempt: number) {
       status: surveyUpload.status,
       attempt: surveyUpload.attempt,
       pageCount: surveyUpload.pageCount,
+      rerunAutomatically: surveyUpload.rerunAutomatically,
     })
     .from(surveyUpload)
     .where(eq(surveyUpload.id, uploadId))
@@ -539,6 +541,9 @@ const StatusReportSchema = z.discriminatedUnion("status", [
     status: z.literal(SurveyUploadStatus.FAILED),
     // Stored as it can be, as a failed page's error is: no NUL or broken Unicode.
     error: PipelineErrorText,
+    // The pipeline stopped before reading every page (a deploy), not because of the scan: running
+    // it again should work.
+    retryable: z.boolean().optional(),
   }),
 ]);
 
@@ -549,11 +554,17 @@ type UploadState = { status: SurveyUploadStatus; pageCount: number | null };
  * repeated report about a finished upload changes nothing and answers its current state. The first
  * PROCESSING sets the page count, which can't change after; later ones are heartbeats. PROCESSED
  * needs every page from 0 to pageCount − 1 stored, by this attempt or an earlier one.
+ *
+ * A retryable FAILED (the pipeline stopped, say for a deploy) starts the next attempt at once,
+ * unless SDH started this one itself, and answers UPLOADED with `nextAttemptStarted`, for the
+ * caller to notify the pipeline. The stopped attempt is then over, so a repeat of that report is
+ * refused as stale, which the pipeline takes as the job being over. A pipeline task that is
+ * stopping answers new notifications 503, so the next attempt goes to a task that keeps running.
  */
 export async function reportUploadStatus(
   uploadId: string,
   rawBody: string,
-): Promise<PipelineResult<UploadState>> {
+): Promise<PipelineResult<UploadState> & { nextAttemptStarted?: true }> {
   const parsed = parseBody(StatusReportSchema, rawBody);
   if (!parsed.ok) return refuse({ refused: "invalid", reason: parsed.reason });
   const report = parsed.body;
@@ -648,6 +659,23 @@ export async function reportUploadStatus(
           ...(report.status === SurveyUploadStatus.FAILED && { error: report.error }),
         },
       });
+    }
+    if (
+      report.status === SurveyUploadStatus.FAILED &&
+      report.retryable &&
+      !upload.rerunAutomatically
+    ) {
+      await startNextAttempt(tx, {
+        uploadId,
+        from: { status: updated.status, attempt: report.attempt, stuck: false },
+        actor: { kind: SurveyAuditActor.SYSTEM },
+        automatically: true,
+      });
+      return {
+        ok: true,
+        body: { status: SurveyUploadStatus.UPLOADED, pageCount: null },
+        nextAttemptStarted: true,
+      };
     }
     return { ok: true, body: updated };
   });

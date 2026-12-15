@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, type SQLWrapper, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import {
@@ -29,6 +29,24 @@ export const groupStudentColumns = {
   updatedAt: true,
 } as const;
 
+export const schoolStudentColumns = {
+  id: true,
+  createdAt: true,
+  archivedAt: true,
+  studentName: true,
+  visibleId: true,
+  schoolId: true,
+  admissionNumber: true,
+  yearOfBirth: true,
+  gender: true,
+  form: true,
+  stream: true,
+  phoneNumber: true,
+  droppedOut: true,
+  assignedGroupId: true,
+  questionnaireType: true,
+} as const;
+
 export function fetchScheduleSchools(hubId: string) {
   return db.query.school.findMany({
     where: (s, { eq }) => eq(s.hubId, hubId),
@@ -48,7 +66,7 @@ export function fetchScheduleSupervisors(hubIds: string[] | SQLWrapper, sessions
   const sessionIds = db
     .select({ id: interventionSession.id })
     .from(interventionSession)
-    .where(sessionsWhere);
+    .where(and(sessionsWhere, inArray(interventionSession.hubId, hubIds)));
   return db.query.supervisor.findMany({
     where: (s, { inArray }) => inArray(s.hubId, hubIds),
     columns: { id: true, hubId: true, supervisorName: true, cellNumber: true },

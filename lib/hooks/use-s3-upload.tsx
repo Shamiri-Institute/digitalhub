@@ -3,6 +3,7 @@
 import type React from "react";
 import { useCallback, useRef, useState } from "react";
 
+import { ActionError } from "#/lib/errors";
 import { putWithProgress } from "#/lib/s3/put-with-progress";
 import { type S3ApiRequest, S3_UPLOAD_BUCKETS } from "#/lib/s3/s3.types";
 import { normalizeContentType } from "#/lib/s3/utils/normalize-content-type";
@@ -135,12 +136,12 @@ export function useS3Upload() {
 
     if (!presignedResponse.ok || presignedResponse.type === "opaqueredirect") {
       const error: { error?: string } = await presignedResponse.json().catch(() => ({}));
-      throw new Error(error.error ?? "Failed to get presigned URL");
+      throw new ActionError(error.error ?? "Failed to get presigned URL");
     }
 
     const presigned = (await presignedResponse.json().catch(() => null)) as PresignedUrl | null;
     if (!presigned) {
-      throw new Error("Failed to get presigned URL");
+      throw new ActionError("Failed to get presigned URL");
     }
 
     const { url, key, bucket: bucketName, token, fileName, recordingId } = presigned;

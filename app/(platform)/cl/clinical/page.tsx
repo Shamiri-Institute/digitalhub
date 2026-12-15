@@ -10,7 +10,7 @@ import { getCasesReferredToMe, getCasesToReview } from "#/app/(platform)/sc/clin
 import { CasesReferredToMe } from "#/components/common/clinical/cases-referred-to-me";
 import { CasesToReview } from "#/components/common/clinical/cases-to-review";
 import { AddNewClinicalCaseForm } from "#/components/common/clinical/add-new-clinical-case-form";
-import CasesBreakdown from "#/components/common/clinical/cases-breakdown";
+import { LazyCasesBreakdown as CasesBreakdown } from "#/components/common/clinical/lazy-clinical-charts";
 import AllHubClinicalCasesTable from "#/components/common/clinical/hub-clinical-cases-table";
 import { Button } from "#/components/ui/button";
 import { DialogTrigger } from "#/components/ui/dialog";

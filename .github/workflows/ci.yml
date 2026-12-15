@@ -85,6 +85,19 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
 
+  # Squash merges take the pull request's title as the commit subject.
+  pr-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          filter: blob:none
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: scripts/ci/conventional-commit.sh "$TITLE"
+
   shellcheck:
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -183,7 +196,7 @@ jobs:
   # The check branch protection and the merge queue require. Skipped jobs count as passing.
   ci:
     if: ${{ always() }}
-    needs: [affected, lint, typecheck, shellcheck, migrations, unit, e2e]
+    needs: [affected, lint, typecheck, pr-title, shellcheck, migrations, unit, e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:

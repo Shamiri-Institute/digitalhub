@@ -2,14 +2,19 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { db } from "#/db/client";
+import { db, type Transaction } from "#/db/client";
 import { SurveyAuditActor, SurveyUploadStatus } from "#/db/enums";
 import { surveyUpload } from "#/db/schema";
 import { SurveyError } from "#/lib/actions/survey/respond";
 import type { AdminScope } from "#/lib/auth/admin-access";
 import { NotFoundError } from "#/lib/auth/require-auth-role";
 import { implementerHubsInProject } from "#/lib/auth/require-hub-role";
-import { recordSurveyEvent, SurveyAuditAction, SurveyAuditEntity } from "#/lib/survey/audit";
+import {
+  recordSurveyEvent,
+  SurveyAuditAction,
+  SurveyAuditEntity,
+  type SurveyEventActor,
+} from "#/lib/survey/audit";
 import { isStuck } from "#/lib/survey/pipeline-deadlines";
 import { mayRunAgain } from "#/lib/survey/scan-upload-status";
 
@@ -47,34 +52,63 @@ export async function rerunScanUpload(scope: AdminScope, uploadId: string) {
       throw new SurveyError("Only a failed or stuck upload can be run again");
     }
 
-    const [rerun] = await tx
-      .update(surveyUpload)
-      .set({
-        status: SurveyUploadStatus.UPLOADED,
-        attempt: upload.attempt + 1,
-        // Counted again, so a re-run can recover from a count an earlier attempt got wrong.
-        pageCount: null,
-        error: null,
-        lastHeartbeatAt: null,
-        notifyTries: 0,
-        notifyNextAt: null,
-        notifiedAt: null,
-        notifyError: null,
-        stuckAfter: null,
-      })
-      .where(and(eq(surveyUpload.id, uploadId), eq(surveyUpload.attempt, upload.attempt)))
-      .returning({ attempt: surveyUpload.attempt });
-    if (!rerun) {
-      throw new Error(`Upload ${uploadId} changed while locked`);
-    }
-    await recordSurveyEvent(tx, {
+    const attempt = await startNextAttempt(tx, {
+      uploadId,
+      from: { status: upload.status, attempt: upload.attempt, stuck: upload.stuck },
       actor: { kind: SurveyAuditActor.USER, userId: scope.userId },
-      entityType: SurveyAuditEntity.SCAN_UPLOAD,
-      entityId: uploadId,
-      action: SurveyAuditAction.SCAN_RERUN,
-      before: { status: upload.status, attempt: upload.attempt, stuck: upload.stuck },
-      after: { status: SurveyUploadStatus.UPLOADED, attempt: rerun.attempt },
+      automatically: false,
     });
-    return { fileName: upload.fileName, attempt: rerun.attempt };
+    return { fileName: upload.fileName, attempt };
   });
+}
+
+/**
+ * Moves a locked upload to its next attempt, back at UPLOADED, and records who did it. Takes the
+ * upload as locked, so it refuses to run if the attempt changed since.
+ */
+export async function startNextAttempt(
+  tx: Transaction,
+  {
+    uploadId,
+    from,
+    actor,
+    automatically,
+  }: {
+    uploadId: string;
+    from: { status: SurveyUploadStatus; attempt: number; stuck: boolean };
+    actor: SurveyEventActor;
+    automatically: boolean;
+  },
+) {
+  const [rerun] = await tx
+    .update(surveyUpload)
+    .set({
+      status: SurveyUploadStatus.UPLOADED,
+      attempt: from.attempt + 1,
+      // Counted again, so a re-run can recover from a count an earlier attempt got wrong.
+      pageCount: null,
+      error: null,
+      lastHeartbeatAt: null,
+      notifyTries: 0,
+      notifyNextAt: null,
+      notifiedAt: null,
+      notifyError: null,
+      stuckAfter: null,
+      rerunAutomatically: automatically,
+    })
+    .where(and(eq(surveyUpload.id, uploadId), eq(surveyUpload.attempt, from.attempt)))
+    .returning({ attempt: surveyUpload.attempt });
+  if (!rerun) {
+    throw new Error(`Upload ${uploadId} changed while locked`);
+  }
+  await recordSurveyEvent(tx, {
+    actor,
+    entityType: SurveyAuditEntity.SCAN_UPLOAD,
+    entityId: uploadId,
+    action: SurveyAuditAction.SCAN_RERUN,
+    before: from,
+    after: { status: SurveyUploadStatus.UPLOADED, attempt: rerun.attempt, automatically },
+    ...(automatically && { reason: "the pipeline stopped before reading every page" }),
+  });
+  return rerun.attempt;
 }

@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format, parse } from "date-fns";
 import { ChevronsUpDown } from "lucide-react";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -84,10 +84,7 @@ export function RescheduleSessionForm({
   });
 
   const onSubmit = (data: z.infer<typeof RescheduleSessionSchema>) => {
-    const combinedDateTime = new Date(
-      `${format(new Date(data.sessionDate), "yyyy-MM-dd")}T${new Date(`1970-01-01 ${data.sessionStartTime}`).toTimeString().slice(0, 5)}:00`,
-    );
-    data.sessionDate = new Date(combinedDateTime);
+    data.sessionDate = parse(data.sessionStartTime, "h:mm a", data.sessionDate);
 
     save(async () => {
       const response = await rescheduleSession(session.id, data);

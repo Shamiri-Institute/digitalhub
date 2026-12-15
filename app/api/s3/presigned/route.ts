@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { NextResponse } from "next/server";
 
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       return jsonError(error.status, error.message);
     }
     console.error("Error generating presigned URL:", error);
+    Sentry.captureException(error);
     return jsonError(500, "Internal server error");
   }
 }

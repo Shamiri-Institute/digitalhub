@@ -10,6 +10,7 @@ code=$(printf '%s\n' "$files" | grep -E '\.(ts|tsx|js|mjs)$' || true)
 
 # shellcheck disable=SC2086 # one argument per file
 pnpm exec oxfmt --check --no-error-on-unmatched-pattern $files
+pnpm exec tsx scripts/ci/check-repo.ts >/dev/null
 if [ -n "$code" ]; then
   # shellcheck disable=SC2086
   pnpm exec oxlint --type-aware $code

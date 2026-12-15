@@ -17,13 +17,12 @@ export default function AppError({
   reset: () => void;
   retry: () => void;
 }) {
-  // effect: reports the caught render error to Sentry or the console once per error instance
+  // effect: reports the caught render error to Sentry (no-op without DSN) and the console off-prod
   React.useEffect(() => {
     if (process.env.NEXT_PUBLIC_ENV !== "production") {
       console.error(error);
-    } else {
-      Sentry.captureException(error);
     }
+    Sentry.captureException(error);
   }, [error]);
 
   const handleRedirectToLogin = async () => {

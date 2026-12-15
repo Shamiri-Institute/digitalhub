@@ -1,10 +1,10 @@
-[![E2E Tests](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/e2e.yml/badge.svg)](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/e2e.yml)
+[![CI](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Shamiri-Institute/digitalhub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Version](https://img.shields.io/github/package-json/v/Shamiri-Institute/digitalhub?color=blue)](https://github.com/Shamiri-Institute/digitalhub/releases)
 
 # Shamiri Digital Hub
 
-The Shamiri Digital Hub is a comprehensive digital platform designed to manage youth mental health intervention programs at scale. Built by the [Shamiri Institute](https://www.shamiri.institute/), this platform streamlines the delivery of evidence-based mental health interventions across schools and communities in Kenya, with the goal of reaching 100,000+ students.
+The Shamiri Digital Hub is a comprehensive digital platform designed to manage youth mental health intervention programs at scale. Built by the [Shamiri Institute](https://www.shamiri.institute/), this platform streamlines the delivery of evidence-based mental health interventions across schools and communities.
 
 ## Key Features
 
@@ -23,7 +23,7 @@ The Shamiri Digital Hub is a comprehensive digital platform designed to manage y
 - **Framework**: [Next.js](https://nextjs.org/)
 - **Language**: TypeScript
 - **Database**: PostgreSQL
-- **Authentication**: NextAuth.js with Google OAuth
+- **Authentication**: [Better Auth](https://www.better-auth.com/)
 - **UI Components**: Base UI + TailwindCSS
 
 ## Open Science & Licensing
@@ -166,9 +166,6 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 NEXT_PUBLIC_ENV="development"
 APP_ENV="development"
 DEBUG="0"        # Set to 1 to log every SQL statement Drizzle runs
-
-# Feature flags
-NEXT_PUBLIC_ENABLE_PERF_PROFILER="0"  # Set to 1 to enable the performance profiler
 
 # ====================================
 # RECORDING TRANSCRIPTION

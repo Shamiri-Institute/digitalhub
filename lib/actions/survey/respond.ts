@@ -2,38 +2,22 @@
 // where every export would be a public endpoint.
 
 import { refresh } from "next/cache";
-import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
 
-import { ForbiddenRoleError, NotFoundError } from "#/lib/auth/require-auth-role";
 import { SurveyQuestionnaireStatus } from "#/db/enums";
+import { NotFoundError } from "#/lib/auth/require-auth-role";
+import { ActionError } from "#/lib/errors";
 import type { CopyCommandResult } from "#/lib/survey/copy/copy";
 import { refusalMessage } from "#/lib/survey/copy/decide";
-import { PrintRunError } from "#/lib/survey/print-run";
 import { unavailableMessage } from "#/lib/survey/scan-pages/place";
 import type { MoveResult } from "#/lib/survey/scan-pages/set-aside";
 import type { ActionResponse } from "#/types/actions.types";
 
 /** An expected failure whose message is safe to show the research user. */
-export class SurveyError extends Error {}
+export class SurveyError extends ActionError {}
 
 export function invalid<T>(error: z.ZodError): ActionResponse<T> {
   return { success: false, message: error.issues[0]?.message ?? "Please check the form" };
-}
-
-export function failure<T>(error: unknown, fallback: string): ActionResponse<T> {
-  // A user in another role is redirected to their home; let Next carry that out.
-  unstable_rethrow(error);
-  if (
-    error instanceof SurveyError ||
-    error instanceof PrintRunError ||
-    error instanceof ForbiddenRoleError ||
-    error instanceof NotFoundError
-  ) {
-    return { success: false, message: error.message };
-  }
-  console.error(error);
-  return { success: false, message: fallback };
 }
 
 /**
