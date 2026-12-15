@@ -1,7 +1,7 @@
 "use client";
 
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
@@ -51,6 +51,8 @@ function saveConsent(choices: ConsentChoices) {
   settingsOpen = false;
   notify();
   void setReplayConsent(choices.replay);
+  // Logged for a signed-in user; if this request fails, the next page load logs it.
+  recordConsent().catch(() => {});
 }
 
 // Speed Insights keeps its script once loaded, so each measurement checks consent before it leaves.
@@ -205,20 +207,6 @@ function ConsentNotice({
       </div>
     </section>
   );
-}
-
-/** Render only where someone is signed in. */
-export function ConsentLogSync() {
-  const cookie = useSyncExternalStore<string | null | typeof NOT_READ>(
-    subscribe,
-    readConsentCookie,
-    () => NOT_READ,
-  );
-  // effect: sends the choice in the consent cookie to the server's consent log
-  useEffect(() => {
-    if (typeof cookie === "string") void recordConsent();
-  }, [cookie]);
-  return null;
 }
 
 export function CookieSettingsButton({ className }: { className?: string }) {
