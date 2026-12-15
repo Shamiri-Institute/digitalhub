@@ -161,7 +161,9 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
     }
   };
 
-  const isFellow = session?.user?.activeMembership?.role === ImplementerRole.FELLOW;
+  // Fellows and teachers have no profile action to save to, so they only view their profile.
+  const activeRole = session?.user?.activeMembership?.role;
+  const readOnly = activeRole === ImplementerRole.FELLOW || activeRole === ImplementerRole.TEACHER;
   const hubName =
     personnelProfile &&
     (("assignedHub" in personnelProfile && personnelProfile.assignedHub?.hubName) ||
@@ -172,7 +174,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
       <form onSubmit={toastOnError(form.handleSubmit(onSubmit))}>
         <DialogHeader>
           <DialogTitle className="text-xl">
-            {isFellow ? "View profile" : "Edit profile"}
+            {readOnly ? "View profile" : "Edit profile"}
           </DialogTitle>
         </DialogHeader>
         <div className="flex items-center gap-2 pt-4">
@@ -266,7 +268,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                           );
                         }}
                         type="tel"
-                        disabled={isFellow}
+                        disabled={readOnly}
                       />
                     </FormControl>
                     <FormMessage />
@@ -282,7 +284,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                       National ID <span className="text-shamiri-light-red">*</span>
                     </FormLabel>
                     <FormControl>
-                      <Input {...field} disabled={isFellow} />
+                      <Input {...field} disabled={readOnly} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -300,7 +302,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                       onValueChange={field.onChange}
                       value={field.value}
                       defaultValue={field.value}
-                      disabled={isFellow}
+                      disabled={readOnly}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -336,7 +338,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                               "mt-1.5 w-full justify-start px-3 text-left font-medium",
                               !field.value && "text-muted-foreground",
                             )}
-                            disabled={isFellow}
+                            disabled={readOnly}
                           />
                         }
                       >
@@ -372,7 +374,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                       }}
                       value={field.value}
                       defaultValue={field.value}
-                      disabled={isFellow}
+                      disabled={readOnly}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -407,7 +409,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                       onValueChange={field.onChange}
                       value={field.value}
                       defaultValue={field.value}
-                      disabled={isFellow}
+                      disabled={readOnly}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -466,7 +468,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                             );
                           }}
                           type="tel"
-                          disabled={isFellow}
+                          disabled={readOnly}
                         />
                       </FormControl>
                       <FormMessage />
@@ -485,7 +487,7 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
                         )}
                       </FormLabel>
                       <FormControl>
-                        <Input {...field} disabled={isFellow} />
+                        <Input {...field} disabled={readOnly} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -505,9 +507,9 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
               onOpenChange(false);
             }}
           >
-            {isFellow ? "Done" : "Cancel"}
+            {readOnly ? "Done" : "Cancel"}
           </Button>
-          {!isFellow && (
+          {!readOnly && (
             <Button
               className="flex items-center gap-2 bg-shamiri-new-blue text-base font-semibold leading-6 text-white"
               type="submit"

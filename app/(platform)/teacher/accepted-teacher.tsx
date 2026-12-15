@@ -1,6 +1,4 @@
-import { redirect } from "next/navigation";
-
-import { currentTeacher } from "#/app/auth";
+import { requireTeacher } from "#/app/auth";
 import { ActionButton } from "#/components/common/action-button";
 import { acceptConfidentiality } from "#/lib/actions/teacher/confidentiality";
 
@@ -9,8 +7,7 @@ import { acceptConfidentiality } from "#/lib/actions/teacher/confidentiality";
  * it itself: Next renders a page even when its layout leaves the page out.
  */
 export async function acceptedTeacher() {
-  const teacher = await currentTeacher();
-  if (!teacher) redirect("/login");
+  const teacher = await requireTeacher();
   return teacher.profile.confidentialityAcceptedAt ? teacher : null;
 }
 

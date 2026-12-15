@@ -44,7 +44,8 @@ const PROFILE_FILTER: Record<Role, string> = {
   CLINICAL_LEAD: `exists (select 1 from clinical_leads cl where cl.id = m.identifier)`,
   CLINICAL_TEAM: `exists (select 1 from clinical_teams ct where ct.id = m.identifier)`,
   TEACHER: `exists (select 1 from teachers t join schools s on s.id = t.school_id
-      where t.id = m.identifier and t.archived_at is null and s.archived_at is null)`,
+      where t.id = m.identifier and t.archived_at is null and s.archived_at is null
+        and s.dropped_out is not true)`,
   ADMIN: `true`,
 };
 
