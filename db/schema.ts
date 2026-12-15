@@ -270,6 +270,46 @@ export const session = pgTable(
   ],
 );
 
+/**
+ * Each cookie choice of a signed-in user, kept as proof of consent. Rows are only added, so a
+ * withdrawal is a new row. `givenAt` comes from the cookie and is earlier than `createdAt` for a
+ * choice made before signing in.
+ */
+export const cookieConsent = pgTable(
+  "cookie_consents",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("cookieconsent")),
+    userId: text("user_id").notNull(),
+    replay: boolean().notNull(),
+    performance: boolean().notNull(),
+    noticeVersion: integer("notice_version").notNull(),
+    givenAt: timestamp("given_at", { precision: 3, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    // The same choice reaches the server from every page load; it is kept once.
+    uniqueIndex("cookie_consents_choice_key").on(
+      table.userId,
+      table.givenAt,
+      table.noticeVersion,
+      table.replay,
+      table.performance,
+    ),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: "cookie_consents_user_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
 export const implementer = pgTable(
   "implementers",
   {

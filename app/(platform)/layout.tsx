@@ -1,7 +1,12 @@
+import { cookies } from "next/headers";
+import { after } from "next/server";
+
 import { currentAdminUser, getCurrentPersonnel, getCurrentUserSession } from "#/app/auth";
 import { LayoutClient } from "#/components/layout-client";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
+import { CONSENT_COOKIE } from "#/lib/consent";
+import { logConsent } from "#/lib/consent-log";
 import { fetchImplementerPersonnel, isCurrentUserAdmin } from "#/lib/actions/fetch-personnel";
 import {
   canManagePayouts,
@@ -32,6 +37,11 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     fetchImplementerPersonnel(),
   ]);
   const user = userSession?.session.user ?? null;
+  // Logs a choice made before signing in. Not a server action: a request from the page on every
+  // load would be one more POST to the page's URL.
+  const consent = (await cookies()).get(CONSENT_COOKIE)?.value;
+  const userId = user?.id;
+  if (userId && consent) after(() => logConsent(userId, consent));
   const isAdminUser = isAdminEmail || user?.activeMembership?.role === ImplementerRole.ADMIN;
   // currentAdminUser sends any other role to its own home, so only an admin may call it. For an
   // admin it is the cached profile that getCurrentPersonnel already loaded.

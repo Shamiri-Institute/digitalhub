@@ -24,6 +24,7 @@ import {
 } from "#/db/schema";
 import { objectId } from "#/lib/crypto";
 import { createSessionCookie } from "#/lib/auth/test-auth";
+import { consentCookie } from "#/tests/consent-cookie";
 import { type Role, pickUser } from "#/tests/platform-routes";
 
 /** Tests run in parallel, so a name made from the clock can match another test's row. */
@@ -145,7 +146,7 @@ export async function emailForProfile(identifier: string, role: Role) {
 }
 
 export async function signInWithEmail(context: BrowserContext, email: string) {
-  await context.addCookies([await sessionCookieFor(email)]);
+  await context.addCookies([await sessionCookieFor(email), consentCookie]);
 }
 
 export async function signIn(context: BrowserContext, email: string) {

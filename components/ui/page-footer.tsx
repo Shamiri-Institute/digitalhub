@@ -1,3 +1,5 @@
+import { CookieSettingsButton } from "#/components/common/cookie-consent";
+
 export default function PageFooter() {
   return (
     <footer className="w-full border-t bg-background-secondary">
@@ -9,6 +11,7 @@ export default function PageFooter() {
           <div className="grid grid-cols-2 gap-x-6 lg:flex">
             <span>Terms of Use</span>
             <span>Privacy Policy</span>
+            <CookieSettingsButton className="text-left hover:underline" />
           </div>
         </div>
       </div>

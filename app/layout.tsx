@@ -1,6 +1,6 @@
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import { Figtree, Inter } from "next/font/google";
+import { CookieConsent } from "#/components/common/cookie-consent";
 import { Providers } from "#/components/providers";
 import { cn } from "#/lib/utils";
 import "./globals.css";
@@ -26,8 +26,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="relative flex min-h-full antialiased" suppressHydrationWarning>
         <Providers>
           <div className="isolate w-full">{children}</div>
+          <CookieConsent />
         </Providers>
-        <SpeedInsights />
       </body>
     </html>
   );
