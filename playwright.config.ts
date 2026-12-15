@@ -2,6 +2,8 @@ import { availableParallelism } from "node:os";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { consentCookie } from "./tests/consent-cookie";
+
 const isCI = !!process.env.CI;
 const slowMo = process.env.SLOW ? Number.parseInt(process.env.SLOW, 10) : undefined;
 const showServerLogs = process.env.LOG ? "pipe" : undefined;
@@ -30,7 +32,10 @@ export default defineConfig({
   // Server actions write to a real database; 5s is short when several workers share one machine.
   // `next dev` also compiles a page on first visit, so a cold dev server needs longer.
   expect: { timeout: process.env.E2E_PROD ? 10_000 : 60_000 },
-  use: { trace: "retain-on-failure" },
+  use: {
+    trace: "retain-on-failure",
+    storageState: { cookies: [consentCookie], origins: [] },
+  },
   projects: [
     {
       name: "chromium",

@@ -7,6 +7,7 @@ import {
   ChevronDown,
   CircleUser,
   ClipboardList,
+  Cookie,
   GraduationCap,
   LogOut,
   type LucideIcon,
@@ -41,6 +42,7 @@ import { roleHome } from "#/lib/auth/role-home";
 import { cn, getInitials } from "#/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { toastOnError } from "#/components/ui/use-toast";
+import { openCookieSettings } from "#/components/common/cookie-consent";
 
 export type AdminTabs = { users: boolean; surveys: boolean; payouts: boolean };
 
@@ -208,6 +210,10 @@ export function LayoutClient({
         <UserRound className="size-4 text-shamiri-text-grey" />
         My Profile
       </DropdownMenuItem>
+      <DropdownMenuItem className="gap-2 px-4 py-3 lg:px-2 lg:py-1.5" onClick={openCookieSettings}>
+        <Cookie className="size-4 text-shamiri-text-grey" />
+        Cookie settings
+      </DropdownMenuItem>
       <DropdownMenuItem
         className="gap-2 px-4 py-3 lg:px-2 lg:py-1.5"
         onClick={toastOnError(signOut)}
@@ -268,7 +274,7 @@ export function LayoutClient({
                   <span className="max-w-72 truncate">{displayName}</span>
                   <ChevronDown className="size-4" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-40 max-w-none">
+                <DropdownMenuContent align="end" className="w-44 max-w-none">
                   {accountMenuItems}
                 </DropdownMenuContent>
               </DropdownMenu>
