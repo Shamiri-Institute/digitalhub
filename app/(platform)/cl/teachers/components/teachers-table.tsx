@@ -92,8 +92,6 @@ export default function TeachersTable({ schools }: { schools: HubSchoolTeacher[]
       className="data-table data-table-action bg-white"
       emptyStateMessage="No schools in your hub"
       getRowCanExpand={() => false}
-      title="School teachers"
-      description="Each school has one teacher who refers its students. Replacing a teacher removes their access; the school's referrals stay with the school."
       disablePagination
       editColumns={false}
     />

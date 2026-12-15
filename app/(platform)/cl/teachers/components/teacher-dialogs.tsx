@@ -60,7 +60,7 @@ function TeacherForm({
   onDone,
 }: {
   title: string;
-  description: string;
+  description?: string;
   submitLabel: string;
   defaultValues: FormValues;
   submit: (values: FormValues) => Promise<ActionResponse>;
@@ -86,7 +86,7 @@ function TeacherForm({
       <form noValidate onSubmit={toastOnError(form.handleSubmit(onSubmit))}>
         <DialogHeader>
           <DialogTitle className="text-xl">{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <div className="grid grid-cols-2 gap-4 py-4">
           {FIELDS.map(({ name, label, type }) => (
@@ -132,10 +132,9 @@ export function AddTeacherDialog({
 }: DialogProps & { school: HubSchoolTeacher }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="lg:w-2/5 lg:max-w-none">
+      <DialogContent className="lg:w-2/5 lg:max-w-none" aria-describedby={undefined}>
         <TeacherForm
           title="Add teacher"
-          description={`They refer students at ${school.schoolName} and can sign in as soon as they are added. The details start from the school's point person.`}
           submitLabel="Add teacher"
           defaultValues={pointPersonDetails(school)}
           submit={(values) => addTeacher(school.id, values)}
