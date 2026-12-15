@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import { SurveyScanPageStatus, SurveyScanRejection } from "#/db/enums";
@@ -28,11 +28,14 @@ const UNPLACED = {
   ),
 } as const satisfies Record<UnplacedPages, unknown>;
 
-// A page of an upload still being read may yet change, so it waits for the upload to finish.
+// A page of an upload still being read may yet change, so it waits for the upload to finish. A
+// page past the count of the upload's current attempt was posted by an earlier attempt that a re-run
+// counted fewer pages than, so the file has no such page.
 function unplacedInScope(viewer: SurveyViewer, unplaced: UnplacedPages) {
   return and(
     UNPLACED[unplaced],
     inArray(surveyUpload.status, FINISHED_UPLOAD_STATUSES),
+    or(isNull(surveyUpload.pageCount), lt(surveyScanPage.pageIndex, surveyUpload.pageCount)),
     uploadHubInScope(viewer, surveyUpload.hubId),
   );
 }
