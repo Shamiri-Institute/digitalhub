@@ -8,7 +8,12 @@
  * notice or the list of purposes changes) asks everyone again.
  *
  * Strictly necessary storage needs no consent and is not listed here: the sign-in session cookie,
- * the `tz` time-zone cookie and this cookie itself.
+ * the `tz` time-zone cookie and this cookie itself. Sentry error reports are always sent too: they
+ * store nothing on the device, carry no recording, and keep the Hub working (legitimate interests);
+ * the notice lists them under "always on".
+ *
+ * The cookie is the choice in force on this device. A signed-in user's choices are also logged on
+ * the server (`cookieConsent` in db/schema.ts) as Shamiri's own evidence of them.
  */
 
 export const CONSENT_COOKIE = "consent";

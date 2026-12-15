@@ -1,7 +1,7 @@
 "use client";
 
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
@@ -15,6 +15,7 @@ import {
   parseConsent,
   serializeConsent,
 } from "#/lib/consent";
+import { recordConsent } from "#/lib/actions/record-consent";
 import { setReplayConsent } from "#/lib/sentry-replay-consent";
 
 // The consent cookie and whether the viewer reopened the choice, shared by every component that
@@ -159,7 +160,8 @@ function ConsentNotice({
                 Strictly necessary (always on)
               </label>
               <p className="text-xs text-shamiri-text-grey">
-                Your sign-in session, your time zone and this choice.
+                Your sign-in session, your time zone, this choice, and error reports sent to Sentry
+                so we can keep the Hub working. Error reports contain no recordings.
               </p>
             </div>
           </div>
@@ -213,6 +215,23 @@ function ConsentNotice({
       </div>
     </section>
   );
+}
+
+/**
+ * Logs the signed-in user's cookie choice on the server each time it changes, including a choice
+ * made on the login page before they signed in. Render only where someone is signed in.
+ */
+export function ConsentLogSync() {
+  const cookie = useSyncExternalStore<string | null | typeof NOT_READ>(
+    subscribe,
+    readConsentCookie,
+    () => NOT_READ,
+  );
+  // effect: sends the choice in the consent cookie to the server's consent log
+  useEffect(() => {
+    if (typeof cookie === "string") void recordConsent();
+  }, [cookie]);
+  return null;
 }
 
 /** A link-style button that reopens the cookie choice; for footers and menus. */
