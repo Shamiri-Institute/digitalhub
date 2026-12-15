@@ -136,17 +136,15 @@ function ConsentNotice({
       className="fixed inset-x-4 bottom-4 z-50 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-border bg-white p-5 shadow-lg sm:inset-x-auto sm:left-1/2 sm:w-md sm:-translate-x-1/2"
     >
       <h2 id={headingId} className="text-base font-semibold text-shamiri-black">
-        Cookies and your data
+        Cookies on Shamiri Hub
       </h2>
       <div className="mt-2 space-y-2 text-sm text-shamiri-text-grey">
+        {/* The first layer says what and why; who provides each service, and where it processes
+            data, is one click away under "Manage cookies" (a layered notice). */}
+        <p>We use some essential cookies to make the Hub work.</p>
         <p>
-          Shamiri Institute uses cookies that are needed to sign you in and to show times in your
-          time zone. These are always on.
-        </p>
-        <p>
-          With your permission we would also record error replays and measure page speed. Sentry and
-          Vercel process this data outside Kenya on our behalf. Saying no does not change what you
-          can do in the Hub, and you can change your mind at any time from{" "}
+          We&apos;d also like to use optional cookies to help us fix errors and see how fast pages
+          load. You can change your choice at any time in{" "}
           <span className="font-medium">Cookie settings</span>.
         </p>
       </div>
@@ -183,6 +181,10 @@ function ConsentNotice({
               </div>
             </div>
           ))}
+          <p className="text-xs text-shamiri-text-grey">
+            Sentry and Vercel provide these services for Shamiri Institute and may process the data
+            outside Kenya.
+          </p>
         </fieldset>
       )}
 
@@ -200,7 +202,7 @@ function ConsentNotice({
           </Button>
         ) : (
           <Button type="button" variant="outline" onClick={() => setCustomising(true)}>
-            Choose
+            Manage cookies
           </Button>
         )}
         {onCancel && (

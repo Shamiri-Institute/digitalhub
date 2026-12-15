@@ -17,7 +17,7 @@ test("the login page asks before any optional cookie, and rejecting takes one cl
   page,
 }) => {
   await page.goto(getUrl("/login"));
-  const notice = page.getByRole("region", { name: "Cookies and your data" });
+  const notice = page.getByRole("region", { name: "Cookies on Shamiri Hub" });
   await expect(notice).toBeVisible();
   expect(await recordedConsent(context)).toBeNull();
 
@@ -26,7 +26,7 @@ test("the login page asks before any optional cookie, and rejecting takes one cl
   expect(await recordedConsent(context)).toMatchObject({ replay: false, performance: false });
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Cookies and your data" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Cookies on Shamiri Hub" })).toBeHidden();
 });
 
 test("each optional purpose is chosen on its own, and nothing is pre-ticked", async ({
@@ -34,8 +34,8 @@ test("each optional purpose is chosen on its own, and nothing is pre-ticked", as
   page,
 }) => {
   await page.goto(getUrl("/login"));
-  const notice = page.getByRole("region", { name: "Cookies and your data" });
-  await notice.getByRole("button", { name: "Choose" }).click();
+  const notice = page.getByRole("region", { name: "Cookies on Shamiri Hub" });
+  await notice.getByRole("button", { name: "Manage cookies" }).click();
 
   const replay = notice.getByRole("checkbox", { name: "Error replays" });
   const performance = notice.getByRole("checkbox", { name: "Performance measurement" });
