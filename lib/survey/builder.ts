@@ -8,7 +8,7 @@ import {
   type ItemKind,
   isQuestion,
   KEY_MAX_LENGTH,
-  MAX_UNCONFIRMED_BYTES,
+  MAX_SAVE_BYTES,
   MAX_UNCONFIRMED_FORMS,
   type SurveyForm,
   type SurveyItem,
@@ -213,30 +213,49 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
 
 function rememberUnconfirmed(unconfirmed: SurveyForm[], sent: SurveyForm) {
   const sentJson = JSON.stringify(sent);
-  const [oldest, ...newer] = [
-    ...unconfirmed.filter((form) => JSON.stringify(form) !== sentJson),
-    sent,
-  ];
+  return keepThatFit(
+    [...unconfirmed.filter((form) => JSON.stringify(form) !== sentJson), sent],
+    Number.POSITIVE_INFINITY,
+  );
+}
+
+/** The lost saves to send beside `form`, so the request stays under the server action limit. */
+export function unconfirmedToSend(unconfirmed: SurveyForm[], form: SurveyForm) {
+  return keepThatFit(unconfirmed, MAX_SAVE_BYTES - jsonBytes(form));
+}
+
+/**
+ * At most MAX_UNCONFIRMED_FORMS of `forms`, oldest first, within `budget` bytes. When the
+ * connection drops, the save sent first is the one most likely to have reached the server, so it
+ * stays whatever else is dropped; the rest are the newest that still fit. A form too big to fit is
+ * skipped, not the end of the list, as any of the smaller ones may be the one stored.
+ */
+function keepThatFit(forms: SurveyForm[], budget: number) {
+  const [oldest, ...newer] = forms;
   let keptCount = 0;
   let keptBytes = 0;
   const fits = (form: SurveyForm) => {
-    const bytes = new TextEncoder().encode(JSON.stringify(form)).length;
-    if (keptCount === MAX_UNCONFIRMED_FORMS || keptBytes + bytes > MAX_UNCONFIRMED_BYTES) {
+    const bytes = jsonBytes(form);
+    if (keptBytes + bytes > budget) {
       return false;
     }
     keptCount += 1;
     keptBytes += bytes;
     return true;
   };
-  // When the connection drops, the save sent first is the one most likely to have reached the
-  // server, so it stays whatever else is dropped; the rest are the newest that still fit.
   const keepsOldest = oldest !== undefined && fits(oldest);
   const keptNewer: SurveyForm[] = [];
   for (const form of newer.toReversed()) {
-    if (!fits(form)) break;
-    keptNewer.unshift(form);
+    if (keptCount === MAX_UNCONFIRMED_FORMS) break;
+    if (fits(form)) {
+      keptNewer.unshift(form);
+    }
   }
   return keepsOldest ? [oldest, ...keptNewer] : keptNewer;
+}
+
+function jsonBytes(form: SurveyForm) {
+  return new TextEncoder().encode(JSON.stringify(form)).length;
 }
 
 export function shownIssues(state: BuilderState, locked: LockedQuestion[]) {
@@ -306,7 +325,7 @@ export function currentPage(form: SurveyForm, selection: Selection) {
 }
 
 /** Falls back to the first page when `pageNumber` names none of the form's pages. */
-function pageIndexFromPageNumber(pageNumber: string | null | undefined, form: SurveyForm) {
+export function pageIndexFromPageNumber(pageNumber: string | null | undefined, form: SurveyForm) {
   const pageIndex = pageNumber && /^\d+$/.test(pageNumber) ? Number(pageNumber) - 1 : -1;
   return pageIndex >= 0 && pageIndex < form.pages.length ? pageIndex : 0;
 }

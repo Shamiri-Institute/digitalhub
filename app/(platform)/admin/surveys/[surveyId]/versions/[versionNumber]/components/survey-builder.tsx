@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, Plus, RefreshCw } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { type Dispatch, useReducer, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useReducer, useState } from "react";
 
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
@@ -10,12 +10,13 @@ import { SURVEY_VERSION_STATUS_LABELS } from "#/db/enums";
 import { toast } from "#/components/ui/use-toast";
 import { saveDraftForm } from "#/lib/actions/survey";
 import {
-  type BuilderAction,
   builderReducer,
   currentPage,
   hasUnsavedChanges,
   initBuilder,
+  pageIndexFromPageNumber,
   shownIssues,
+  unconfirmedToSend,
 } from "#/lib/survey/builder";
 import { checkForm, indexIssues } from "#/lib/survey/check-form";
 import { describeProblem, layOutForm, sampleCopy, samplePages } from "#/lib/survey/layout";
@@ -57,31 +58,23 @@ export default function SurveyBuilder({
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
 
-  // The state after every action dispatched so far, as every dispatch goes through
-  // dispatchAndShowPage. A save's reply is dispatched after an await, when `state` from the render
-  // that started the save may be behind the page on screen.
-  const latestBuilderState = useRef(state);
-  const builderPathname = usePathname();
-
   const pageIndex = currentPage(state.form, state.selection);
-  // Any change that moves to another page, not only picking a tab, also writes that page to the
-  // URL, so a reload or a shared link opens the page on screen.
-  const dispatchAndShowPage: Dispatch<BuilderAction> = (action) => {
-    const before = latestBuilderState.current;
-    const next = builderReducer(before, action);
-    latestBuilderState.current = next;
-    dispatch(action);
-    const nextPageIndex = currentPage(next.form, next.selection);
-    // A save's reply can arrive after the user has left the builder for another page.
-    const builderShown = window.location.pathname === builderPathname;
-    if (builderShown && nextPageIndex !== currentPage(before.form, before.selection)) {
-      const url = new URL(window.location.href);
-      url.searchParams.set("page", String(nextPageIndex + 1));
-      window.history.replaceState(null, "", url);
+  // Any change that moves to another page does this, not only picking a tab. Unlike a write in the
+  // dispatch, it can't run once the builder is gone, such as for a save reply that arrives after.
+  // effect: keeps the URL on the page on screen, so a reload or a shared link opens that page
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (
+      pageIndex < 0 ||
+      pageIndexFromPageNumber(url.searchParams.get("page"), state.form) === pageIndex
+    ) {
+      return;
     }
-  };
+    url.searchParams.set("page", String(pageIndex + 1));
+    window.history.replaceState(null, "", url);
+  }, [pageIndex, state.form]);
   const showPage = (pickedPageIndex: number) =>
-    dispatchAndShowPage({ type: "select", selection: { page: pickedPageIndex } });
+    dispatch({ type: "select", selection: { page: pickedPageIndex } });
 
   const unsaved = editable && hasUnsavedChanges(state);
   const allowLeave = useLeaveGuard(unsaved);
@@ -97,7 +90,7 @@ export default function SurveyBuilder({
   const handleSave = async () => {
     const check = checkForm(state.form, locked);
     if (!check.success) {
-      dispatchAndShowPage({
+      dispatch({
         type: "showIssues",
         itemId: check.issues.find((i) => i.itemId)?.itemId,
       });
@@ -114,11 +107,11 @@ export default function SurveyBuilder({
         versionId: version.id,
         revision: state.revision,
         form: sent,
-        unconfirmedForms: state.unconfirmed,
+        unconfirmedForms: unconfirmedToSend(state.unconfirmed, sent),
       });
       const result = response.data;
       if (response.success && result?.outcome === "saved") {
-        dispatchAndShowPage({ type: "saved", revision: result.revision, form: sent });
+        dispatch({ type: "saved", revision: result.revision, form: sent });
         toast({ description: "Saved" });
         return;
       }
@@ -126,12 +119,12 @@ export default function SurveyBuilder({
         setStale(true);
       }
       if (result?.outcome === "invalid") {
-        dispatchAndShowPage({ type: "refused", issues: result.issues, form: sent });
+        dispatch({ type: "refused", issues: result.issues, form: sent });
       }
       toast({ variant: "destructive", description: response.message });
     } catch {
       // The reply was lost, so the save may have been stored all the same.
-      dispatchAndShowPage({ type: "saveUnconfirmed", form: sent });
+      dispatch({ type: "saveUnconfirmed", form: sent });
       toast({ variant: "destructive", description: "Sorry, could not save the draft." });
     } finally {
       setSaving(false);
@@ -159,7 +152,7 @@ export default function SurveyBuilder({
           form={state.form}
           current={pageIndex}
           showPage={showPage}
-          dispatch={dispatchAndShowPage}
+          dispatch={dispatch}
           editable={editable}
           itemsWithIssues={itemsWithIssues}
           unprintablePages={unprintablePages}
@@ -248,7 +241,7 @@ export default function SurveyBuilder({
               pageIndex={pageIndex}
               openItemId={openItemId}
               showPage={showPage}
-              dispatch={dispatchAndShowPage}
+              dispatch={dispatch}
               editable={editable}
               messages={messages}
               locked={locked}
@@ -282,7 +275,7 @@ export default function SurveyBuilder({
               type="button"
               variant="brand"
               className="mt-6 gap-2"
-              onClick={() => dispatchAndShowPage({ type: "addPage" })}
+              onClick={() => dispatch({ type: "addPage" })}
             >
               <Plus className="h-4 w-4" />
               Add page

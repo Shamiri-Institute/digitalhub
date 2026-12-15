@@ -6,7 +6,8 @@ import * as React from "react";
 import { Icons } from "#/components/icons";
 import { Button } from "#/components/ui/button";
 import { toastOnError } from "#/components/ui/use-toast";
-import { signOut } from "#/lib/auth-client";
+import { signOutAndLeave } from "#/lib/auth-client";
+import { confirmLeave } from "#/lib/hooks/use-leave-guard";
 
 export default function AppError({
   error,
@@ -26,10 +27,13 @@ export default function AppError({
   }, [error]);
 
   const handleRedirectToLogin = async () => {
+    // Asked before anything is cleared, so a user who stays keeps their saved data.
+    const leave = confirmLeave();
+    if (!leave) return;
     localStorage.clear();
     sessionStorage.clear();
     reset();
-    await signOut();
+    await signOutAndLeave(leave);
   };
 
   return (

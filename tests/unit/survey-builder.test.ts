@@ -7,6 +7,7 @@ import {
   initBuilder,
   newItemId,
   shownIssues,
+  unconfirmedToSend,
 } from "#/lib/survey/builder";
 import { checkForm, type FormIssue, lockedQuestions } from "#/lib/survey/check-form";
 import type { SurveyForm } from "#/lib/survey/form";
@@ -222,24 +223,31 @@ describe("builderReducer", () => {
     ]);
   });
 
-  it("remembers the first lost save and the newest that fit in 400 KB", () => {
-    let state = start();
-    for (const title of ["A", "B", "C"]) {
-      const renamed = builderReducer(state, {
-        type: "renamePage",
-        page: 0,
-        title: title.repeat(150_000),
-      });
-      state = builderReducer(state, { type: "saveUnconfirmed", form: renamed.form });
-    }
-    expect(state.unconfirmed.map((form) => form.pages[0]?.title?.[0])).toEqual(["A", "C"]);
+  it("sends the first lost save and the newest that fit beside the form being saved", () => {
+    const withTitle = (title: string) =>
+      builderReducer(start(), { type: "renamePage", page: 0, title }).form;
+    const lost = ["A", "B", "C"].map((letter) => withTitle(letter.repeat(150_000)));
+    const sent = withTitle("S".repeat(500_000));
+    expect(unconfirmedToSend(lost, sent).map((form) => form.pages[0]?.title?.[0])).toEqual([
+      "A",
+      "C",
+    ]);
+  });
 
-    const huge = builderReducer(state, { type: "renamePage", page: 0, title: "D".repeat(400_000) });
-    expect(
-      builderReducer(state, { type: "saveUnconfirmed", form: huge.form }).unconfirmed.map(
-        (form) => form.pages[0]?.title?.[0],
-      ),
-    ).toEqual(["A"]);
+  it("skips a lost save too big to send and keeps the smaller ones before it", () => {
+    const withTitle = (title: string) =>
+      builderReducer(start(), { type: "renamePage", page: 0, title }).form;
+    const lost = [
+      withTitle("A".repeat(100_000)),
+      withTitle("B".repeat(100_000)),
+      withTitle("C".repeat(800_000)),
+      withTitle("D".repeat(100_000)),
+    ];
+    expect(unconfirmedToSend(lost, FORM).map((form) => form.pages[0]?.title?.[0])).toEqual([
+      "A",
+      "B",
+      "D",
+    ]);
   });
 
   it("remembers the first lost save and the nine most recent", () => {

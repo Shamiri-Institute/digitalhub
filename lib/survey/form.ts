@@ -10,10 +10,11 @@ import { z } from "zod";
 export const KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
 export const KEY_MAX_LENGTH = 64;
 
-// A builder tab sends its lost saves beside each new save, and a server action's body is capped at
-// about 1 MB, so it keeps no more than these.
+// A builder tab sends its lost saves beside each new save. A server action's body is capped at
+// 1 MB, so the form and the lost saves sent with it stay within MAX_SAVE_BYTES, leaving room for
+// the rest of the request.
 export const MAX_UNCONFIRMED_FORMS = 10;
-export const MAX_UNCONFIRMED_BYTES = 400_000;
+export const MAX_SAVE_BYTES = 900_000;
 
 const Key = z
   .string()
