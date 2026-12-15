@@ -1,6 +1,7 @@
 import type { db, Transaction } from "#/db/client";
-import type { AdminTeam, ImplementerRole, TicketEventKind } from "#/db/enums";
+import type { AdminTeam, TicketEventKind } from "#/db/enums";
 import {
+  ImplementerRole,
   TicketCategory as TicketCategoryValues,
   TicketPriorityLevel as TicketPriorityLevelValues,
   TicketStatus as TicketStatusValues,
@@ -34,6 +35,11 @@ export type ChangeTicketPriorityInput = z.infer<typeof ChangeTicketPrioritySchem
 export type TicketCategory = z.infer<typeof TicketCategoryEnum>;
 export type TicketStatus = z.infer<typeof TicketStatusEnum>;
 export type TicketPriorityLevel = z.infer<typeof TicketPriorityLevelEnum>;
+
+// Teachers refer students through their own pages and never raise or see tickets.
+export const TICKET_ROLES = Object.values(ImplementerRole).filter(
+  (role) => role !== ImplementerRole.TEACHER,
+);
 
 export type EscalationInitiatorRole = Extract<
   ImplementerRole,

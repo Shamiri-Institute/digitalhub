@@ -87,6 +87,9 @@ function ProfileForm({ onOpenChange, profile }: Omit<ProfileDialogProps, "isOpen
           ? personnelProfile.clinicalLeadName
           : null) ||
         (personnelProfile && "adminName" in personnelProfile ? personnelProfile.adminName : null) ||
+        (personnelProfile && "teacherName" in personnelProfile
+          ? personnelProfile.teacherName
+          : null) ||
         "",
       email: session?.user?.email || "",
       idNumber:

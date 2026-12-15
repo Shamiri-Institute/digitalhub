@@ -54,6 +54,12 @@ const viewers: Viewer[] = [
     tabs: ["Supervisors", "Fellows", "Students", "Clinical cases", "Tickets"],
   },
   {
+    who: "a teacher",
+    signIn: byRole("TEACHER"),
+    home: "/teacher",
+    tabs: ["Home", "My referrals", "School summary", "Resources"],
+  },
+  {
     who: "a super admin",
     signIn: byEmail(superAdminEmail),
     home: "/admin/schedule",

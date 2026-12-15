@@ -79,6 +79,13 @@ export const arsenalClinicalTeamMember = {
   cellNumber: "254710000009",
 };
 
+export const emiratesAcademyTeacher = {
+  teacherName: "Lee Dixon",
+  teacherEmail: "lee.dixon@test.com",
+  cellNumber: "254710000010",
+  title: "Guidance and counselling teacher",
+};
+
 export const arsenalFellows = [
   {
     supervisorEmail: "martin.odegaard@test.com",

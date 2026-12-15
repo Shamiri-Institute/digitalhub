@@ -265,14 +265,15 @@ scripts/local-s3.sh   # S3 on http://localhost:8333, buckets "recordings", "surv
 
 The platform implements role-specific dashboards and data access:
 
-| Role                | Route      | Description                                                |
-| ------------------- | ---------- | ---------------------------------------------------------- |
-| **Hub Coordinator** | `/hc/*`    | Oversees operations across multiple schools in a hub       |
-| **Supervisor**      | `/sc/*`    | Manages fellows and student groups within assigned schools |
-| **Fellow**          | `/fel/*`   | Conducts intervention sessions with student groups         |
-| **Clinical Lead**   | `/cl/*`    | Handles clinical cases and high-risk screenings            |
-| **Clinical Team**   | `/ct/*`    | Supports clinical operations and case management           |
-| **Admin**           | `/admin/*` | System administration and configuration                    |
+| Role                | Route        | Description                                                |
+| ------------------- | ------------ | ---------------------------------------------------------- |
+| **Hub Coordinator** | `/hc/*`      | Oversees operations across multiple schools in a hub       |
+| **Supervisor**      | `/sc/*`      | Manages fellows and student groups within assigned schools |
+| **Fellow**          | `/fel/*`     | Conducts intervention sessions with student groups         |
+| **Clinical Lead**   | `/cl/*`      | Handles clinical cases and high-risk screenings            |
+| **Clinical Team**   | `/ct/*`      | Supports clinical operations and case management           |
+| **Teacher**         | `/teacher/*` | Refers students from their own school                      |
+| **Admin**           | `/admin/*`   | System administration and configuration                    |
 
 ### Key Entities
 

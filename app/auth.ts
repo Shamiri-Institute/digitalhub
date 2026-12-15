@@ -163,6 +163,31 @@ export const currentClinicalTeam = cache(async () => {
   };
 });
 
+export type CurrentTeacher = Awaited<ReturnType<typeof currentTeacher>>;
+
+export const currentTeacher = cache(async () => {
+  const session = await getCurrentUserSession();
+  if (!session) {
+    return null;
+  }
+  const membership = requireRole(session, ImplementerRole.TEACHER);
+  if (!membership?.identifier) {
+    return null;
+  }
+  const { identifier } = membership;
+
+  const teacher = await db.query.teacher.findFirst({
+    where: (t, { eq }) => eq(t.id, identifier),
+    with: { school: { columns: { id: true, schoolName: true, hubId: true } } },
+  });
+
+  if (!teacher) {
+    return null;
+  }
+
+  return { profile: teacher, session };
+});
+
 export type CurrentAdminUser = Awaited<ReturnType<typeof currentAdminUser>>;
 
 export const currentAdminUser = cache(async () => {
@@ -244,6 +269,8 @@ export const getCurrentPersonnel = cache(async () => {
       return currentClinicalLead();
     case ImplementerRole.CLINICAL_TEAM:
       return currentClinicalTeam();
+    case ImplementerRole.TEACHER:
+      return currentTeacher();
     case ImplementerRole.ADMIN:
       return currentAdminUser();
     default:
