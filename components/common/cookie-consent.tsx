@@ -18,8 +18,6 @@ import {
 import { recordConsent } from "#/lib/actions/record-consent";
 import { setReplayConsent } from "#/lib/sentry-replay-consent";
 
-// The consent cookie and whether the viewer reopened the choice, shared by every component that
-// reads them. The cookie is only written here, so a change here is the only one to announce.
 const listeners = new Set<() => void>();
 let settingsOpen = false;
 
@@ -41,7 +39,6 @@ function readConsentCookie() {
   return consentCookieValue(document.cookie);
 }
 
-/** Shows the cookie choice again, so the viewer can change or withdraw their consent. */
 export function openCookieSettings() {
   settingsOpen = true;
   notify();
@@ -61,10 +58,6 @@ function sendIfConsented<T>(event: T) {
   return parseConsent(readConsentCookie())?.performance ? event : null;
 }
 
-/**
- * The cookie notice, and the optional tracking it allows. Shows until the viewer chooses, and again
- * from "Cookie settings". Nothing optional runs before the viewer opts in.
- */
 export function CookieConsent() {
   const cookie = useSyncExternalStore<string | null | typeof NOT_READ>(
     subscribe,
@@ -84,7 +77,6 @@ export function CookieConsent() {
       {consent?.performance && <SpeedInsights beforeSend={sendIfConsented} />}
       {(consent === null || reopened) && (
         <ConsentNotice
-          // A fresh notice each time it opens, starting from the choice on record.
           key={reopened ? "settings" : "first"}
           saved={consent}
           customising={reopened}
@@ -140,8 +132,6 @@ function ConsentNotice({
         Cookies on Shamiri Hub
       </h2>
       <div className="mt-2 space-y-2 text-sm text-shamiri-text-grey">
-        {/* The first layer says what and why; who provides each service, and where it processes
-            data, is one click away under "Manage cookies" (a layered notice). */}
         <p>We use some essential cookies to make the Hub work.</p>
         <p>
           We&apos;d also like to use optional cookies to help us fix errors and see how fast pages
@@ -185,7 +175,7 @@ function ConsentNotice({
           ))}
           <p className="text-xs text-shamiri-text-grey">
             Sentry and Vercel provide these services for Shamiri Institute and may process the data
-            outside Kenya.
+            in other countries.
           </p>
         </fieldset>
       )}
@@ -217,10 +207,7 @@ function ConsentNotice({
   );
 }
 
-/**
- * Logs the signed-in user's cookie choice on the server each time it changes, including a choice
- * made on the login page before they signed in. Render only where someone is signed in.
- */
+/** Render only where someone is signed in. */
 export function ConsentLogSync() {
   const cookie = useSyncExternalStore<string | null | typeof NOT_READ>(
     subscribe,
@@ -234,7 +221,6 @@ export function ConsentLogSync() {
   return null;
 }
 
-/** A link-style button that reopens the cookie choice; for footers and menus. */
 export function CookieSettingsButton({ className }: { className?: string }) {
   return (
     <button type="button" className={className} onClick={openCookieSettings}>

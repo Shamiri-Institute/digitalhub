@@ -21,8 +21,7 @@ Sentry.init({
 });
 
 // Replay and the "Report a Bug" widget are most of the SDK's bytes, so they load after the page.
-// Replay records the screen, so it waits for the viewer's consent (lib/consent.ts); the cookie
-// banner starts or stops it when the viewer chooses later.
+// Replay waits for consent; the cookie banner starts or stops it later.
 if (Sentry.isEnabled()) {
   window.addEventListener("load", () => {
     void import("@sentry/nextjs").then(({ feedbackIntegration }) => {

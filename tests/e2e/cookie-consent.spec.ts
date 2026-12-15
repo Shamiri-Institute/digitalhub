@@ -71,13 +71,11 @@ test("a signed-in user's choices are logged on the server, withdrawals included"
   if (!rejected) throw new Error("sign-in should carry a recorded choice");
   undo(() => db.delete(cookieConsent).where(eq(cookieConsent.userId, user.id)));
 
-  // The choice made before signing in reaches the log on the first signed-in page.
   await page.goto(getUrl("/sc/schools"));
   await expect
     .poll(() => loggedChoices(user.id, rejected.givenAt))
     .toEqual([{ replay: false, performance: false }]);
 
-  // A new choice from Cookie settings is a new row; the earlier one stays.
   await page.getByRole("button", { name: "Cookie settings" }).click();
   const notice = page.getByRole("region", { name: "Cookies on Shamiri Hub" });
   await notice.getByRole("button", { name: "Accept all" }).click();

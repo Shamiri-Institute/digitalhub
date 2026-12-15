@@ -1,19 +1,12 @@
 /**
- * The viewer's choice about optional cookies and tracking, stored in a cookie on their device.
+ * The viewer's choice about optional cookies, kept in a cookie on their device.
  *
- * Kenya's Data Protection Act, 2019 asks for consent that is express, specific, informed and freely
- * given, that can be withdrawn at any time, and that the controller can show was given (s. 32). So
- * nothing optional runs until the viewer opts in, each purpose is chosen on its own, and the record
- * keeps the version of the notice they saw and when they chose. Raising `CONSENT_VERSION` (when the
- * notice or the list of purposes changes) asks everyone again.
+ * Built to the stricter of Kenya's data protection law (as the ODPC applies it) and the GDPR: opt-in
+ * per purpose, withdrawal as easy as consent, and a record Shamiri can show. Raise `CONSENT_VERSION`
+ * when the notice or its purposes change, to ask everyone again.
  *
- * Strictly necessary storage needs no consent and is not listed here: the sign-in session cookie,
- * the `tz` time-zone cookie and this cookie itself. Sentry error reports are always sent too: they
- * store nothing on the device, carry no recording, and keep the Hub working (legitimate interests);
- * the notice lists them under "always on".
- *
- * The cookie is the choice in force on this device. A signed-in user's choices are also logged on
- * the server (`cookieConsent` in db/schema.ts) as Shamiri's own evidence of them.
+ * Needing no consent, and so not listed: the session and `tz` cookies, this cookie, and Sentry error
+ * reports (no device storage, no recording).
  */
 
 export const CONSENT_COOKIE = "consent";
@@ -40,10 +33,7 @@ export function serializeConsent(choices: ConsentChoices, givenAt = new Date()) 
   return [`v${CONSENT_VERSION}`, ...flags, Math.floor(givenAt.getTime() / 1000)].join(".");
 }
 
-/**
- * The consent `value` records, or null when there is none to rely on: no cookie, a malformed one,
- * or one given for an earlier version of the notice. Null means only necessary storage may be used.
- */
+/** Null for a missing or malformed cookie, or one given for an earlier notice version. */
 export function parseConsent(value: string | null | undefined): Consent | null {
   if (!value) return null;
   const parts = value.split(".");
@@ -68,7 +58,6 @@ export function parseConsent(value: string | null | undefined): Consent | null {
   };
 }
 
-/** The raw consent cookie in a `Cookie` header or `document.cookie` string, if there is one. */
 export function consentCookieValue(cookieHeader: string) {
   for (const pair of cookieHeader.split(";")) {
     const [name, ...value] = pair.trim().split("=");

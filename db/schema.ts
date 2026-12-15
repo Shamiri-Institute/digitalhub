@@ -271,10 +271,9 @@ export const session = pgTable(
 );
 
 /**
- * Each cookie choice a signed-in user made (lib/consent.ts), kept so Shamiri can show that consent
- * was given, as the Data Protection Act asks (s. 32(1)). Rows are only added: a withdrawal is a new
- * row. `givenAt` is when the user chose, from the cookie; `createdAt` is when the server heard of it,
- * which is later for a choice made on the login page before signing in.
+ * Each cookie choice of a signed-in user, kept as proof of consent. Rows are only added, so a
+ * withdrawal is a new row. `givenAt` comes from the cookie and is earlier than `createdAt` for a
+ * choice made before signing in.
  */
 export const cookieConsent = pgTable(
   "cookie_consents",

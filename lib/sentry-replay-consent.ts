@@ -1,10 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
 
-/**
- * Turns Sentry Session Replay on or off to match the viewer's consent. Replay records what happens
- * on screen, so it only runs once the viewer has opted in (see `lib/consent.ts`); error reports,
- * which carry no recording, do not wait for it.
- */
 export async function setReplayConsent(enabled: boolean) {
   if (!Sentry.isEnabled()) return;
   const replay = Sentry.getReplay();

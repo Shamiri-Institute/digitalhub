@@ -26,7 +26,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="relative flex min-h-full antialiased" suppressHydrationWarning>
         <Providers>
           <div className="isolate w-full">{children}</div>
-          {/* Also on the login page: the choice comes before any optional tracking starts. */}
           <CookieConsent />
         </Providers>
       </body>

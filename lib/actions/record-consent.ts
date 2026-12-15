@@ -8,11 +8,7 @@ import { cookieConsent } from "#/db/schema";
 import { getCachedSession } from "#/lib/auth";
 import { CONSENT_COOKIE, parseConsent } from "#/lib/consent";
 
-/**
- * Logs the signed-in user's cookie choice, read from their consent cookie, so Shamiri keeps its own
- * record of it (db/schema.ts `cookieConsent`). Takes no arguments: the only input is the cookie the
- * request carries. Does nothing for a visitor who is not signed in, or without a valid choice.
- */
+// Takes no arguments: the only input is the consent cookie the request carries.
 // no-refresh: no page shows the log; the banner already reflects the choice from the cookie
 export async function recordConsent() {
   try {
