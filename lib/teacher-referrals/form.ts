@@ -1,3 +1,5 @@
+import { isValid, parseISO, subYears } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 
 import {
@@ -8,6 +10,7 @@ import {
   ShaStatus,
   TeacherReferralStatus,
 } from "#/db/enums";
+import { SCHOOL_TIME_ZONE } from "#/lib/schedule-view";
 
 // What a teacher can tick under "What you noticed". The codes are stored in teacher_referrals.signs.
 export const REFERRAL_SIGN_GROUPS = [
@@ -105,7 +108,13 @@ export const FOLLOW_UP_DAYS: Record<ReferralUrgency, number> = {
   ROUTINE: 14,
 };
 
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.");
+/** A real calendar date written as yyyy-MM-dd: "2026-02-30" and a five-digit year are not. */
+export function isCalendarDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isValid(parseISO(value));
+}
+
+const kenyaDate = (date: Date) => formatInTimeZone(date, SCHOOL_TIME_ZONE, "yyyy-MM-dd");
+const dateOnly = z.string().refine(isCalendarDate, { error: "Choose a date.", abort: true });
 // Accepts null too: the form submits the parsed values, and the server parses them again.
 const optionalText = z
   .string()
@@ -145,6 +154,8 @@ export const NewReferralSchema = z
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
     const emergency = v.urgency === "EMERGENCY";
+    const now = new Date();
+    const today = kenyaDate(now);
     if (v.signs.length === 0 && !v.concernNote) {
       issue("concernNote", "Tick what you noticed or describe it in your own words.");
     }
@@ -169,7 +180,9 @@ export const NewReferralSchema = z
         "Tell the principal or the Children's Officer today, then tick this.",
       );
     }
-    if (!v.principalApproved && !emergency) {
+    // When the principal is the concern, the Children's Officer is told in their place.
+    const childrensOfficerTold = v.abuseConcern && v.reportedToPrincipal;
+    if (!v.principalApproved && !emergency && !childrensOfficerTold) {
       issue("principalApproved", "Confirm the principal has approved, or will be told today.");
     }
     if (v.parentConsent !== "NOT_YET" && !v.studentAssent && !emergency) {
@@ -184,22 +197,67 @@ export const NewReferralSchema = z
         "An emergency cannot be left to the student. Send it to the clinical team.",
       );
     }
+    if (v.selfNavigating && v.abuseConcern && !emergency) {
+      issue(
+        "selfNavigating",
+        "A child protection case cannot be left to the student. Send it to the clinical team.",
+      );
+    }
+    if (v.selfNavigating && v.parentConsent === "NOT_YET" && !emergency && !v.abuseConcern) {
+      issue(
+        "selfNavigating",
+        "Record the parent's consent first. Without it, the referral waits as consent pending.",
+      );
+    }
+    if (v.signs.includes("UNSAFE_AT_HOME") && !v.abuseConcern) {
+      issue("abuseConcern", "Tick the child protection box when abuse is happening now.");
+    }
     if (v.selfNavigating && !v.selfNavAgreed) {
       issue("selfNavAgreed", "Agree it with the student first.");
     }
-    if (v.enteredFromPaper && !v.paperDate) {
-      issue("paperDate", "Add the date on the paper form.");
+    if (v.followUpDate < today) {
+      issue("followUpDate", "Choose a follow-up date from today on.");
     }
-  });
+    if (v.enteredFromPaper) {
+      if (!v.paperDate) {
+        issue("paperDate", "Add the date on the paper form.");
+      } else if (v.paperDate > today) {
+        issue("paperDate", "The date on the paper form is in the future.");
+      } else if (v.paperDate < kenyaDate(subYears(now, 1))) {
+        issue("paperDate", "Check the date: a paper form over a year old cannot be entered.");
+      }
+    }
+  })
+  // An answer to a question that no longer applies is not kept.
+  .transform((v) => ({
+    ...v,
+    reportedToPrincipal: v.abuseConcern && v.reportedToPrincipal,
+    consentWitness: v.parentConsent === "PHONE_WITNESSED" ? v.consentWitness : null,
+    selfNavReason: v.selfNavigating ? v.selfNavReason : null,
+  }));
 
 export type NewReferralInput = z.input<typeof NewReferralSchema>;
 export type NewReferral = z.output<typeof NewReferralSchema>;
 
-/** The status a teacher's new referral starts in. */
-export function initialStatus(v: NewReferral) {
+/**
+ * The status a teacher's new referral starts in. Missing parent consent holds a referral back,
+ * but never an emergency or a child protection case.
+ */
+export function initialStatus(
+  v: Pick<NewReferral, "selfNavigating" | "parentConsent" | "urgency" | "abuseConcern">,
+) {
   if (v.selfNavigating) return TeacherReferralStatus.SELF_NAVIGATING;
-  if (v.parentConsent === "NOT_YET" && v.urgency !== "EMERGENCY") {
+  if (v.parentConsent === "NOT_YET" && v.urgency !== "EMERGENCY" && !v.abuseConcern) {
     return TeacherReferralStatus.CONSENT_PENDING;
   }
   return TeacherReferralStatus.SUBMITTED;
+}
+
+/**
+ * When a referral copied from a paper form happened. The form carries a date but no time: it is
+ * taken as 08:00 in Kenya on that day, or now if that is still to come today.
+ */
+export function paperFormTime(date: string, now: Date) {
+  const at = new Date(`${date}T08:00:00+03:00`);
+  return at < now ? at : now;
 }

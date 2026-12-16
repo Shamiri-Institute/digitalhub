@@ -1,3 +1,5 @@
+import { subDays } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
@@ -15,6 +17,7 @@ import {
 } from "#/db/schema";
 import { addImplementerMember } from "#/lib/actions/admin/members";
 import { objectId } from "#/lib/crypto";
+import { SCHOOL_TIME_ZONE } from "#/lib/schedule-view";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import { required, signInWithEmail, uniqueSuffix } from "#/tests/helpers";
 import { getUrl } from "#/tests/pages/helpers";
@@ -22,7 +25,8 @@ import type { Page } from "@playwright/test";
 
 /**
  * A teacher who has accepted the confidentiality statement, at a school of their own with two
- * students, in a hub with one emergency facility. Another school in the hub has a third student.
+ * students, in a hub with an emergency facility that runs an adolescent clinic and a facility that
+ * only counsels. Another school in the hub has a third student.
  * Everything is removed in `undo`.
  */
 async function teacherWithSchool(undo: Undo) {
@@ -48,6 +52,7 @@ async function teacherWithSchool(undo: Undo) {
     name: `E2E Casualty ${suffix}`,
     contact: `Nurse E2E ${suffix}`,
   };
+  const counselling = { id: objectId("fac"), name: `E2E Counselling Only ${suffix}` };
   const teacherId = objectId("tch");
   const email = `teacher-${suffix}@test.com`;
 
@@ -92,16 +97,28 @@ async function teacherWithSchool(undo: Undo) {
         schoolId: otherSchoolId,
       },
     ]);
-    await tx.insert(referralFacility).values({
-      id: facility.id,
-      hubId: hubRow.hubId,
-      name: facility.name,
-      ownership: "PUBLIC",
-      mentalHealthContactName: facility.contact,
-      mentalHealthContactPhone: "0712000777",
-      handlesEmergencies: true,
-      emergencyPhone: "0712000999",
-    });
+    await tx.insert(referralFacility).values([
+      {
+        id: facility.id,
+        hubId: hubRow.hubId,
+        name: facility.name,
+        ownership: "PUBLIC",
+        services: ["ADOLESCENT_CLINIC"],
+        mentalHealthContactName: facility.contact,
+        mentalHealthContactPhone: "0712000777",
+        handlesEmergencies: true,
+        emergencyPhone: "0712000999",
+      },
+      {
+        id: counselling.id,
+        hubId: hubRow.hubId,
+        name: counselling.name,
+        ownership: "PRIVATE",
+        services: ["COUNSELLING"],
+        mentalHealthContactName: "Counsellor E2E",
+        mentalHealthContactPhone: "0712000888",
+      },
+    ]);
     await tx.insert(teacher).values({
       id: teacherId,
       implementerId: hubRow.implementerId,
@@ -126,14 +143,16 @@ async function teacherWithSchool(undo: Undo) {
         .delete(clinicalScreeningInfo)
         .where(inArray(clinicalScreeningInfo.studentId, studentIds));
       await tx.delete(student).where(inArray(student.id, studentIds));
-      await tx.delete(referralFacility).where(eq(referralFacility.id, facility.id));
+      await tx
+        .delete(referralFacility)
+        .where(inArray(referralFacility.id, [facility.id, counselling.id]));
       await tx.delete(implementerMember).where(eq(implementerMember.identifier, teacherId));
       await tx.delete(teacher).where(eq(teacher.id, teacherId));
       await tx.delete(user).where(eq(user.email, email));
       await tx.delete(school).where(inArray(school.id, [schoolId, otherSchoolId]));
     });
   });
-  return { email, teacherId, schoolId, students, facility };
+  return { email, teacherId, schoolId, students, facility, counselling };
 }
 
 async function pickStudent(page: Page, name: string) {
@@ -222,16 +241,13 @@ test("a teacher refers a student from their own school to the clinical team", as
 
   await page.goto(getUrl("/teacher/referrals/new"));
   await pickStudent(page, setup.students.amina.name);
-  await page.getByLabel("Hopelessness").check();
-  await page.getByLabel(/Routine: Seen within 30 days/).check();
-  await page.getByLabel(/The principal has approved/).check();
-  await page.getByLabel(/they agree/).check();
-  await page.getByLabel("Written (consent form)").check();
-  await page.getByLabel("Registered", { exact: true }).check();
-  await page.getByRole("button", { name: "Send to the clinical team" }).click();
   await expect(
-    page.getByText(`This student already has an open referral, ${referral.reference}.`).first(),
+    page.getByText(
+      `This student already has an open referral, ${referral.reference}, so a new one cannot be recorded.`,
+      { exact: false },
+    ),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to the clinical team" })).toBeDisabled();
 });
 
 test("a danger sign makes the referral an emergency, sent without consent", async ({
@@ -244,8 +260,15 @@ test("a danger sign makes the referral an emergency, sent without consent", asyn
   await page.goto(getUrl("/teacher/referrals/new"));
 
   await pickStudent(page, setup.students.brian.name);
+  await page.getByLabel("Hopelessness").check();
+  await page.getByLabel(/Routine: Seen within 30 days/).check();
+  await page.getByLabel(/prefers to go to a facility on their own/).check();
+  await page.getByLabel(/I have agreed this with the student/).check();
   await page.getByLabel("Talking about wanting to die").check();
   await expect(page.getByLabel(/Emergency: Seen within the hour/)).toBeChecked();
+  await page.getByLabel("Follow-up date").fill("2099-01-15");
+  await page.getByLabel("Hopelessness").uncheck();
+  await expect(page.getByLabel("Follow-up date")).toHaveValue("2099-01-15");
   const steps = page.getByRole("alert").filter({ hasText: "Emergency: act first, record after" });
   await expect(steps).toContainText(`${setup.facility.name}: +254 712 000999`);
   await page.getByLabel("Not yet, refused or unreachable").check();
@@ -255,6 +278,12 @@ test("a danger sign makes the referral an emergency, sent without consent", asyn
   await page.getByRole("button", { name: "Record emergency referral" }).click();
 
   await expect(page.getByText("Emergency referral recorded.").first()).toBeVisible();
+  const recorded = page
+    .getByRole("alert")
+    .filter({ hasText: "Emergency referral recorded: keep acting" });
+  await expect(recorded).toContainText(`${setup.facility.name}: +254 712 000999`);
+  await expect(page).toHaveURL(getUrl("/teacher/referrals/new"));
+  await expect(page.getByRole("link", { name: "Go to My referrals" })).toBeVisible();
   const referral = await referralOf(setup.students.brian.id);
   expect(referral).toMatchObject({
     status: "SUBMITTED",
@@ -264,6 +293,90 @@ test("a danger sign makes the referral an emergency, sent without consent", asyn
     studentAssent: false,
     parentConsent: "NOT_YET",
   });
+});
+
+test("child protection keeps no hidden answers and is never left to the student", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const setup = await teacherWithSchool(undo);
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl("/teacher/referrals/new"));
+
+  await pickStudent(page, setup.students.brian.name);
+  const childProtection = page.getByLabel(/suspected or disclosed abuse/);
+  const routine = page.getByLabel(/Routine: Seen within 30 days/);
+  const ownWay = page.getByLabel(/prefers to go to a facility on their own/);
+  await childProtection.check();
+  await page.getByLabel("Sexual assault in the last 72 hours.").check();
+  await expect(page.getByLabel(/Emergency: Seen within the hour/)).toBeChecked();
+  await childProtection.uncheck();
+  await routine.check();
+  await page.getByLabel("Falling marks").check();
+  await expect(routine).toBeChecked();
+  await expect(ownWay).toBeVisible();
+
+  await page.getByLabel("Abuse happening now or afraid to go home").check();
+  await expect(childProtection).toBeChecked();
+  await expect(page.getByLabel(/Emergency: Seen within the hour/)).toBeChecked();
+  await expect(ownWay).toHaveCount(0);
+  await expect(page.getByLabel("Sexual assault in the last 72 hours.")).not.toBeChecked();
+  await page.getByLabel("Not yet, refused or unreachable").check();
+  await page.getByLabel("Unknown").check();
+  await page.getByRole("button", { name: "Record emergency referral" }).click();
+
+  await expect(page.getByText("Emergency referral recorded.").first()).toBeVisible();
+  expect(await referralOf(setup.students.brian.id)).toMatchObject({
+    status: "SUBMITTED",
+    urgency: "EMERGENCY",
+    signs: ["FALLING_MARKS", "UNSAFE_AT_HOME"],
+    abuseConcern: true,
+    sexualAssault72h: false,
+    reportedToPrincipal: false,
+  });
+});
+
+test("a paper child protection referral without consent goes to the clinical team, due from today", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const setup = await teacherWithSchool(undo);
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl("/teacher/referrals/new"));
+
+  await pickStudent(page, setup.students.brian.name);
+  await page.getByLabel("Withdrawing from friends").check();
+  await page.getByLabel(/Urgent: Seen within 72 hours/).check();
+  await page.getByLabel(/suspected or disclosed abuse/).check();
+  await page.getByLabel(/has been told today/).check();
+  await page.getByLabel("Not yet, refused or unreachable").check();
+  await expect(page.getByText("Consent does not stop protection")).toBeVisible();
+  await page.getByLabel("Unknown").check();
+  await page.getByLabel("I am entering this from a paper form.").check();
+  const paperDate = formatInTimeZone(subDays(new Date(), 10), SCHOOL_TIME_ZONE, "yyyy-MM-dd");
+  await page.getByLabel("Date on the paper form").fill(paperDate);
+  const sentAfter = new Date();
+  await page.getByRole("button", { name: "Send to the clinical team" }).click();
+
+  await expect(page.getByText("Referral sent to the clinical team").first()).toBeVisible();
+  const referral = await referralOf(setup.students.brian.id);
+  expect(referral).toMatchObject({
+    status: "SUBMITTED",
+    abuseConcern: true,
+    reportedToPrincipal: true,
+    principalApproved: false,
+    enteredFromPaper: true,
+  });
+  required(referral.submittedAt, "submitted_at");
+  expect(referral.submittedAt.getTime()).toBeGreaterThanOrEqual(sentAfter.getTime() - 1000);
+  expect(referral.dueAt?.getTime()).toBe(referral.submittedAt.getTime() + 72 * 3600 * 1000);
+  const [event] = await db
+    .select({ occurredAt: teacherReferralEvent.occurredAt })
+    .from(teacherReferralEvent)
+    .where(eq(teacherReferralEvent.referralId, referral.id));
+  expect(event?.occurredAt).toEqual(new Date(`${paperDate}T05:00:00.000Z`));
 });
 
 test("a referral without consent waits as consent pending, and keeps the paper form's date", async ({
@@ -288,9 +401,11 @@ test("a referral without consent waits as consent pending, and keeps the paper f
   await page.getByLabel(/Urgent: Seen within 72 hours/).check();
   await page.getByLabel(/The principal has approved/).check();
   await page.getByLabel("Not yet, refused or unreachable").check();
+  await expect(page.getByLabel(/prefers to go to a facility on their own/)).toHaveCount(0);
   await page.getByLabel("Not registered: steps given to the family").check();
   await page.getByLabel("I am entering this from a paper form.").check();
-  await page.getByLabel("Date on the paper form").fill("2026-03-02");
+  const paperDate = formatInTimeZone(subDays(new Date(), 30), SCHOOL_TIME_ZONE, "yyyy-MM-dd");
+  await page.getByLabel("Date on the paper form").fill(paperDate);
   await page.getByRole("button", { name: "Save as consent pending" }).click();
   await expect(
     page.getByText("Tick what you noticed or describe it in your own words."),
@@ -311,7 +426,7 @@ test("a referral without consent waits as consent pending, and keeps the paper f
     .select({ occurredAt: teacherReferralEvent.occurredAt })
     .from(teacherReferralEvent)
     .where(eq(teacherReferralEvent.referralId, referral.id));
-  expect(event?.occurredAt).toEqual(new Date("2026-03-02T05:00:00.000Z"));
+  expect(event?.occurredAt).toEqual(new Date(`${paperDate}T05:00:00.000Z`));
 });
 
 test("a student who goes on their own gets a slip with the hub's facilities", async ({
@@ -352,5 +467,6 @@ test("a student who goes on their own gets a slip with the hub's facilities", as
   await expect(page.getByText("Service: Adolescent clinic")).toBeVisible();
   await expect(page.getByText(`Reference: ${referral.reference}`)).toBeVisible();
   await expect(page.getByText(`${setup.facility.contact}: +254 712 000777`)).toBeVisible();
+  await expect(page.getByText(setup.counselling.name)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 
 import {
   acceptedTeacher,
@@ -6,7 +6,8 @@ import {
 } from "#/app/(platform)/teacher/accepted-teacher";
 import PageHeading from "#/components/ui/page-heading";
 import { db } from "#/db/client";
-import { school, student } from "#/db/schema";
+import { TeacherReferralStatus } from "#/db/enums";
+import { school, student, teacherReferral } from "#/db/schema";
 import { hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
 import { NewReferralForm } from "./components/new-referral-form";
 
@@ -16,7 +17,7 @@ export default async function NewReferralPage() {
   const { schoolId } = teacher.profile;
 
   // Only what the picker shows: nothing here says whether a student is a clinical case.
-  const [students, [ownSchool], facilities] = await Promise.all([
+  const [students, [ownSchool], facilities, openReferrals] = await Promise.all([
     db
       .select({
         id: student.id,
@@ -36,13 +37,23 @@ export default async function NewReferralPage() {
       .orderBy(asc(student.studentName)),
     db.select({ boardingDay: school.boardingDay }).from(school).where(eq(school.id, schoolId)),
     teacher.profile.school.hubId ? hubFacilities(teacher.profile.school.hubId) : [],
+    db
+      .select({ studentId: teacherReferral.studentId, reference: teacherReferral.reference })
+      .from(teacherReferral)
+      .where(
+        and(
+          eq(teacherReferral.schoolId, schoolId),
+          ne(teacherReferral.status, TeacherReferralStatus.CLOSED),
+        ),
+      ),
   ]);
+  const openReference = new Map(openReferrals.map((r) => [r.studentId, r.reference]));
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeading title="Start a referral" />
       <NewReferralForm
-        students={students}
+        students={students.map((s) => ({ ...s, openReference: openReference.get(s.id) ?? null }))}
         boardingDay={ownSchool?.boardingDay ?? null}
         facilities={facilities}
       />
