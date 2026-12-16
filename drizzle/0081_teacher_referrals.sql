@@ -9,12 +9,12 @@ CREATE TYPE "public"."sha_status" AS ENUM('REGISTERED', 'NOT_REGISTERED', 'UNKNO
 CREATE TYPE "public"."teacher_referral_event_type" AS ENUM('CREATED', 'BRIEF_SENT', 'BRIEF_OPENED', 'CONFIRMED', 'CONSENT_RECORDED', 'SUBMITTED', 'INFO_REQUESTED', 'TEACHER_REPLIED', 'ACCEPTED', 'FACILITY_ASSIGNED', 'FACILITY_CHANGED', 'APPOINTMENT_SET', 'REBOOK_REQUESTED', 'STAGE_UPDATED', 'NOTE_ADDED', 'CONCERN_RAISED', 'SUPPORT_REQUESTED', 'SELF_NAVIGATION', 'CLOSED');--> statement-breakpoint
 CREATE TYPE "public"."teacher_referral_origin" AS ENUM('TEACHER', 'CLINICAL_LEAD');--> statement-breakpoint
 CREATE TYPE "public"."teacher_referral_status" AS ENUM('BRIEF_SENT', 'CONSENT_PENDING', 'SELF_NAVIGATING', 'SUBMITTED', 'INFO_NEEDED', 'ACCEPTED', 'FACILITY_ASSIGNED', 'APPOINTMENT_SET', 'DID_NOT_ATTEND', 'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED', 'CLOSED');--> statement-breakpoint
-CREATE SEQUENCE "public"."teacher_referral_reference_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999 START WITH 1 CACHE 1;--> statement-breakpoint
+CREATE SEQUENCE "public"."teacher_referral_reference_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1;--> statement-breakpoint
 CREATE TABLE "teacher_referrals" (
 	"id" text PRIMARY KEY NOT NULL,
 	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
-	"reference" text DEFAULT ('SHR-' || lpad(nextval('teacher_referral_reference_seq')::text, 5, '0')) NOT NULL,
+	"reference" text DEFAULT ('SHR-' || substring('0000' || nextval('teacher_referral_reference_seq') from '0*([0-9]{5,})$')) NOT NULL,
 	"origin" "teacher_referral_origin" NOT NULL,
 	"entered_from_paper" boolean DEFAULT false NOT NULL,
 	"school_id" varchar(255) NOT NULL,
@@ -53,15 +53,19 @@ CREATE TABLE "teacher_referrals" (
 	"closure_outcome" "referral_closure_outcome",
 	"self_nav_reason" text,
 	"submitted_at" timestamp with time zone,
+	"info_requested_at" timestamp with time zone,
+	"paused_for" interval DEFAULT '0' NOT NULL,
 	"first_seen_at" timestamp with time zone,
 	"closed_at" timestamp with time zone,
-	"due_at" timestamp with time zone GENERATED ALWAYS AS (((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END) AT TIME ZONE 'UTC') STORED,
+	"due_at" timestamp with time zone GENERATED ALWAYS AS (((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END + paused_for) AT TIME ZONE 'UTC') STORED,
 	CONSTRAINT "teacher_referrals_brief_origin_check" CHECK ("teacher_referrals"."origin" <> 'CLINICAL_LEAD' OR ("teacher_referrals"."case_id" IS NOT NULL AND "teacher_referrals"."clinical_lead_id" IS NOT NULL)),
 	CONSTRAINT "teacher_referrals_consent_witness_check" CHECK ("teacher_referrals"."parent_consent" <> 'PHONE_WITNESSED' OR "teacher_referrals"."consent_witness" IS NOT NULL),
 	CONSTRAINT "teacher_referrals_submitted_at_check" CHECK ("teacher_referrals"."status" NOT IN ('SUBMITTED', 'INFO_NEEDED', 'ACCEPTED', 'FACILITY_ASSIGNED', 'APPOINTMENT_SET', 'DID_NOT_ATTEND', 'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED') OR "teacher_referrals"."submitted_at" IS NOT NULL),
 	CONSTRAINT "teacher_referrals_facility_id_check" CHECK ("teacher_referrals"."status" NOT IN ('FACILITY_ASSIGNED', 'APPOINTMENT_SET', 'DID_NOT_ATTEND', 'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED') OR "teacher_referrals"."facility_id" IS NOT NULL),
 	CONSTRAINT "teacher_referrals_appointment_at_check" CHECK ("teacher_referrals"."status" <> 'APPOINTMENT_SET' OR "teacher_referrals"."appointment_at" IS NOT NULL),
 	CONSTRAINT "teacher_referrals_first_seen_at_check" CHECK ("teacher_referrals"."status" NOT IN ('SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED') OR "teacher_referrals"."first_seen_at" IS NOT NULL),
+	CONSTRAINT "teacher_referrals_info_requested_at_check" CHECK (("teacher_referrals"."status" = 'INFO_NEEDED') = ("teacher_referrals"."info_requested_at" IS NOT NULL)),
+	CONSTRAINT "teacher_referrals_paused_for_check" CHECK ("teacher_referrals"."paused_for" >= interval '0'),
 	CONSTRAINT "teacher_referrals_closed_at_check" CHECK (("teacher_referrals"."status" = 'CLOSED') = ("teacher_referrals"."closed_at" IS NOT NULL)),
 	CONSTRAINT "teacher_referrals_closure_outcome_check" CHECK ("teacher_referrals"."status" <> 'CLOSED' OR "teacher_referrals"."closure_outcome" IS NOT NULL)
 );
@@ -114,7 +118,7 @@ CREATE TABLE "teacher_referral_follow_ups" (
 --> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_school_id_fkey" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_student_id_fkey" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
-ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_case_id_student_id_fkey" FOREIGN KEY ("case_id","student_id") REFERENCES "public"."clinical_screening_info"("id","student_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_case_id_student_id_fkey" FOREIGN KEY ("case_id","student_id") REFERENCES "public"."clinical_screening_info"("id","student_id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_clinical_lead_id_fkey" FOREIGN KEY ("clinical_lead_id") REFERENCES "public"."clinical_leads"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_facility_id_fkey" FOREIGN KEY ("facility_id") REFERENCES "public"."referral_facilities"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referral_briefs" ADD CONSTRAINT "teacher_referral_briefs_referral_id_fkey" FOREIGN KEY ("referral_id") REFERENCES "public"."teacher_referrals"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
