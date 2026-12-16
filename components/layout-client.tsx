@@ -14,6 +14,7 @@ import {
   LogOut,
   type LucideIcon,
   Menu,
+  Presentation,
   School,
   ShieldAlert,
   Stethoscope,
@@ -113,7 +114,15 @@ function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
         ticketsTab,
       ];
     case "cl":
-      return [supervisorsTab, fellowsTab, studentsTab, clinicalTab, triageTab, ticketsTab];
+      return [
+        supervisorsTab,
+        fellowsTab,
+        studentsTab,
+        clinicalTab,
+        triageTab,
+        { segment: "teachers", label: "Teachers", icon: Presentation },
+        ticketsTab,
+      ];
     case "ct":
       return [supervisorsTab, fellowsTab, studentsTab, clinicalTab, ticketsTab];
     case "teacher":
