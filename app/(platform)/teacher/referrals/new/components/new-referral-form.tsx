@@ -44,6 +44,7 @@ import {
 import { createReferral } from "#/lib/actions/teacher/referrals";
 import {
   FOLLOW_UP_DAYS,
+  isCalendarDate,
   mustBeEmergency,
   type NewReferral,
   NewReferralSchema,
@@ -102,7 +103,8 @@ const optionClass = cn(
 const dangerOptionClass =
   "has-[[data-checked]]:border-red-base has-[[data-checked]]:bg-red-bg hover:bg-red-bg";
 
-const followUpLabel = (date: string) => format(new Date(`${date}T00:00:00`), "EEE d MMM yyyy");
+const followUpLabel = (date: string) =>
+  isCalendarDate(date) ? format(new Date(`${date}T00:00:00`), "EEE d MMM yyyy") : null;
 
 function phoneLink(phone: string) {
   return (
@@ -683,7 +685,7 @@ export function NewReferralForm({
                   <FormItem required>
                     <FormLabel>Follow-up date</FormLabel>
                     <FormControl>
-                      <Input type="date" min={today()} {...field} />
+                      <Input type="date" min={today()} max="9999-12-31" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

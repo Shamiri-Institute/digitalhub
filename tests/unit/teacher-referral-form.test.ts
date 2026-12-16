@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   initialStatus,
@@ -34,6 +34,14 @@ const routine: NewReferralInput = {
   enteredFromPaper: false,
   paperDate: null,
 };
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-03-05T10:00:00+03:00"));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 function problems(changes: Partial<NewReferralInput>) {
   const result = NewReferralSchema.safeParse({ ...routine, ...changes });
@@ -130,9 +138,29 @@ describe("a teacher's new referral", () => {
     });
   });
 
-  it("needs the paper form's date", () => {
+  it("needs the paper form's date, from the past year", () => {
     expect(problems({ enteredFromPaper: true })).toEqual({
       paperDate: "Add the date on the paper form.",
+    });
+    expect(problems({ enteredFromPaper: true, paperDate: "2026-03-05" })).toEqual({});
+    expect(problems({ enteredFromPaper: true, paperDate: "2025-03-05" })).toEqual({});
+    expect(problems({ enteredFromPaper: true, paperDate: "2026-03-06" })).toEqual({
+      paperDate: "The date on the paper form is in the future.",
+    });
+    expect(problems({ enteredFromPaper: true, paperDate: "0226-03-02" })).toEqual({
+      paperDate: "Check the date: a paper form over a year old cannot be entered.",
+    });
+  });
+
+  it("takes only real calendar dates, and a follow-up from today on", () => {
+    expect(problems({ followUpDate: "2026-02-30" })).toEqual({ followUpDate: "Choose a date." });
+    expect(problems({ followUpDate: "20266-03-10" })).toEqual({ followUpDate: "Choose a date." });
+    expect(problems({ enteredFromPaper: true, paperDate: "2026-13-01" })).toEqual({
+      paperDate: "Choose a date.",
+    });
+    expect(problems({ followUpDate: "2026-03-05" })).toEqual({});
+    expect(problems({ followUpDate: "2026-03-04" })).toEqual({
+      followUpDate: "Choose a follow-up date from today on.",
     });
   });
 });
@@ -141,18 +169,17 @@ describe("paperFormTime", () => {
   const morning = new Date("2026-12-16T07:15:00+03:00");
 
   it("takes a past paper form as 08:00 in Kenya on its date", () => {
-    expect(paperFormTime("2026-12-15", morning)?.toISOString()).toBe("2026-12-15T05:00:00.000Z");
+    expect(paperFormTime("2026-12-15", morning).toISOString()).toBe("2026-12-15T05:00:00.000Z");
   });
 
   it("takes a form dated today as now until 08:00 has passed", () => {
-    expect(paperFormTime("2026-12-16", morning)?.toISOString()).toBe("2026-12-16T04:15:00.000Z");
+    expect(paperFormTime("2026-12-16", morning).toISOString()).toBe("2026-12-16T04:15:00.000Z");
     const noon = new Date("2026-12-16T12:00:00+03:00");
-    expect(paperFormTime("2026-12-16", noon)?.toISOString()).toBe("2026-12-16T05:00:00.000Z");
+    expect(paperFormTime("2026-12-16", noon).toISOString()).toBe("2026-12-16T05:00:00.000Z");
   });
 
-  it("refuses a date after today in Kenya", () => {
-    expect(paperFormTime("2026-12-17", morning)).toBeNull();
+  it("counts today in Kenya, not in UTC", () => {
     const lateUtc = new Date("2026-12-16T22:30:00Z");
-    expect(paperFormTime("2026-12-17", lateUtc)?.toISOString()).toBe("2026-12-16T22:30:00.000Z");
+    expect(paperFormTime("2026-12-17", lateUtc).toISOString()).toBe("2026-12-16T22:30:00.000Z");
   });
 });

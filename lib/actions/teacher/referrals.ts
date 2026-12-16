@@ -34,7 +34,6 @@ export async function createReferral(
       referral.enteredFromPaper && referral.paperDate
         ? paperFormTime(referral.paperDate, now)
         : now;
-    if (!at) throw new ActionError("The date on the paper form is in the future.");
     const { schoolId } = teacher.profile;
 
     const id = await db.transaction(async (tx) => {

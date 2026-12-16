@@ -1,3 +1,5 @@
+import { subDays } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
@@ -15,6 +17,7 @@ import {
 } from "#/db/schema";
 import { addImplementerMember } from "#/lib/actions/admin/members";
 import { objectId } from "#/lib/crypto";
+import { SCHOOL_TIME_ZONE } from "#/lib/schedule-view";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import { required, signInWithEmail, uniqueSuffix } from "#/tests/helpers";
 import { getUrl } from "#/tests/pages/helpers";
@@ -22,7 +25,8 @@ import type { Page } from "@playwright/test";
 
 /**
  * A teacher who has accepted the confidentiality statement, at a school of their own with two
- * students, in a hub with one emergency facility. Another school in the hub has a third student.
+ * students, in a hub with an emergency facility that runs an adolescent clinic and a facility that
+ * only counsels. Another school in the hub has a third student.
  * Everything is removed in `undo`.
  */
 async function teacherWithSchool(undo: Undo) {
@@ -48,6 +52,7 @@ async function teacherWithSchool(undo: Undo) {
     name: `E2E Casualty ${suffix}`,
     contact: `Nurse E2E ${suffix}`,
   };
+  const counselling = { id: objectId("fac"), name: `E2E Counselling Only ${suffix}` };
   const teacherId = objectId("tch");
   const email = `teacher-${suffix}@test.com`;
 
@@ -92,16 +97,28 @@ async function teacherWithSchool(undo: Undo) {
         schoolId: otherSchoolId,
       },
     ]);
-    await tx.insert(referralFacility).values({
-      id: facility.id,
-      hubId: hubRow.hubId,
-      name: facility.name,
-      ownership: "PUBLIC",
-      mentalHealthContactName: facility.contact,
-      mentalHealthContactPhone: "0712000777",
-      handlesEmergencies: true,
-      emergencyPhone: "0712000999",
-    });
+    await tx.insert(referralFacility).values([
+      {
+        id: facility.id,
+        hubId: hubRow.hubId,
+        name: facility.name,
+        ownership: "PUBLIC",
+        services: ["ADOLESCENT_CLINIC"],
+        mentalHealthContactName: facility.contact,
+        mentalHealthContactPhone: "0712000777",
+        handlesEmergencies: true,
+        emergencyPhone: "0712000999",
+      },
+      {
+        id: counselling.id,
+        hubId: hubRow.hubId,
+        name: counselling.name,
+        ownership: "PRIVATE",
+        services: ["COUNSELLING"],
+        mentalHealthContactName: "Counsellor E2E",
+        mentalHealthContactPhone: "0712000888",
+      },
+    ]);
     await tx.insert(teacher).values({
       id: teacherId,
       implementerId: hubRow.implementerId,
@@ -126,14 +143,16 @@ async function teacherWithSchool(undo: Undo) {
         .delete(clinicalScreeningInfo)
         .where(inArray(clinicalScreeningInfo.studentId, studentIds));
       await tx.delete(student).where(inArray(student.id, studentIds));
-      await tx.delete(referralFacility).where(eq(referralFacility.id, facility.id));
+      await tx
+        .delete(referralFacility)
+        .where(inArray(referralFacility.id, [facility.id, counselling.id]));
       await tx.delete(implementerMember).where(eq(implementerMember.identifier, teacherId));
       await tx.delete(teacher).where(eq(teacher.id, teacherId));
       await tx.delete(user).where(eq(user.email, email));
       await tx.delete(school).where(inArray(school.id, [schoolId, otherSchoolId]));
     });
   });
-  return { email, teacherId, schoolId, students, facility };
+  return { email, teacherId, schoolId, students, facility, counselling };
 }
 
 async function pickStudent(page: Page, name: string) {
@@ -294,7 +313,8 @@ test("a referral without consent waits as consent pending, and keeps the paper f
   await page.getByLabel("Not yet, refused or unreachable").check();
   await page.getByLabel("Not registered: steps given to the family").check();
   await page.getByLabel("I am entering this from a paper form.").check();
-  await page.getByLabel("Date on the paper form").fill("2026-03-02");
+  const paperDate = formatInTimeZone(subDays(new Date(), 30), SCHOOL_TIME_ZONE, "yyyy-MM-dd");
+  await page.getByLabel("Date on the paper form").fill(paperDate);
   await page.getByRole("button", { name: "Save as consent pending" }).click();
   await expect(
     page.getByText("Tick what you noticed or describe it in your own words."),
@@ -315,7 +335,7 @@ test("a referral without consent waits as consent pending, and keeps the paper f
     .select({ occurredAt: teacherReferralEvent.occurredAt })
     .from(teacherReferralEvent)
     .where(eq(teacherReferralEvent.referralId, referral.id));
-  expect(event?.occurredAt).toEqual(new Date("2026-03-02T05:00:00.000Z"));
+  expect(event?.occurredAt).toEqual(new Date(`${paperDate}T05:00:00.000Z`));
 });
 
 test("a student who goes on their own gets a slip with the hub's facilities", async ({
@@ -356,5 +376,6 @@ test("a student who goes on their own gets a slip with the hub's facilities", as
   await expect(page.getByText("Service: Adolescent clinic")).toBeVisible();
   await expect(page.getByText(`Reference: ${referral.reference}`)).toBeVisible();
   await expect(page.getByText(`${setup.facility.contact}: +254 712 000777`)).toBeVisible();
+  await expect(page.getByText(setup.counselling.name)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
 });

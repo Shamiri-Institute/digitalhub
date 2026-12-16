@@ -12,7 +12,7 @@ import PageHeading from "#/components/ui/page-heading";
 import { db } from "#/db/client";
 import { REFERRAL_SERVICE_LABELS } from "#/db/enums";
 import { teacherReferral } from "#/db/schema";
-import { hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
+import { facilitiesOffering, hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
 import { PrintButton } from "./print-button";
 
 // What a student who goes on their own takes away. No clinical detail.
@@ -27,7 +27,10 @@ export default async function ReferralSlipPage({ params }: { params: Promise<{ i
     .where(and(eq(teacherReferral.id, id), eq(teacherReferral.schoolId, teacher.profile.schoolId)));
   if (!referral) notFound();
   const { hubId } = teacher.profile.school;
-  const facilities = hubId ? await hubFacilities(hubId) : [];
+  const inHub = hubId ? await hubFacilities(hubId) : [];
+  const offering = facilitiesOffering(referral.service, inHub);
+  // None in the hub lists the service: the student is still better off with somewhere to phone.
+  const facilities = offering.length > 0 ? offering : inHub;
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -43,6 +46,11 @@ export default async function ReferralSlipPage({ params }: { params: Promise<{ i
             Reference: {referral.reference}
           </p>
         </div>
+        {offering.length === 0 && inHub.length > 0 && (
+          <p className="text-sm">
+            None of these facilities lists this service yet. Phone first to check they can help.
+          </p>
+        )}
         {facilities.length > 0 ? (
           <ul className="flex flex-col divide-y divide-grey-border">
             {facilities.map((f) => (

@@ -1,3 +1,4 @@
+import { isValid, parseISO, subYears } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 
@@ -107,7 +108,13 @@ export const FOLLOW_UP_DAYS: Record<ReferralUrgency, number> = {
   ROUTINE: 14,
 };
 
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.");
+/** A real calendar date written as yyyy-MM-dd: "2026-02-30" and a five-digit year are not. */
+export function isCalendarDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isValid(parseISO(value));
+}
+
+const kenyaDate = (date: Date) => formatInTimeZone(date, SCHOOL_TIME_ZONE, "yyyy-MM-dd");
+const dateOnly = z.string().refine(isCalendarDate, { error: "Choose a date.", abort: true });
 // Accepts null too: the form submits the parsed values, and the server parses them again.
 const optionalText = z
   .string()
@@ -147,6 +154,8 @@ export const NewReferralSchema = z
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
     const emergency = v.urgency === "EMERGENCY";
+    const now = new Date();
+    const today = kenyaDate(now);
     if (v.signs.length === 0 && !v.concernNote) {
       issue("concernNote", "Tick what you noticed or describe it in your own words.");
     }
@@ -189,8 +198,17 @@ export const NewReferralSchema = z
     if (v.selfNavigating && !v.selfNavAgreed) {
       issue("selfNavAgreed", "Agree it with the student first.");
     }
-    if (v.enteredFromPaper && !v.paperDate) {
-      issue("paperDate", "Add the date on the paper form.");
+    if (v.followUpDate < today) {
+      issue("followUpDate", "Choose a follow-up date from today on.");
+    }
+    if (v.enteredFromPaper) {
+      if (!v.paperDate) {
+        issue("paperDate", "Add the date on the paper form.");
+      } else if (v.paperDate > today) {
+        issue("paperDate", "The date on the paper form is in the future.");
+      } else if (v.paperDate < kenyaDate(subYears(now, 1))) {
+        issue("paperDate", "Check the date: a paper form over a year old cannot be entered.");
+      }
     }
   });
 
@@ -208,11 +226,9 @@ export function initialStatus(v: NewReferral) {
 
 /**
  * When a referral copied from a paper form happened. The form carries a date but no time: it is
- * taken as 08:00 in Kenya on that day, or now if that is still to come today. Null for a date after
- * today.
+ * taken as 08:00 in Kenya on that day, or now if that is still to come today.
  */
 export function paperFormTime(date: string, now: Date) {
-  if (date > formatInTimeZone(now, SCHOOL_TIME_ZONE, "yyyy-MM-dd")) return null;
   const at = new Date(`${date}T08:00:00+03:00`);
   return at < now ? at : now;
 }

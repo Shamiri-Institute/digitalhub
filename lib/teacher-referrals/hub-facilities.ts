@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { db } from "#/db/client";
+import type { FacilityService, ReferralService } from "#/db/enums";
 import { referralFacility } from "#/db/schema";
 
 /**
@@ -26,3 +27,18 @@ export function hubFacilities(hubId: string) {
 }
 
 export type HubFacility = Awaited<ReturnType<typeof hubFacilities>>[number];
+
+const FACILITY_SERVICE: Record<ReferralService, FacilityService | null> = {
+  COUNSELLING: "COUNSELLING",
+  PSYCHIATRY_REVIEW: "PSYCHIATRY",
+  ADOLESCENT_CLINIC: "ADOLESCENT_CLINIC",
+  GBV_POST_RAPE_CARE: "GBV_POST_RAPE_CARE",
+  SUBSTANCE_USE: "SUBSTANCE_USE",
+  NOT_SURE: null,
+};
+
+/** The facilities that offer a referral's service. Every facility when the teacher was not sure. */
+export function facilitiesOffering(service: ReferralService, facilities: HubFacility[]) {
+  const wanted = FACILITY_SERVICE[service];
+  return wanted ? facilities.filter((f) => f.services.includes(wanted)) : facilities;
+}
