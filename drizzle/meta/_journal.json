@@ -547,6 +547,13 @@
       "when": 1797321525212,
       "tag": "0077_cookie_consents",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797352239753,
+      "tag": "0078_teachers",
+      "breakpoints": true
     }
   ]
 }

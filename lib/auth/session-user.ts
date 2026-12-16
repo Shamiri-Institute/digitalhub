@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
-import { fellow, supervisor } from "#/db/schema";
+import { fellow, school, supervisor, teacher } from "#/db/schema";
 import { getDefaultProjectId } from "#/lib/default-project-id";
 
 export interface JWTMembership {
@@ -76,8 +76,9 @@ export async function loadSessionUser(userId: string): Promise<SessionUser | nul
   };
 }
 
-// A fellow or supervisor who drops out or is archived keeps their membership, so undoing it gives
-// their access back, but cannot act through it meanwhile. Fellow and supervisor ids differ by prefix.
+// A fellow or supervisor who drops out or is archived, or a teacher who is archived or whose school
+// is archived or dropped out, keeps their membership, so undoing it gives their access back, but
+// cannot act through it meanwhile. Profile ids differ by prefix across roles.
 async function inactiveProfileIds(
   memberships: { role: ImplementerRole; identifier: string | null }[],
 ) {
@@ -85,7 +86,8 @@ async function inactiveProfileIds(
     memberships.flatMap((m) => (m.role === role && m.identifier ? [m.identifier] : []));
   const fellowIds = profileIdsOf(ImplementerRole.FELLOW);
   const supervisorIds = profileIdsOf(ImplementerRole.SUPERVISOR);
-  const [inactiveFellows, inactiveSupervisors] = await Promise.all([
+  const teacherIds = profileIdsOf(ImplementerRole.TEACHER);
+  const [inactiveFellows, inactiveSupervisors, inactiveTeachers] = await Promise.all([
     fellowIds.length === 0
       ? []
       : db
@@ -108,6 +110,24 @@ async function inactiveProfileIds(
               or(eq(supervisor.droppedOut, true), isNotNull(supervisor.archivedAt)),
             ),
           ),
+    teacherIds.length === 0
+      ? []
+      : db
+          .select({ id: teacher.id })
+          .from(teacher)
+          .innerJoin(school, eq(school.id, teacher.schoolId))
+          .where(
+            and(
+              inArray(teacher.id, teacherIds),
+              or(
+                isNotNull(teacher.archivedAt),
+                isNotNull(school.archivedAt),
+                eq(school.droppedOut, true),
+              ),
+            ),
+          ),
   ]);
-  return new Set([...inactiveFellows, ...inactiveSupervisors].map((profile) => profile.id));
+  return new Set(
+    [...inactiveFellows, ...inactiveSupervisors, ...inactiveTeachers].map((profile) => profile.id),
+  );
 }

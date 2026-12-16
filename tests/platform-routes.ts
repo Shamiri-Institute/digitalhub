@@ -17,6 +17,7 @@ export type Role =
   | "FELLOW"
   | "CLINICAL_LEAD"
   | "CLINICAL_TEAM"
+  | "TEACHER"
   | "ADMIN";
 
 type PlatformUser = { id: string; email: string; identifier: string | null };
@@ -28,6 +29,7 @@ const PREFIX_ROLE: Record<string, Role> = {
   fel: "FELLOW",
   cl: "CLINICAL_LEAD",
   ct: "CLINICAL_TEAM",
+  teacher: "TEACHER",
   admin: "ADMIN",
 };
 
@@ -41,6 +43,9 @@ const PROFILE_FILTER: Record<Role, string> = {
       where f.id = m.identifier and f.archived_at is null and s.archived_at is null)`,
   CLINICAL_LEAD: `exists (select 1 from clinical_leads cl where cl.id = m.identifier)`,
   CLINICAL_TEAM: `exists (select 1 from clinical_teams ct where ct.id = m.identifier)`,
+  TEACHER: `exists (select 1 from teachers t join schools s on s.id = t.school_id
+      where t.id = m.identifier and t.archived_at is null and s.archived_at is null
+        and s.dropped_out is not true)`,
   ADMIN: `true`,
 };
 

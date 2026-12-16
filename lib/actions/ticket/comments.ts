@@ -3,7 +3,6 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ImplementerRole } from "#/db/enums";
 import { reportUnexpected } from "#/lib/actions/action-error";
 import {
   ForbiddenRoleError,
@@ -11,6 +10,7 @@ import {
   requireAuthRole,
   UnauthenticatedError,
 } from "#/lib/auth/require-auth-role";
+import { TICKET_ROLES } from "#/lib/actions/ticket/types";
 import { MAX_TICKET_ATTACHMENTS, MAX_TICKET_COMMENT_LENGTH } from "#/lib/ticket-attachment-files";
 import {
   addTicketComment as addComment,
@@ -43,7 +43,7 @@ const CommentSchema = z.object({
 });
 
 async function callerUserId() {
-  return (await requireAuthRole(...Object.values(ImplementerRole))).userId;
+  return (await requireAuthRole(...TICKET_ROLES)).userId;
 }
 
 async function respond<T>(

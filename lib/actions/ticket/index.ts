@@ -49,6 +49,7 @@ import {
   ROLE_NAME_CONFIG,
   type TicketFilters,
   TicketReasonSchema,
+  TICKET_ROLES,
   type UserRoleNameMap,
 } from "./types";
 
@@ -142,9 +143,7 @@ export async function getTicketAssignees(): Promise<ActionResponse<TicketAssigne
 
 export async function getAllTickets(filters: TicketFilters): Promise<ActionResponse<FullTicket[]>> {
   try {
-    const { userId: callerUserId, implementerId } = await requireAuthRole(
-      ...Object.values(ImplementerRole),
-    );
+    const { userId: callerUserId, implementerId } = await requireAuthRole(...TICKET_ROLES);
 
     const tickets = await fetchTicketsForUser(callerUserId, implementerId, filters);
 
@@ -659,7 +658,7 @@ export async function getTicketDetails(ticketId: string): Promise<ActionResponse
       role,
       implementerId,
       identifier,
-    } = await requireAuthRole(...Object.values(ImplementerRole));
+    } = await requireAuthRole(...TICKET_ROLES);
 
     const [ticketRow] = await selectTickets()
       .where(and(eq(tickets.id, ticketId), canViewTicket(callerUserId)))
