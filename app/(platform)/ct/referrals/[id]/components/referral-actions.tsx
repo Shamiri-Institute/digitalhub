@@ -324,6 +324,16 @@ const AppointmentFormSchema = z.object({
 });
 type AppointmentForm = z.infer<typeof AppointmentFormSchema>;
 
+const APPOINTMENT_ACTIONS: Partial<Record<TeacherReferralStatus, string>> = {
+  APPOINTMENT_SET: "Change the appointment",
+  DID_NOT_ATTEND: "Rebook the appointment",
+  SEEN: "Book the next visit",
+  IN_CARE: "Book the next visit",
+  REFERRED_ONWARD: "Book the next visit",
+};
+const appointmentAction = (status: TeacherReferralStatus) =>
+  APPOINTMENT_ACTIONS[status] ?? "Record the appointment";
+
 const LEAD_DAYS: Record<ReferralUrgency, number> = {
   EMERGENCY: 0,
   URGENT: 1,
@@ -343,7 +353,6 @@ function AppointmentFormContent({ referral, onDone }: { referral: Referral; onDo
         "SHA number or birth certificate, school ID and the referral slip",
     },
   });
-  const rebook = referral.status === "DID_NOT_ATTEND";
 
   return (
     <Form {...form}>
@@ -363,9 +372,7 @@ function AppointmentFormContent({ referral, onDone }: { referral: Referral; onDo
         )}
       >
         <DialogHeader>
-          <DialogTitle className="text-xl">
-            {rebook ? "Rebook the appointment" : "Record the appointment"}
-          </DialogTitle>
+          <DialogTitle className="text-xl">{appointmentAction(referral.status)}</DialogTitle>
         </DialogHeader>
         <FormField
           control={form.control}
@@ -567,12 +574,7 @@ export function ReferralActions({
   if (can(status, "APPOINTMENT_SET") && referral.facilityId) {
     buttons.push({
       key: "appointment",
-      label:
-        status === "DID_NOT_ATTEND"
-          ? "Rebook the appointment"
-          : status === "APPOINTMENT_SET"
-            ? "Change the appointment"
-            : "Record the appointment",
+      label: appointmentAction(status),
       primary: status === "FACILITY_ASSIGNED" || status === "DID_NOT_ATTEND",
       onClick: () => setOpen("appointment"),
     });

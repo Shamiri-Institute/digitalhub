@@ -192,6 +192,7 @@ test("the clinical team works a referral from new to care completed", async ({
   await stage.getByLabel("Seen: first visit done").check();
   await stage.getByRole("button", { name: "Save stage" }).click();
   await expect(stage).toBeHidden();
+  await expect(page.getByRole("button", { name: "Book the next visit" })).toBeVisible();
 
   await page.getByRole("button", { name: "Update the stage" }).click();
   stage = dialog(page, "Update the stage");
