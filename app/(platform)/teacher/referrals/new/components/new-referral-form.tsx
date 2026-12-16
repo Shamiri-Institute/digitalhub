@@ -218,7 +218,7 @@ export function NewReferralForm({
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   // A recorded emergency keeps its steps and numbers on screen: the teacher may still have to phone.
-  const [emergencyRecorded, setEmergencyRecorded] = useState(false);
+  const [emergencyRecorded, setEmergencyRecorded] = useState<string | null>(null);
   const form = useForm<NewReferral>({
     resolver: zodResolver(NewReferralSchema),
     defaultValues: {
@@ -316,14 +316,14 @@ export function NewReferralForm({
         }
         toast({ description: response.message });
         if (values.urgency === "EMERGENCY") {
-          setEmergencyRecorded(true);
+          setEmergencyRecorded(response.data.id);
           window.scrollTo({ top: 0, behavior: "smooth" });
           return;
         }
         router.push(
           response.data.status === "SELF_NAVIGATING"
             ? `/teacher/referrals/${response.data.id}/slip`
-            : "/teacher/referrals",
+            : `/teacher/referrals/${response.data.id}`,
         );
       }),
     );
@@ -348,8 +348,11 @@ export function NewReferralForm({
     return (
       <div className="flex max-w-2xl flex-col gap-6">
         <EmergencySteps numbers={emergencyNumbers} recorded />
-        <Link href="/teacher/referrals" className={buttonVariants({ variant: "outline" })}>
-          Go to My referrals
+        <Link
+          href={`/teacher/referrals/${emergencyRecorded}`}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          Open the referral
         </Link>
       </div>
     );

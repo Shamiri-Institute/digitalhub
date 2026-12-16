@@ -113,7 +113,7 @@ export function isCalendarDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && isValid(parseISO(value));
 }
 
-const kenyaDate = (date: Date) => formatInTimeZone(date, SCHOOL_TIME_ZONE, "yyyy-MM-dd");
+export const kenyaDate = (date: Date) => formatInTimeZone(date, SCHOOL_TIME_ZONE, "yyyy-MM-dd");
 const dateOnly = z.string().refine(isCalendarDate, { error: "Choose a date.", abort: true });
 // Accepts null too: the form submits the parsed values, and the server parses them again.
 const optionalText = z

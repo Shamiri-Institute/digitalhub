@@ -9,7 +9,7 @@ import { REFERRAL_SERVICE_LABELS } from "#/db/enums";
 import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
 import { cn } from "#/lib/utils";
 import type { QueueReferral } from "../queries";
-import { StatusBadge, UrgencyBadge } from "./badges";
+import { StatusBadge, UrgencyBadge } from "#/components/referrals/badges";
 
 export type QueueRow = QueueReferral & { overdue: boolean; teacherUpdate: boolean };
 

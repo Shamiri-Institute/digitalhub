@@ -2,8 +2,15 @@ import Link from "next/link";
 
 import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-number";
 import { ViewerTimeZoneCookie } from "#/components/common/viewer-time-zone";
+import { StatusBadge, UrgencyBadge } from "#/components/referrals/badges";
+import {
+  type Detail,
+  Details,
+  Section,
+  SignList,
+  Timeline,
+} from "#/components/referrals/detail-parts";
 import { Alert } from "#/components/ui/alert";
-import { Badge } from "#/components/ui/badge";
 import {
   FACILITY_SERVICE_LABELS,
   PARENT_CONSENT_LABELS,
@@ -13,46 +20,13 @@ import {
   SHA_STATUS_LABELS,
 } from "#/db/enums";
 import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
-import { REFERRAL_SIGN_GROUPS, URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
+import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { isOverdue } from "#/lib/teacher-referrals/queue";
 import { describeEvent } from "#/lib/teacher-referrals/timeline";
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
-import { StatusBadge, UrgencyBadge } from "../components/badges";
 import { fetchReferral } from "../queries";
 import { CoordinationNoteForm } from "./components/coordination-note-form";
 import { ReferralActions } from "./components/referral-actions";
-
-const SIGN_LABELS = new Map(
-  REFERRAL_SIGN_GROUPS.flatMap((group) =>
-    Object.entries(group.signs).map(([code, label]) => [code, { label, danger: group.danger }]),
-  ),
-);
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="border-b border-grey-border pb-2 text-base font-semibold text-shamiri-black">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-type Detail = { term: string; value: React.ReactNode };
-
-function Details({ items }: { items: Detail[] }) {
-  return (
-    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
-      {items.map(({ term, value }) => (
-        <div key={term} className="contents">
-          <dt className="text-shamiri-text-dark-grey">{term}</dt>
-          <dd className="text-shamiri-black">{value ?? "Not recorded"}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 export default async function ReferralPage(props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;
@@ -60,10 +34,7 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
   const { referral: r, student, facilities } = detail;
   const at = (date: Date | null) => (date && timeZone ? formatDateTimeIn(date, timeZone) : null);
   const day = (date: Date | null) => (date && timeZone ? formatDateIn(date, timeZone) : null);
-  const overdue = isOverdue(
-    { ...r, lastTeacherUpdateAt: null, lastClinicalTeamAt: null },
-    new Date(),
-  );
+  const overdue = isOverdue(r, new Date());
   const notes = detail.timeline.filter((e) => e.type === "NOTE_ADDED");
   const timeline = detail.timeline.filter((e) => e.type !== "NOTE_ADDED");
   const hubFacilities = facilities.filter((f) => f.hubId === detail.hub.id);
@@ -237,23 +208,7 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
           </Section>
 
           <Section title="What the teacher noticed">
-            {r.signs.length > 0 && (
-              <ul className="flex flex-wrap gap-1.5">
-                {r.signs.map((code) => {
-                  const sign = SIGN_LABELS.get(code);
-                  return (
-                    <li key={code}>
-                      <Badge
-                        variant={sign?.danger ? "destructive" : "outline-solid"}
-                        className="text-xs font-medium"
-                      >
-                        {sign?.label ?? code}
-                      </Badge>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <SignList signs={r.signs} />
             {r.concernNote && (
               <p className="rounded-lg bg-grey-bg p-3 text-sm whitespace-pre-line">
                 {r.concernNote}
@@ -279,20 +234,7 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
           )}
 
           <Section title="Timeline">
-            <ol className="flex flex-col">
-              {timeline.map((e) => (
-                <li
-                  key={e.id}
-                  className="flex flex-col gap-0.5 border-l border-grey-border py-2 pl-4 text-sm"
-                >
-                  <span className="text-shamiri-black">{describeEvent(e, formatIso)}</span>
-                  <span className="text-xs text-shamiri-text-grey">
-                    {e.actorName ?? "Unknown"}
-                    {timeZone && ` · ${at(e.occurredAt)}`}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <Timeline events={timeline} formatDateTime={at} />
           </Section>
         </div>
 

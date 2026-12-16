@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { ViewerTimeZoneCookie } from "#/components/common/viewer-time-zone";
+import { LinkTabs } from "#/components/referrals/link-tabs";
+import { StatCards } from "#/components/referrals/stat-cards";
 import { Alert } from "#/components/ui/alert";
 import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
@@ -16,7 +18,6 @@ import {
   queueTab,
   updatedByTeacher,
 } from "#/lib/teacher-referrals/queue";
-import { cn } from "#/lib/utils";
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
 import { QueueFilters } from "./components/queue-filters";
 import { QueueTable } from "./components/queue-table";
@@ -72,7 +73,7 @@ export default async function ReferralsPage(props: { searchParams: Promise<Searc
   const stats = [
     { label: "New", value: counts.new },
     { label: "Emergency or urgent, not yet seen", value: counts.emergencyOrUrgent },
-    { label: "Past the deadline", value: counts.overdue, alarm: counts.overdue > 0 },
+    { label: "Past the deadline", value: counts.overdue, alarm: true },
     { label: "Appointments in the next 7 days", value: counts.appointmentsThisWeek },
   ];
 
@@ -101,46 +102,19 @@ export default async function ReferralsPage(props: { searchParams: Promise<Searc
             </ul>
           </Alert>
         )}
-        <dl className="grid grid-cols-2 divide-grey-border overflow-hidden rounded-xl border border-grey-border bg-white lg:grid-cols-4 lg:divide-x">
-          {stats.map((stat) => (
-            <div key={stat.label} className="flex flex-col gap-1 p-4">
-              <dt className="text-sm text-shamiri-text-dark-grey">{stat.label}</dt>
-              <dd
-                className={cn(
-                  "text-2xl font-semibold tabular-nums text-shamiri-black",
-                  stat.alarm && "text-shamiri-light-red",
-                )}
-              >
-                {stat.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <StatCards stats={stats} />
         <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-          <nav
-            aria-label="Referral stages"
-            className="flex overflow-x-auto rounded-md border bg-background-secondary p-1 text-shamiri-text-dark-grey"
-          >
-            {(Object.keys(QUEUE_TABS) as QueueTab[]).map((key) => {
-              const count = filtered.filter((r) => inTab(key, r.status)).length;
-              return (
-                <Link
-                  key={key}
-                  href={tabHref(key)}
-                  aria-current={key === tab ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-2 rounded px-3 py-1.5 text-sm text-nowrap transition-colors hover:text-shamiri-black",
-                    key === tab && "border bg-white text-shamiri-black shadow-sm",
-                  )}
-                >
-                  {QUEUE_TABS[key].label}
-                  {key !== "all" && (
-                    <span className="text-xs tabular-nums text-shamiri-text-grey">{count}</span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
+          <LinkTabs
+            label="Referral stages"
+            current={tab}
+            tabs={(Object.keys(QUEUE_TABS) as QueueTab[]).map((key) => ({
+              key,
+              label: QUEUE_TABS[key].label,
+              href: tabHref(key),
+              count:
+                key === "all" ? undefined : filtered.filter((r) => inTab(key, r.status)).length,
+            }))}
+          />
           <QueueFilters hubs={hubs} schools={schools} />
         </div>
         <QueueTable rows={rows} timeZone={timeZone} />

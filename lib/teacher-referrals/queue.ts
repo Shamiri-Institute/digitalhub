@@ -28,7 +28,7 @@ export function inTab(tab: QueueTab, status: Status) {
   return statuses === null || (statuses as Status[]).includes(status);
 }
 
-const URGENCY_RANK: Record<ReferralUrgency, number> = {
+export const URGENCY_RANK: Record<ReferralUrgency, number> = {
   EMERGENCY: 0,
   URGENT: 1,
   PRIORITY: 2,
@@ -53,11 +53,14 @@ export function byUrgencyThenDeadline(a: QueueFacts, b: QueueFacts) {
   );
 }
 
-export const notYetSeen = (r: QueueFacts) => r.firstSeenAt === null && r.status !== "CLOSED";
+type DeadlineFacts = Pick<QueueFacts, "status" | "firstSeenAt" | "dueAt">;
+
+export const notYetSeen = (r: Pick<QueueFacts, "status" | "firstSeenAt">) =>
+  r.firstSeenAt === null && r.status !== "CLOSED";
 
 // The deadline is for the first visit, and its clock stops while the school is asked for
 // information.
-export const isOverdue = (r: QueueFacts, now: Date) =>
+export const isOverdue = (r: DeadlineFacts, now: Date) =>
   notYetSeen(r) && r.status !== "INFO_NEEDED" && r.dueAt !== null && r.dueAt < now;
 
 export const isOpenEmergency = (r: QueueFacts) => r.urgency === "EMERGENCY" && notYetSeen(r);
