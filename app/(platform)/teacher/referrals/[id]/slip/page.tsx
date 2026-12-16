@@ -34,18 +34,31 @@ export default async function ReferralSlipPage({ params }: { params: Promise<{ i
       <div className="print:hidden">
         <PageHeading title="Referral details for the student" />
       </div>
-      <div className="flex flex-col gap-4 rounded-lg border p-6">
-        <p className="text-lg font-semibold">
-          Service: {REFERRAL_SERVICE_LABELS[referral.service]}
-        </p>
+      <article className="flex flex-col gap-6 rounded-xl border border-grey-border bg-white p-6 print:border-0 print:p-0">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-grey-border pb-4">
+          <h2 className="text-xl font-semibold text-shamiri-black">
+            Service: {REFERRAL_SERVICE_LABELS[referral.service]}
+          </h2>
+          <p className="text-sm tabular-nums text-shamiri-text-dark-grey">
+            Reference: {referral.reference}
+          </p>
+        </div>
         {facilities.length > 0 ? (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col divide-y divide-grey-border">
             {facilities.map((f) => (
-              <li key={f.id}>
-                <p className="font-semibold">{f.name}</p>
-                {[f.address, f.hours].filter(Boolean).join(" · ")}
-                <p>
-                  {f.mentalHealthContactName}: {RenderParsedPhoneNumber(f.mentalHealthContactPhone)}
+              <li key={f.id} className="flex flex-col gap-0.5 py-3 first:pt-0 last:pb-0">
+                <p className="font-semibold text-shamiri-black">{f.name}</p>
+                <p className="text-sm text-shamiri-text-dark-grey">
+                  {[f.address, f.hours].filter(Boolean).join(" · ")}
+                </p>
+                <p className="text-sm">
+                  {f.mentalHealthContactName}:{" "}
+                  <a
+                    href={`tel:${f.mentalHealthContactPhone.replace(/\s/g, "")}`}
+                    className="tabular-nums underline underline-offset-2"
+                  >
+                    {RenderParsedPhoneNumber(f.mentalHealthContactPhone)}
+                  </a>
                 </p>
               </li>
             ))}
@@ -53,17 +66,14 @@ export default async function ReferralSlipPage({ params }: { params: Promise<{ i
         ) : (
           <p>Ask your G&amp;C teacher which facility to go to.</p>
         )}
-        <p>
+        <p className="rounded-lg bg-grey-bg p-3 text-sm print:border print:border-grey-border">
           <span className="font-semibold">What to bring:</span> SHA details or ID or birth
           certificate, and this slip.
         </p>
-        <p>
-          <span className="font-semibold">Reference:</span> {referral.reference}
-        </p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-shamiri-text-grey">
           You can come back to your G&amp;C teacher at any time for help with the visit.
         </p>
-      </div>
+      </article>
       <div className="flex gap-3 print:hidden">
         <PrintButton />
         <Link href="/teacher/referrals" className={buttonVariants({ variant: "outline" })}>
