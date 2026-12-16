@@ -63,6 +63,11 @@ import {
   supervisorAttendance,
   supervisorComplaints,
   teacher,
+  teacherReferral,
+  teacherReferralBrief,
+  teacherReferralClinicalNote,
+  teacherReferralEvent,
+  teacherReferralFollowUp,
   ticketAttachments,
   ticketEvents,
   tickets,
@@ -1313,5 +1318,69 @@ export const fidelityRatingRelations = relations(fidelityRating, ({ one }) => ({
   transcription: one(transcription, {
     fields: [fidelityRating.transcriptionId],
     references: [transcription.id],
+  }),
+}));
+
+export const teacherReferralRelations = relations(teacherReferral, ({ one, many }) => ({
+  school: one(school, {
+    fields: [teacherReferral.schoolId],
+    references: [school.id],
+  }),
+  student: one(student, {
+    fields: [teacherReferral.studentId],
+    references: [student.id],
+  }),
+  case: one(clinicalScreeningInfo, {
+    fields: [teacherReferral.caseId],
+    references: [clinicalScreeningInfo.id],
+  }),
+  clinicalLead: one(clinicalLead, {
+    fields: [teacherReferral.clinicalLeadId],
+    references: [clinicalLead.id],
+  }),
+  facility: one(referralFacility, {
+    fields: [teacherReferral.facilityId],
+    references: [referralFacility.id],
+  }),
+  brief: one(teacherReferralBrief),
+  clinicalNote: one(teacherReferralClinicalNote),
+  events: many(teacherReferralEvent, { relationName: "TeacherReferralEvent_referral" }),
+  followUps: many(teacherReferralFollowUp, { relationName: "TeacherReferralFollowUp_referral" }),
+}));
+
+export const teacherReferralBriefRelations = relations(teacherReferralBrief, ({ one }) => ({
+  referral: one(teacherReferral, {
+    fields: [teacherReferralBrief.referralId],
+    references: [teacherReferral.id],
+  }),
+}));
+
+export const teacherReferralClinicalNoteRelations = relations(
+  teacherReferralClinicalNote,
+  ({ one }) => ({
+    referral: one(teacherReferral, {
+      fields: [teacherReferralClinicalNote.referralId],
+      references: [teacherReferral.id],
+    }),
+  }),
+);
+
+export const teacherReferralEventRelations = relations(teacherReferralEvent, ({ one }) => ({
+  referral: one(teacherReferral, {
+    fields: [teacherReferralEvent.referralId],
+    references: [teacherReferral.id],
+    relationName: "TeacherReferralEvent_referral",
+  }),
+}));
+
+export const teacherReferralFollowUpRelations = relations(teacherReferralFollowUp, ({ one }) => ({
+  referral: one(teacherReferral, {
+    fields: [teacherReferralFollowUp.referralId],
+    references: [teacherReferral.id],
+    relationName: "TeacherReferralFollowUp_referral",
+  }),
+  loggedByTeacher: one(teacher, {
+    fields: [teacherReferralFollowUp.loggedByTeacherId],
+    references: [teacher.id],
   }),
 }));

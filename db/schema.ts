@@ -16,6 +16,7 @@ import {
   foreignKey,
   index,
   integer,
+  interval,
   pgEnum,
   pgSequence,
   pgTable,
@@ -39,12 +40,20 @@ import {
   FollowUpPlanOptions,
   GroupType,
   ImplementerRole,
+  ParentConsent,
   QuestionnaireType,
+  ReferralClosureOutcome,
+  ReferralEventAudience,
+  ReferralFollowUpType,
+  ReferralService,
+  ReferralUrgency,
   RecordingProcessingStatus,
   RiskNotCompletedReason,
   RiskScreenOutcome,
   SCAN_REJECTIONS_NAMING_A_PAGE,
+  SchoolAttendance,
   SessionStatus,
+  ShaStatus,
   SupervisorHandoffStatus,
   SupportType,
   SurveyAnswerReadStatus,
@@ -60,6 +69,9 @@ import {
   SurveyUploadStatus,
   SurveyVersionPrefill,
   SurveyVersionStatus,
+  TeacherReferralEventType,
+  TeacherReferralOrigin,
+  TeacherReferralStatus,
   TicketCategory,
   TicketEventKind,
   TicketPriorityLevel,
@@ -171,6 +183,35 @@ export const surveyScanRejectionEnum = pgEnum(
 );
 export const facilityOwnershipEnum = pgEnum("facility_ownership", enumValues(FacilityOwnership));
 export const facilityServiceEnum = pgEnum("facility_service", enumValues(FacilityService));
+export const teacherReferralStatusEnum = pgEnum(
+  "teacher_referral_status",
+  enumValues(TeacherReferralStatus),
+);
+export const teacherReferralOriginEnum = pgEnum(
+  "teacher_referral_origin",
+  enumValues(TeacherReferralOrigin),
+);
+export const referralUrgencyEnum = pgEnum("referral_urgency", enumValues(ReferralUrgency));
+export const referralServiceEnum = pgEnum("referral_service", enumValues(ReferralService));
+export const parentConsentEnum = pgEnum("parent_consent", enumValues(ParentConsent));
+export const shaStatusEnum = pgEnum("sha_status", enumValues(ShaStatus));
+export const referralClosureOutcomeEnum = pgEnum(
+  "referral_closure_outcome",
+  enumValues(ReferralClosureOutcome),
+);
+export const teacherReferralEventTypeEnum = pgEnum(
+  "teacher_referral_event_type",
+  enumValues(TeacherReferralEventType),
+);
+export const referralEventAudienceEnum = pgEnum(
+  "referral_event_audience",
+  enumValues(ReferralEventAudience),
+);
+export const referralFollowUpTypeEnum = pgEnum(
+  "referral_follow_up_type",
+  enumValues(ReferralFollowUpType),
+);
+export const schoolAttendanceEnum = pgEnum("school_attendance", enumValues(SchoolAttendance));
 
 export const verification = pgTable(
   "verifications",
@@ -1618,6 +1659,7 @@ export const clinicalScreeningInfo = pgTable(
   },
   (table) => [
     index("clinical_screening_info_student_id_idx").on(table.studentId),
+    unique("clinical_screening_info_id_student_id_key").on(table.id, table.studentId),
     foreignKey({
       columns: [table.studentId],
       foreignColumns: [student.id],
@@ -2904,6 +2946,317 @@ export const referralFacility = pgTable(
     check(
       "referral_facilities_emergency_phone_check",
       sql`NOT ${table.handlesEmergencies} OR ${table.emergencyPhone} IS NOT NULL`,
+    ),
+  ],
+);
+
+const CLINICAL_TEAM_STATUSES = sql.raw(
+  "'SUBMITTED', 'INFO_NEEDED', 'ACCEPTED', 'FACILITY_ASSIGNED', 'APPOINTMENT_SET', 'DID_NOT_ATTEND', 'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED'",
+);
+const FACILITY_STATUSES = sql.raw(
+  "'FACILITY_ASSIGNED', 'APPOINTMENT_SET', 'DID_NOT_ATTEND', 'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED'",
+);
+const SEEN_STATUSES = sql.raw("'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED'");
+
+export const teacherReferralReference = pgSequence("teacher_referral_reference_seq");
+
+// The row holds the current state only; who did what and when is in teacher_referral_events. Hub,
+// project and implementer are read through the school.
+export const teacherReferral = pgTable(
+  "teacher_referrals",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("tref")),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+    // At least five digits (SHR-00042), and more past SHR-99999. lpad would cut a longer number, so
+    // the pattern keeps the last five digits or more, dropping only the padding zeros not needed.
+    reference: text()
+      .default(
+        sql`('SHR-' || substring('0000' || nextval('teacher_referral_reference_seq') from '0*([0-9]{5,})$'))`,
+      )
+      .notNull(),
+    origin: teacherReferralOriginEnum().notNull(),
+    enteredFromPaper: boolean("entered_from_paper").default(false).notNull(),
+    schoolId: varchar("school_id", { length: 255 }).notNull(),
+    studentId: varchar("student_id", { length: 255 }).notNull(),
+    boarding: boolean(),
+    guardianContact: text("guardian_contact"),
+    caseId: text("case_id"),
+    clinicalLeadId: text("clinical_lead_id"),
+    urgency: referralUrgencyEnum().notNull(),
+    service: referralServiceEnum().notNull(),
+    signs: text()
+      .array()
+      .default(sql`'{}'`)
+      .notNull(),
+    concernNote: text("concern_note"),
+    askedAboutSuicide: boolean("asked_about_suicide"),
+    abuseConcern: boolean("abuse_concern"),
+    reportedToPrincipal: boolean("reported_to_principal"),
+    parentMayHarm: boolean("parent_may_harm"),
+    sexualAssault72h: boolean("sexual_assault_72h"),
+    principalApproved: boolean("principal_approved"),
+    studentAssent: boolean("student_assent"),
+    parentConsent: parentConsentEnum("parent_consent"),
+    consentWitness: text("consent_witness"),
+    shaStatus: shaStatusEnum("sha_status"),
+    escort: text(),
+    followUpDate: date("follow_up_date", { mode: "date" }),
+    status: teacherReferralStatusEnum().notNull(),
+    facilityId: text("facility_id"),
+    facilityHow: text("facility_how"),
+    facilityContactPerson: text("facility_contact_person"),
+    appointmentAt: timestamp("appointment_at", { withTimezone: true, mode: "date" }),
+    appointmentWith: text("appointment_with"),
+    appointmentBring: text("appointment_bring"),
+    referredOnwardTo: text("referred_onward_to"),
+    infoRequest: text("info_request"),
+    feedbackNextStep: text("feedback_next_step"),
+    feedbackSchoolSupport: text("feedback_school_support"),
+    closureOutcome: referralClosureOutcomeEnum("closure_outcome"),
+    selfNavReason: text("self_nav_reason"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "date" }),
+    // The clock stops while the referral waits on the teacher. When the teacher answers, the time
+    // since info_requested_at is added to paused_for and info_requested_at is cleared.
+    infoRequestedAt: timestamp("info_requested_at", { withTimezone: true, mode: "date" }),
+    pausedFor: interval("paused_for")
+      .default(sql`'0'`)
+      .notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true, mode: "date" }),
+    closedAt: timestamp("closed_at", { withTimezone: true, mode: "date" }),
+    // Overdue is "status NOT IN ('INFO_NEEDED', 'CLOSED') AND first_seen_at IS NULL AND due_at <
+    // now()", a query condition. The sum is done in UTC because Postgres refuses timestamptz +
+    // interval in a generated column (it is not immutable); UTC has no daylight saving, so the
+    // result is exact.
+    dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }).generatedAlwaysAs(
+      sql`((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END + paused_for) AT TIME ZONE 'UTC'`,
+    ),
+  },
+  (table) => [
+    uniqueIndex("teacher_referrals_reference_key").on(table.reference),
+    index("teacher_referrals_school_id_status_idx").on(table.schoolId, table.status),
+    index("teacher_referrals_status_due_at_idx").on(table.status, table.dueAt),
+    foreignKey({
+      columns: [table.schoolId],
+      foreignColumns: [school.id],
+      name: "teacher_referrals_school_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    // A trigger refuses a referral for a student of another school, and a move of a student with an
+    // open referral to another school. A closed referral keeps the school it was made at.
+    index("teacher_referrals_student_id_school_id_idx").on(table.studentId, table.schoolId),
+    foreignKey({
+      columns: [table.studentId],
+      foreignColumns: [student.id],
+      name: "teacher_referrals_student_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    // The case is the same student's. Also serves the Referral tag lookup on a case.
+    index("teacher_referrals_case_id_student_id_idx").on(table.caseId, table.studentId),
+    foreignKey({
+      columns: [table.caseId, table.studentId],
+      foreignColumns: [clinicalScreeningInfo.id, clinicalScreeningInfo.studentId],
+      name: "teacher_referrals_case_id_student_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    uniqueIndex("teacher_referrals_case_id_open_key")
+      .on(table.caseId)
+      .where(sql`${table.status} <> 'CLOSED'`),
+    index("teacher_referrals_clinical_lead_id_idx").on(table.clinicalLeadId),
+    foreignKey({
+      columns: [table.clinicalLeadId],
+      foreignColumns: [clinicalLead.id],
+      name: "teacher_referrals_clinical_lead_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    index("teacher_referrals_facility_id_idx").on(table.facilityId),
+    foreignKey({
+      columns: [table.facilityId],
+      foreignColumns: [referralFacility.id],
+      name: "teacher_referrals_facility_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    check(
+      "teacher_referrals_brief_origin_check",
+      sql`${table.origin} <> 'CLINICAL_LEAD' OR (${table.caseId} IS NOT NULL AND ${table.clinicalLeadId} IS NOT NULL)`,
+    ),
+    check(
+      "teacher_referrals_consent_witness_check",
+      sql`${table.parentConsent} <> 'PHONE_WITNESSED' OR ${table.consentWitness} IS NOT NULL`,
+    ),
+    check(
+      "teacher_referrals_submitted_at_check",
+      sql`${table.status} NOT IN (${CLINICAL_TEAM_STATUSES}) OR ${table.submittedAt} IS NOT NULL`,
+    ),
+    check(
+      "teacher_referrals_facility_id_check",
+      sql`${table.status} NOT IN (${FACILITY_STATUSES}) OR ${table.facilityId} IS NOT NULL`,
+    ),
+    check(
+      "teacher_referrals_appointment_at_check",
+      sql`${table.status} <> 'APPOINTMENT_SET' OR ${table.appointmentAt} IS NOT NULL`,
+    ),
+    check(
+      "teacher_referrals_first_seen_at_check",
+      sql`${table.status} NOT IN (${SEEN_STATUSES}) OR ${table.firstSeenAt} IS NOT NULL`,
+    ),
+    check(
+      "teacher_referrals_info_requested_at_check",
+      sql`(${table.status} = 'INFO_NEEDED') = (${table.infoRequestedAt} IS NOT NULL)`,
+    ),
+    check("teacher_referrals_paused_for_check", sql`${table.pausedFor} >= interval '0'`),
+    check(
+      "teacher_referrals_closed_at_check",
+      sql`(${table.status} = 'CLOSED') = (${table.closedAt} IS NOT NULL)`,
+    ),
+    check(
+      "teacher_referrals_closure_outcome_check",
+      sql`${table.status} <> 'CLOSED' OR ${table.closureOutcome} IS NOT NULL`,
+    ),
+  ],
+);
+
+// Written by a clinical lead when they escalate a case, for the teacher to read. Rows are never
+// updated.
+export const teacherReferralBrief = pgTable(
+  "teacher_referral_briefs",
+  {
+    referralId: text("referral_id").primaryKey().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    parentScript: text("parent_script"),
+    studentScript: text("student_script"),
+    warningSigns: text("warning_signs"),
+    doNotDisclose: text("do_not_disclose"),
+    practicalNotes: text("practical_notes"),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.referralId],
+      foreignColumns: [teacherReferral.id],
+      name: "teacher_referral_briefs_referral_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
+// The clinical lead's note on an escalated case, for the clinical team only. Not on the brief, so a
+// teacher's query that loads the brief cannot return it. Rows are never updated.
+export const teacherReferralClinicalNote = pgTable(
+  "teacher_referral_clinical_notes",
+  {
+    referralId: text("referral_id").primaryKey().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    note: text().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.referralId],
+      foreignColumns: [teacherReferral.id],
+      name: "teacher_referral_clinical_notes_referral_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
+// The referral's timeline. Rows are never updated.
+export const teacherReferralEvent = pgTable(
+  "teacher_referral_events",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("trev")),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    // When the step happened: backdated only for referrals entered from paper.
+    occurredAt: timestamp("occurred_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    referralId: text("referral_id").notNull(),
+    actorRole: implementerRoleEnum("actor_role").notNull(),
+    actorId: text("actor_id").notNull(),
+    type: teacherReferralEventTypeEnum().notNull(),
+    audience: referralEventAudienceEnum().notNull(),
+    fromStatus: teacherReferralStatusEnum("from_status"),
+    toStatus: teacherReferralStatusEnum("to_status"),
+    payload: jsonb().$type<JsonValue>(),
+  },
+  (table) => [
+    index("teacher_referral_events_referral_id_occurred_at_idx").on(
+      table.referralId,
+      table.occurredAt,
+    ),
+    foreignKey({
+      columns: [table.referralId],
+      foreignColumns: [teacherReferral.id],
+      name: "teacher_referral_events_referral_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
+export const teacherReferralFollowUp = pgTable(
+  "teacher_referral_follow_ups",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("trfu")),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    referralId: text("referral_id").notNull(),
+    loggedByTeacherId: text("logged_by_teacher_id").notNull(),
+    type: referralFollowUpTypeEnum().notNull(),
+    followUpDate: date("follow_up_date", { mode: "date" }).notNull(),
+    stillInCare: boolean("still_in_care"),
+    seenAtFacility: boolean("seen_at_facility"),
+    schoolAttendance: schoolAttendanceEnum("school_attendance"),
+    studentRating: smallint("student_rating"),
+    note: text(),
+    concernRaised: boolean("concern_raised").default(false).notNull(),
+  },
+  (table) => [
+    index("teacher_referral_follow_ups_referral_id_idx").on(table.referralId),
+    foreignKey({
+      columns: [table.referralId],
+      foreignColumns: [teacherReferral.id],
+      name: "teacher_referral_follow_ups_referral_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    index("teacher_referral_follow_ups_logged_by_teacher_id_idx").on(table.loggedByTeacherId),
+    foreignKey({
+      columns: [table.loggedByTeacherId],
+      foreignColumns: [teacher.id],
+      name: "teacher_referral_follow_ups_logged_by_teacher_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    check(
+      "teacher_referral_follow_ups_student_rating_check",
+      sql`${table.studentRating} BETWEEN 1 AND 5`,
     ),
   ],
 );

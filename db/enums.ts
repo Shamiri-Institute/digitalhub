@@ -489,3 +489,120 @@ export const FACILITY_SERVICE_LABELS: Record<FacilityService, string> = {
   GBV_POST_RAPE_CARE: "GBV and post-rape care",
   SUBSTANCE_USE: "Substance use",
 };
+
+export const TeacherReferralStatus = {
+  BRIEF_SENT: "BRIEF_SENT",
+  CONSENT_PENDING: "CONSENT_PENDING",
+  SELF_NAVIGATING: "SELF_NAVIGATING",
+  SUBMITTED: "SUBMITTED",
+  INFO_NEEDED: "INFO_NEEDED",
+  ACCEPTED: "ACCEPTED",
+  FACILITY_ASSIGNED: "FACILITY_ASSIGNED",
+  APPOINTMENT_SET: "APPOINTMENT_SET",
+  DID_NOT_ATTEND: "DID_NOT_ATTEND",
+  SEEN: "SEEN",
+  IN_CARE: "IN_CARE",
+  REFERRED_ONWARD: "REFERRED_ONWARD",
+  CARE_COMPLETED: "CARE_COMPLETED",
+  CLOSED: "CLOSED",
+} as const;
+export type TeacherReferralStatus =
+  (typeof TeacherReferralStatus)[keyof typeof TeacherReferralStatus];
+
+export const TeacherReferralOrigin = {
+  TEACHER: "TEACHER",
+  CLINICAL_LEAD: "CLINICAL_LEAD",
+} as const;
+export type TeacherReferralOrigin =
+  (typeof TeacherReferralOrigin)[keyof typeof TeacherReferralOrigin];
+
+export const ReferralUrgency = {
+  EMERGENCY: "EMERGENCY",
+  URGENT: "URGENT",
+  PRIORITY: "PRIORITY",
+  ROUTINE: "ROUTINE",
+} as const;
+export type ReferralUrgency = (typeof ReferralUrgency)[keyof typeof ReferralUrgency];
+
+export const ReferralService = {
+  COUNSELLING: "COUNSELLING",
+  PSYCHIATRY_REVIEW: "PSYCHIATRY_REVIEW",
+  ADOLESCENT_CLINIC: "ADOLESCENT_CLINIC",
+  GBV_POST_RAPE_CARE: "GBV_POST_RAPE_CARE",
+  SUBSTANCE_USE: "SUBSTANCE_USE",
+  NOT_SURE: "NOT_SURE",
+} as const;
+export type ReferralService = (typeof ReferralService)[keyof typeof ReferralService];
+
+export const ParentConsent = {
+  WRITTEN: "WRITTEN",
+  PHONE_WITNESSED: "PHONE_WITNESSED",
+  NOT_YET: "NOT_YET",
+  PARENT_MAY_HARM: "PARENT_MAY_HARM",
+} as const;
+export type ParentConsent = (typeof ParentConsent)[keyof typeof ParentConsent];
+
+export const ShaStatus = {
+  REGISTERED: "REGISTERED",
+  NOT_REGISTERED: "NOT_REGISTERED",
+  UNKNOWN: "UNKNOWN",
+} as const;
+export type ShaStatus = (typeof ShaStatus)[keyof typeof ShaStatus];
+
+export const ReferralClosureOutcome = {
+  CARE_COMPLETED: "CARE_COMPLETED",
+  CONTINUING_CARE_PRIVATELY: "CONTINUING_CARE_PRIVATELY",
+  REFERRED_ONWARD_ATTENDING: "REFERRED_ONWARD_ATTENDING",
+  SEEN_SELF_NAVIGATING: "SEEN_SELF_NAVIGATING",
+  FAMILY_DECLINED: "FAMILY_DECLINED",
+  STUDENT_LEFT_SCHOOL: "STUDENT_LEFT_SCHOOL",
+} as const;
+export type ReferralClosureOutcome =
+  (typeof ReferralClosureOutcome)[keyof typeof ReferralClosureOutcome];
+
+export const TeacherReferralEventType = {
+  CREATED: "CREATED",
+  BRIEF_SENT: "BRIEF_SENT",
+  BRIEF_OPENED: "BRIEF_OPENED",
+  CONFIRMED: "CONFIRMED",
+  CONSENT_RECORDED: "CONSENT_RECORDED",
+  SUBMITTED: "SUBMITTED",
+  INFO_REQUESTED: "INFO_REQUESTED",
+  TEACHER_REPLIED: "TEACHER_REPLIED",
+  ACCEPTED: "ACCEPTED",
+  FACILITY_ASSIGNED: "FACILITY_ASSIGNED",
+  FACILITY_CHANGED: "FACILITY_CHANGED",
+  APPOINTMENT_SET: "APPOINTMENT_SET",
+  REBOOK_REQUESTED: "REBOOK_REQUESTED",
+  STAGE_UPDATED: "STAGE_UPDATED",
+  NOTE_ADDED: "NOTE_ADDED",
+  CONCERN_RAISED: "CONCERN_RAISED",
+  SUPPORT_REQUESTED: "SUPPORT_REQUESTED",
+  SELF_NAVIGATION: "SELF_NAVIGATION",
+  CLOSED: "CLOSED",
+} as const;
+export type TeacherReferralEventType =
+  (typeof TeacherReferralEventType)[keyof typeof TeacherReferralEventType];
+
+export const ReferralEventAudience = {
+  ALL: "ALL",
+  CLINICAL: "CLINICAL",
+} as const;
+export type ReferralEventAudience =
+  (typeof ReferralEventAudience)[keyof typeof ReferralEventAudience];
+
+export const ReferralFollowUpType = {
+  CHECK_IN: "CHECK_IN",
+  VISIT_DAY: "VISIT_DAY",
+  DAY_30: "DAY_30",
+  DAY_90: "DAY_90",
+  CLOSING: "CLOSING",
+} as const;
+export type ReferralFollowUpType = (typeof ReferralFollowUpType)[keyof typeof ReferralFollowUpType];
+
+export const SchoolAttendance = {
+  YES: "YES",
+  PARTLY: "PARTLY",
+  NO: "NO",
+} as const;
+export type SchoolAttendance = (typeof SchoolAttendance)[keyof typeof SchoolAttendance];

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
@@ -25,6 +25,7 @@ import {
   studentAttendance,
   studentGroupTransferTrail,
   studentReportingNotes,
+  teacherReferral,
 } from "#/db/schema";
 import { actionFailure, ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { fetchSessionAttendances } from "#/lib/actions/session/session";
@@ -671,6 +672,20 @@ export async function moveStudentToSchool(data: z.infer<typeof MoveStudentToScho
       }
       if (lockedGroup.archivedAt) {
         throw new ActionError(`Group ${group.groupName} is archived.`);
+      }
+      // The database refuses this too; checked here, after the student is locked, for a clear message.
+      // The message does not say why: a hub coordinator is not told that a student was referred.
+      const [openReferral] = await tx
+        .select({ id: teacherReferral.id })
+        .from(teacherReferral)
+        .where(
+          and(eq(teacherReferral.studentId, studentRow.id), ne(teacherReferral.status, "CLOSED")),
+        )
+        .limit(1);
+      if (openReferral) {
+        throw new ActionError(
+          `${studentRow.studentName} cannot move school right now. Contact the clinical team.`,
+        );
       }
 
       await tx.delete(studentAttendance).where(eq(studentAttendance.studentId, studentRow.id));
