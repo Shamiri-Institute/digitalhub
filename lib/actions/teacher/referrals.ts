@@ -104,7 +104,7 @@ export async function createReferral(
           shaStatus: referral.shaStatus,
           escort: referral.escort,
           followUpDate: new Date(referral.followUpDate),
-          selfNavReason: referral.selfNavigating ? referral.selfNavReason : null,
+          selfNavReason: referral.selfNavReason,
           status,
           submittedAt: status === TeacherReferralStatus.SUBMITTED ? at : null,
         })

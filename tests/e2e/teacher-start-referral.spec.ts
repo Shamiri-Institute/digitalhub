@@ -289,6 +289,48 @@ test("a danger sign makes the referral an emergency, sent without consent", asyn
   });
 });
 
+test("child protection keeps no hidden answers and is never left to the student", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const setup = await teacherWithSchool(undo);
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl("/teacher/referrals/new"));
+
+  await pickStudent(page, setup.students.brian.name);
+  const childProtection = page.getByLabel(/suspected or disclosed abuse/);
+  const routine = page.getByLabel(/Routine: Seen within 30 days/);
+  const ownWay = page.getByLabel(/prefers to go to a facility on their own/);
+  await childProtection.check();
+  await page.getByLabel("Sexual assault in the last 72 hours.").check();
+  await expect(page.getByLabel(/Emergency: Seen within the hour/)).toBeChecked();
+  await childProtection.uncheck();
+  await routine.check();
+  await page.getByLabel("Falling marks").check();
+  await expect(routine).toBeChecked();
+  await expect(ownWay).toBeVisible();
+
+  await page.getByLabel("Abuse happening now or afraid to go home").check();
+  await expect(childProtection).toBeChecked();
+  await expect(page.getByLabel(/Emergency: Seen within the hour/)).toBeChecked();
+  await expect(ownWay).toHaveCount(0);
+  await expect(page.getByLabel("Sexual assault in the last 72 hours.")).not.toBeChecked();
+  await page.getByLabel("Not yet, refused or unreachable").check();
+  await page.getByLabel("Unknown").check();
+  await page.getByRole("button", { name: "Record emergency referral" }).click();
+
+  await expect(page.getByText("Emergency referral recorded.").first()).toBeVisible();
+  expect(await referralOf(setup.students.brian.id)).toMatchObject({
+    status: "SUBMITTED",
+    urgency: "EMERGENCY",
+    signs: ["FALLING_MARKS", "UNSAFE_AT_HOME"],
+    abuseConcern: true,
+    sexualAssault72h: false,
+    reportedToPrincipal: false,
+  });
+});
+
 test("a referral without consent waits as consent pending, and keeps the paper form's date", async ({
   page,
   context,

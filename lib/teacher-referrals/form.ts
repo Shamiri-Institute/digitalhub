@@ -195,6 +195,15 @@ export const NewReferralSchema = z
         "An emergency cannot be left to the student. Send it to the clinical team.",
       );
     }
+    if (v.selfNavigating && v.abuseConcern && !emergency) {
+      issue(
+        "selfNavigating",
+        "A child protection case cannot be left to the student. Send it to the clinical team.",
+      );
+    }
+    if (v.signs.includes("UNSAFE_AT_HOME") && !v.abuseConcern) {
+      issue("abuseConcern", "Tick the child protection box when abuse is happening now.");
+    }
     if (v.selfNavigating && !v.selfNavAgreed) {
       issue("selfNavAgreed", "Agree it with the student first.");
     }
@@ -210,7 +219,14 @@ export const NewReferralSchema = z
         issue("paperDate", "Check the date: a paper form over a year old cannot be entered.");
       }
     }
-  });
+  })
+  // An answer to a question that no longer applies is not kept.
+  .transform((v) => ({
+    ...v,
+    reportedToPrincipal: v.abuseConcern && v.reportedToPrincipal,
+    consentWitness: v.parentConsent === "PHONE_WITNESSED" ? v.consentWitness : null,
+    selfNavReason: v.selfNavigating ? v.selfNavReason : null,
+  }));
 
 export type NewReferralInput = z.input<typeof NewReferralSchema>;
 export type NewReferral = z.output<typeof NewReferralSchema>;

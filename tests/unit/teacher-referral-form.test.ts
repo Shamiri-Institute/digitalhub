@@ -138,6 +138,45 @@ describe("a teacher's new referral", () => {
     });
   });
 
+  it("makes abuse happening now a child protection case, never left to the student", () => {
+    const now: Partial<NewReferralInput> = { urgency: "EMERGENCY", signs: ["UNSAFE_AT_HOME"] };
+    expect(problems(now)).toEqual({
+      abuseConcern: "Tick the child protection box when abuse is happening now.",
+    });
+    expect(problems({ ...now, abuseConcern: true })).toEqual({});
+    expect(
+      problems({
+        abuseConcern: true,
+        reportedToPrincipal: true,
+        selfNavigating: true,
+        selfNavAgreed: true,
+      }),
+    ).toEqual({
+      selfNavigating:
+        "A child protection case cannot be left to the student. Send it to the clinical team.",
+    });
+  });
+
+  it("keeps no answer to a question that no longer applies", () => {
+    const parsed = NewReferralSchema.parse({
+      ...routine,
+      reportedToPrincipal: true,
+      consentWitness: "Deputy principal",
+      selfNavReason: "Own doctor",
+    });
+    expect(parsed).toMatchObject({
+      reportedToPrincipal: false,
+      consentWitness: null,
+      selfNavReason: null,
+    });
+    const phoned = NewReferralSchema.parse({
+      ...routine,
+      parentConsent: "PHONE_WITNESSED",
+      consentWitness: "Deputy principal",
+    });
+    expect(phoned.consentWitness).toBe("Deputy principal");
+  });
+
   it("needs the paper form's date, from the past year", () => {
     expect(problems({ enteredFromPaper: true })).toEqual({
       paperDate: "Add the date on the paper form.",

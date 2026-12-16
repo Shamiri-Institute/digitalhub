@@ -237,6 +237,19 @@ export function NewReferralForm({
     }
   };
 
+  // Ticking it hides going on one's own; unticking it hides its own questions. Neither keeps a tick
+  // the teacher can no longer see.
+  const setAbuseConcern = (value: boolean) => {
+    form.setValue("abuseConcern", value, { shouldValidate: form.formState.isSubmitted });
+    if (value) {
+      form.setValue("selfNavigating", false);
+      form.setValue("selfNavAgreed", false);
+    } else {
+      form.setValue("reportedToPrincipal", false);
+      form.setValue("sexualAssault72h", false);
+    }
+  };
+
   const onSubmit = (values: NewReferral) => {
     startSaving(() =>
       toastOnFailure(async () => {
@@ -433,6 +446,7 @@ export function NewReferralForm({
                                       ? [...field.value, code]
                                       : field.value.filter((s) => s !== code);
                                     field.onChange(next);
+                                    if (checked && code === "UNSAFE_AT_HOME") setAbuseConcern(true);
                                     if (mustBeEmergency({ signs: next, sexualAssault72h })) {
                                       setUrgency("EMERGENCY");
                                     }
@@ -516,6 +530,7 @@ export function NewReferralForm({
               control={control}
               name="abuseConcern"
               label="This involves suspected or disclosed abuse (physical, sexual, emotional, neglect, early marriage, FGM)."
+              onChecked={setAbuseConcern}
             />
             {abuseConcern && (
               <Nested>
@@ -596,7 +611,7 @@ export function NewReferralForm({
                     value={field.value ?? ""}
                     onValueChange={(value) => {
                       field.onChange(value);
-                      if (value === "PARENT_MAY_HARM") form.setValue("abuseConcern", true);
+                      if (value === "PARENT_MAY_HARM") setAbuseConcern(true);
                     }}
                     className="grid gap-2 sm:grid-cols-2"
                   >
@@ -708,14 +723,14 @@ export function NewReferralForm({
                 )}
               />
             </div>
-            {!emergency && (
+            {!emergency && !abuseConcern && (
               <CheckboxField
                 control={control}
                 name="selfNavigating"
                 label="The student (or family) prefers to go to a facility on their own."
               />
             )}
-            {selfNavigating && !emergency && (
+            {selfNavigating && !emergency && !abuseConcern && (
               <Nested>
                 <FormField
                   control={control}
