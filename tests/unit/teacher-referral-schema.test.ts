@@ -134,6 +134,27 @@ describe("teacher_referrals", () => {
     expect(error).toMatch(/the student is not at the referral's school/);
   });
 
+  it("refuses a closed referral for a student from another school", async () => {
+    const closed = {
+      status: "CLOSED",
+      closedAt: new Date(),
+      closureOutcome: "FAMILY_DECLINED",
+    } as const;
+    const inserted = await inRollback((tx) =>
+      insertReferral(tx, { ...closed, studentId: f.otherSchoolStudentId }),
+    );
+    expect(inserted.error).toMatch(/the student is not at the referral's school/);
+
+    const updated = await inRollback(async (tx) => {
+      const row = await insertReferral(tx, closed);
+      await tx
+        .update(teacherReferral)
+        .set({ studentId: f.otherSchoolStudentId })
+        .where(eq(teacherReferral.id, row.id));
+    });
+    expect(updated.error).toMatch(/the student is not at the referral's school/);
+  });
+
   it("refuses another student's case", async () => {
     const { error } = await inRollback((tx) =>
       insertReferral(tx, { caseId: f.otherStudentCaseId }),

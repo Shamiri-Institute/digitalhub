@@ -4,47 +4,80 @@ import { ActionError } from "#/lib/errors";
 
 export type ReferralActor = "TEACHER" | "CLINICAL_LEAD" | "CLINICAL_TEAM";
 
-// Every status change a referral can make, and who makes it. NEW is a referral being created
+// Every status change a referral can make, and who may make it. NEW is a referral being created
 // (`from` is null).
 // Changes that keep the status (a new facility while FACILITY_ASSIGNED, a note, a follow-up) are
 // not transitions.
-const TRANSITIONS: Record<Status | "NEW", Partial<Record<Status, ReferralActor>>> = {
-  NEW: {
-    BRIEF_SENT: "CLINICAL_LEAD",
-    SUBMITTED: "TEACHER",
-    CONSENT_PENDING: "TEACHER",
-    SELF_NAVIGATING: "TEACHER",
-  },
-  BRIEF_SENT: { SUBMITTED: "TEACHER", CONSENT_PENDING: "TEACHER", SELF_NAVIGATING: "TEACHER" },
-  CONSENT_PENDING: { SUBMITTED: "TEACHER" },
-  SELF_NAVIGATING: { CLOSED: "TEACHER" },
-  SUBMITTED: { ACCEPTED: "CLINICAL_TEAM", INFO_NEEDED: "CLINICAL_TEAM" },
-  INFO_NEEDED: { SUBMITTED: "TEACHER" },
-  ACCEPTED: { FACILITY_ASSIGNED: "CLINICAL_TEAM" },
-  FACILITY_ASSIGNED: { APPOINTMENT_SET: "CLINICAL_TEAM" },
+// A referral that stalls is closed with an outcome such as FAMILY_DECLINED: by the teacher from the
+// stages waiting on them, by the clinical team from any open status.
+// From an appointment on, the clinical team moves between the care stages, rebooks and changes the
+// facility freely (spec section 4.3).
+const T: ReferralActor[] = ["TEACHER"];
+const LEAD: ReferralActor[] = ["CLINICAL_LEAD"];
+const TEAM: ReferralActor[] = ["CLINICAL_TEAM"];
+const BOTH: ReferralActor[] = ["TEACHER", "CLINICAL_TEAM"];
+
+const TRANSITIONS: Record<Status | "NEW", Partial<Record<Status, ReferralActor[]>>> = {
+  NEW: { BRIEF_SENT: LEAD, SUBMITTED: T, CONSENT_PENDING: T, SELF_NAVIGATING: T },
+  BRIEF_SENT: { SUBMITTED: T, CONSENT_PENDING: T, SELF_NAVIGATING: T, CLOSED: TEAM },
+  CONSENT_PENDING: { SUBMITTED: T, CLOSED: BOTH },
+  SELF_NAVIGATING: { CLOSED: BOTH },
+  SUBMITTED: { ACCEPTED: TEAM, INFO_NEEDED: TEAM, CLOSED: TEAM },
+  INFO_NEEDED: { SUBMITTED: T, CLOSED: BOTH },
+  ACCEPTED: { FACILITY_ASSIGNED: TEAM, CLOSED: TEAM },
+  FACILITY_ASSIGNED: { APPOINTMENT_SET: TEAM, CLOSED: TEAM },
   APPOINTMENT_SET: {
-    SEEN: "CLINICAL_TEAM",
-    DID_NOT_ATTEND: "CLINICAL_TEAM",
-    FACILITY_ASSIGNED: "CLINICAL_TEAM",
+    SEEN: TEAM,
+    DID_NOT_ATTEND: TEAM,
+    IN_CARE: TEAM,
+    REFERRED_ONWARD: TEAM,
+    CARE_COMPLETED: TEAM,
+    FACILITY_ASSIGNED: TEAM,
+    CLOSED: TEAM,
   },
   DID_NOT_ATTEND: {
-    ACCEPTED: "TEACHER",
-    APPOINTMENT_SET: "CLINICAL_TEAM",
-    FACILITY_ASSIGNED: "CLINICAL_TEAM",
+    ACCEPTED: T,
+    SEEN: TEAM,
+    IN_CARE: TEAM,
+    REFERRED_ONWARD: TEAM,
+    CARE_COMPLETED: TEAM,
+    APPOINTMENT_SET: TEAM,
+    FACILITY_ASSIGNED: TEAM,
+    CLOSED: BOTH,
   },
   SEEN: {
-    IN_CARE: "CLINICAL_TEAM",
-    REFERRED_ONWARD: "CLINICAL_TEAM",
-    CARE_COMPLETED: "CLINICAL_TEAM",
+    DID_NOT_ATTEND: TEAM,
+    IN_CARE: TEAM,
+    REFERRED_ONWARD: TEAM,
+    CARE_COMPLETED: TEAM,
+    APPOINTMENT_SET: TEAM,
+    FACILITY_ASSIGNED: TEAM,
+    CLOSED: TEAM,
   },
-  IN_CARE: { REFERRED_ONWARD: "CLINICAL_TEAM", CARE_COMPLETED: "CLINICAL_TEAM" },
-  REFERRED_ONWARD: { CARE_COMPLETED: "CLINICAL_TEAM" },
-  CARE_COMPLETED: { CLOSED: "TEACHER" },
+  IN_CARE: {
+    SEEN: TEAM,
+    DID_NOT_ATTEND: TEAM,
+    REFERRED_ONWARD: TEAM,
+    CARE_COMPLETED: TEAM,
+    APPOINTMENT_SET: TEAM,
+    FACILITY_ASSIGNED: TEAM,
+    CLOSED: TEAM,
+  },
+  REFERRED_ONWARD: {
+    SEEN: TEAM,
+    DID_NOT_ATTEND: TEAM,
+    IN_CARE: TEAM,
+    CARE_COMPLETED: TEAM,
+    APPOINTMENT_SET: TEAM,
+    FACILITY_ASSIGNED: TEAM,
+    CLOSED: TEAM,
+  },
+  CARE_COMPLETED: { CLOSED: BOTH },
   CLOSED: {},
 };
 
 export function canTransition(from: Status | null, to: Status, actor: ReferralActor) {
-  return TRANSITIONS[from ?? "NEW"][to] === actor;
+  return TRANSITIONS[from ?? "NEW"][to]?.includes(actor) ?? false;
 }
 
 export function assertTransition(from: Status | null, to: Status, actor: ReferralActor) {

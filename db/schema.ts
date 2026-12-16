@@ -3042,9 +3042,8 @@ export const teacherReferral = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
-    // While the referral is open the student is at its school: a trigger refuses a referral for a
-    // student of another school and a move of the student to another school. A closed referral
-    // keeps the school it was made at.
+    // A trigger refuses a referral for a student of another school, and a move of a student with an
+    // open referral to another school. A closed referral keeps the school it was made at.
     index("teacher_referrals_student_id_school_id_idx").on(table.studentId, table.schoolId),
     foreignKey({
       columns: [table.studentId],

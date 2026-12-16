@@ -152,12 +152,16 @@ FOR EACH ROW EXECUTE FUNCTION teacher_referral_rows_are_final();--> statement-br
 CREATE TRIGGER teacher_referral_events_final BEFORE UPDATE ON teacher_referral_events
 FOR EACH ROW EXECUTE FUNCTION teacher_referral_rows_are_final();--> statement-breakpoint
 
--- While a referral is open the student is at its school. A foreign key cannot say "while open", so
--- two triggers do. FOR SHARE makes a referral write wait for a move of the student in progress, and
--- a move wait for the referral write, so the second one sees what the first committed.
+-- A referral is made for a student at its school, and while it is open the student stays there. A
+-- foreign key cannot say "while open", so two triggers do. A closed referral is checked only when it
+-- is written or its student or school changes, so it keeps its school after the student moves.
+-- FOR SHARE makes a referral write wait for a move of the student in progress, and a move wait for
+-- the referral write, so the second one sees what the first committed.
 CREATE FUNCTION teacher_referral_student_at_school() RETURNS trigger AS $$
 BEGIN
-  IF NEW.status <> 'CLOSED' THEN
+  IF TG_OP = 'INSERT' OR NEW.status <> 'CLOSED'
+    OR NEW.student_id IS DISTINCT FROM OLD.student_id
+    OR NEW.school_id IS DISTINCT FROM OLD.school_id THEN
     PERFORM 1 FROM students WHERE id = NEW.student_id AND school_id = NEW.school_id FOR SHARE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'teacher_referrals: the student is not at the referral''s school'
