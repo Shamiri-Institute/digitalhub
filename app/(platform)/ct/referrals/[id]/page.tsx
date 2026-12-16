@@ -19,7 +19,7 @@ import {
   REFERRAL_URGENCY_LABELS,
   SHA_STATUS_LABELS,
 } from "#/db/enums";
-import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
+import { formatCalendarDate, formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { isOverdue } from "#/lib/teacher-referrals/queue";
 import { describeEvent } from "#/lib/teacher-referrals/timeline";
@@ -202,7 +202,10 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
                 },
                 { term: "SHA", value: r.shaStatus && SHA_STATUS_LABELS[r.shaStatus] },
                 { term: "Escort", value: r.escort },
-                { term: "School follow-up", value: day(r.followUpDate) },
+                {
+                  term: "School follow-up",
+                  value: r.followUpDate && formatCalendarDate(r.followUpDate),
+                },
               ]}
             />
           </Section>

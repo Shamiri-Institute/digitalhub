@@ -69,11 +69,12 @@ const FOLLOW_UP_WINDOW_DAYS = 2;
 
 /**
  * The follow-up date is within two days, or past, while there is something to follow up and no
- * follow-up has been logged for it yet.
+ * follow-up has been logged since the reminder started, two days before the date.
  */
 export function followUpDue(r: TeacherFacts, now: Date) {
   if (!r.followUpDate || !FOLLOWING_UP.includes(r.status)) return false;
-  if (r.lastFollowUpDate && r.lastFollowUpDate >= r.followUpDate) return false;
+  const reminderStarts = r.followUpDate.getTime() - FOLLOW_UP_WINDOW_DAYS * 86_400_000;
+  if (r.lastFollowUpDate && r.lastFollowUpDate.getTime() >= reminderStarts) return false;
   // A date column: midnight UTC on the date the teacher chose.
   return (
     r.followUpDate.toISOString().slice(0, 10) <= kenyaDate(addDays(now, FOLLOW_UP_WINDOW_DAYS))
@@ -95,7 +96,9 @@ export const TEACHER_TABS = {
 export type TeacherTab = keyof typeof TEACHER_TABS;
 
 export function teacherTab(value?: string): TeacherTab {
-  return value !== undefined && value in TEACHER_TABS ? (value as TeacherTab) : "action";
+  return value !== undefined && Object.hasOwn(TEACHER_TABS, value)
+    ? (value as TeacherTab)
+    : "action";
 }
 
 export function inTeacherTab(tab: TeacherTab, r: TeacherFacts, now: Date) {

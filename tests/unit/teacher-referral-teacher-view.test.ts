@@ -59,14 +59,16 @@ describe("what needs the teacher's action", () => {
         new Date("2026-03-10T21:30:00.000Z"),
       ),
     ).toBe(true);
-    // A follow-up logged on or after the date clears it; an older one does not.
+    // A follow-up logged once the reminder shows, two days before the date, clears it; an older
+    // one does not.
     const logged = (on: string) =>
       followUpDue(
         referral({ ...seen, followUpDate: date("2026-03-09"), lastFollowUpDate: date(on) }),
         now,
       );
     expect(logged("2026-03-09")).toBe(false);
-    expect(logged("2026-03-02")).toBe(true);
+    expect(logged("2026-03-07")).toBe(false);
+    expect(logged("2026-03-06")).toBe(true);
     // Nothing to follow up before a visit is booked.
     expect(followUpDue(referral({ followUpDate: date("2026-03-11") }), now)).toBe(false);
     expect(
@@ -94,6 +96,8 @@ describe("the teacher's lists", () => {
     expect(teacherTab()).toBe("action");
     expect(teacherTab("closed")).toBe("closed");
     expect(teacherTab("nonsense")).toBe("action");
+    expect(teacherTab("__proto__")).toBe("action");
+    expect(teacherTab("toString")).toBe("action");
   });
 
   it("sorts by urgency, then the newest first", () => {

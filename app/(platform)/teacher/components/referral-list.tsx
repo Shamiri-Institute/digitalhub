@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { StatusBadge, UrgencyBadge } from "#/components/referrals/badges";
 import { REFERRAL_SERVICE_LABELS } from "#/db/enums";
-import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
+import { formatCalendarDate, formatDateTimeIn } from "#/lib/date-utils";
 import { notYetSeen } from "#/lib/teacher-referrals/queue";
 import {
   byUrgencyThenNewest,
@@ -58,8 +58,8 @@ export function ReferralList({
     <ul className="flex flex-col divide-y divide-grey-border overflow-hidden rounded-xl border border-grey-border bg-white">
       {rows.map((row) => {
         const action =
-          row.followUpDue && row.followUpDate && timeZone
-            ? `Follow-up due ${formatDateIn(row.followUpDate, timeZone)}`
+          row.followUpDue && row.followUpDate
+            ? `Follow-up due ${formatCalendarDate(row.followUpDate)}`
             : row.nextStep;
         return (
           <li key={row.id}>
@@ -68,12 +68,12 @@ export function ReferralList({
               className="flex flex-col gap-2 p-4 transition-colors hover:bg-grey-bg sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex min-w-0 flex-col gap-1">
-                <p className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-shamiri-black">
                     {row.studentName ?? "Unnamed student"}
                   </span>
                   <UrgencyBadge urgency={row.urgency} />
-                </p>
+                </div>
                 <p className="flex flex-wrap gap-x-2 text-sm text-shamiri-text-dark-grey">
                   <span className="tabular-nums">{row.reference}</span>
                   {row.form && (

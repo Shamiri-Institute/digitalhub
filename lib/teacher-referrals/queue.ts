@@ -20,7 +20,7 @@ export const QUEUE_TABS = {
 export type QueueTab = keyof typeof QUEUE_TABS;
 
 export function queueTab(value: string | undefined): QueueTab {
-  return value !== undefined && value in QUEUE_TABS ? (value as QueueTab) : "new";
+  return value !== undefined && Object.hasOwn(QUEUE_TABS, value) ? (value as QueueTab) : "new";
 }
 
 export function inTab(tab: QueueTab, status: Status) {

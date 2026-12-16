@@ -10,10 +10,23 @@ import {
   teacherReferralFollowUp,
 } from "#/db/schema";
 import { SCHOOL_TIME_ZONE } from "#/lib/schedule-view";
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "#/tests/fixtures";
 import { required, signInWithEmail } from "#/tests/helpers";
 import { getUrl } from "#/tests/pages/helpers";
 import { teacherWithSchool } from "#/tests/teacher-referral-setup";
+
+/** React reports invalid nesting and hydration mismatches as console errors. */
+function renderErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && /hydrat|descendant of/i.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
+  return errors;
+}
 
 type Setup = Awaited<ReturnType<typeof teacherWithSchool>>;
 type Values = Partial<typeof teacherReferral.$inferInsert>;
@@ -97,6 +110,7 @@ test("the teacher's home and lists show what needs their action", async ({
     status: "CONSENT_PENDING",
   });
 
+  const consoleErrors = renderErrors(page);
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl("/teacher"));
   const stats = page.locator("dl").first();
@@ -138,6 +152,7 @@ test("the teacher's home and lists show what needs their action", async ({
   ]);
   await tabs.getByRole("link", { name: /All/ }).click();
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(3);
+  expect(consoleErrors).toEqual([]);
 });
 
 test("the referral page shows progress and feedback, never the clinical notes", async ({
@@ -184,6 +199,7 @@ test("the referral page shows progress and feedback, never the clinical notes", 
     },
   ]);
 
+  const consoleErrors = renderErrors(page);
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${row.id}`));
   await expect(page.getByRole("heading", { name: setup.students.brian.name })).toBeVisible();
@@ -214,6 +230,7 @@ test("the referral page shows progress and feedback, never the clinical notes", 
   const main = page.getByRole("main");
   await expect(main).not.toContainText("PHQ-9");
   await expect(main).not.toContainText("the nurse is on leave");
+  expect(consoleErrors).toEqual([]);
 });
 
 test("a student going on their own has a slip, and another school's referral is not found", async ({
@@ -244,6 +261,9 @@ test("a student going on their own has a slip, and another school's referral is 
   await page.goto(getUrl(`/teacher/referrals/${own.id}`));
   await expect(page.getByRole("list", { name: "Progress" })).toHaveCount(0);
   await expect(page.getByText("The student is going to a facility on their own.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Progress" })).toContainText(
+    "No deadline: the student is going on their own",
+  );
   await page.getByRole("link", { name: "Print the slip" }).click();
   await expect(page).toHaveURL(getUrl(`/teacher/referrals/${own.id}/slip`));
 

@@ -25,7 +25,7 @@ import {
   SHA_STATUS_LABELS,
   type TeacherReferralStatus,
 } from "#/db/enums";
-import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
+import { formatCalendarDate, formatDateTimeIn } from "#/lib/date-utils";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
 import { isOverdue, notYetSeen } from "#/lib/teacher-referrals/queue";
@@ -63,7 +63,14 @@ function Deadline({
   r: TeacherReferral["referral"];
   formatAt: (d: Date) => string | null;
 }) {
-  if (!r.submittedAt || !r.dueAt) return <>Starts when the referral is sent</>;
+  if (r.status === "SELF_NAVIGATING") return <>No deadline: the student is going on their own</>;
+  if (!r.submittedAt || !r.dueAt) {
+    return r.status === "CLOSED" ? (
+      <>No deadline: it was not sent to the clinical team</>
+    ) : (
+      <>Starts when the referral is sent</>
+    );
+  }
   const due = formatAt(r.dueAt);
   if (!notYetSeen(r)) {
     if (!r.firstSeenAt) return <>Closed before a visit</>;
@@ -143,7 +150,6 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   const emergency = r.urgency === "EMERGENCY" && notYetSeen(r);
   const facilities = emergency && school.hubId ? await hubFacilities(school.hubId) : [];
   const at = (date: Date) => (timeZone ? formatDateTimeIn(date, timeZone) : null);
-  const day = (date: Date | null) => (date && timeZone ? formatDateIn(date, timeZone) : null);
   // A referral closed before a visit stopped part way: its closing note says why.
   const step = r.status === "CLOSED" && !r.firstSeenAt ? -1 : progressStep(r.status);
 
@@ -207,7 +213,10 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
     },
     { term: "SHA", value: r.shaStatus && SHA_STATUS_LABELS[r.shaStatus] },
     { term: "Escort", value: r.escort },
-    { term: "Follow-up date", value: day(r.followUpDate) },
+    {
+      term: "Follow-up date",
+      value: r.followUpDate && formatCalendarDate(r.followUpDate),
+    },
   ];
   if (r.referredOnwardTo) progress.push({ term: "Referred onward to", value: r.referredOnwardTo });
 
