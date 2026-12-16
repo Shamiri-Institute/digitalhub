@@ -12,8 +12,8 @@ CREATE TYPE "public"."teacher_referral_status" AS ENUM('BRIEF_SENT', 'CONSENT_PE
 CREATE SEQUENCE "public"."teacher_referral_reference_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999 START WITH 1 CACHE 1;--> statement-breakpoint
 CREATE TABLE "teacher_referrals" (
 	"id" text PRIMARY KEY NOT NULL,
-	"created_at" timestamp (3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	"updated_at" timestamp (3) NOT NULL,
+	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
 	"reference" text DEFAULT ('SHR-' || lpad(nextval('teacher_referral_reference_seq')::text, 5, '0')) NOT NULL,
 	"origin" "teacher_referral_origin" NOT NULL,
 	"entered_from_paper" boolean DEFAULT false NOT NULL,
@@ -43,7 +43,7 @@ CREATE TABLE "teacher_referrals" (
 	"facility_id" text,
 	"facility_how" text,
 	"facility_contact_person" text,
-	"appointment_at" timestamp (3),
+	"appointment_at" timestamp with time zone,
 	"appointment_with" text,
 	"appointment_bring" text,
 	"referred_onward_to" text,
@@ -52,10 +52,10 @@ CREATE TABLE "teacher_referrals" (
 	"feedback_school_support" text,
 	"closure_outcome" "referral_closure_outcome",
 	"self_nav_reason" text,
-	"submitted_at" timestamp (3),
-	"first_seen_at" timestamp (3),
-	"closed_at" timestamp (3),
-	"due_at" timestamp (3) GENERATED ALWAYS AS (submitted_at + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END) STORED,
+	"submitted_at" timestamp with time zone,
+	"first_seen_at" timestamp with time zone,
+	"closed_at" timestamp with time zone,
+	"due_at" timestamp with time zone GENERATED ALWAYS AS (((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END) AT TIME ZONE 'UTC') STORED,
 	CONSTRAINT "teacher_referrals_brief_origin_check" CHECK ("teacher_referrals"."origin" <> 'CLINICAL_LEAD' OR ("teacher_referrals"."case_id" IS NOT NULL AND "teacher_referrals"."clinical_lead_id" IS NOT NULL)),
 	CONSTRAINT "teacher_referrals_consent_witness_check" CHECK ("teacher_referrals"."parent_consent" <> 'PHONE_WITNESSED' OR "teacher_referrals"."consent_witness" IS NOT NULL),
 	CONSTRAINT "teacher_referrals_submitted_at_check" CHECK ("teacher_referrals"."status" NOT IN ('SUBMITTED', 'INFO_NEEDED', 'ACCEPTED', 'FACILITY_ASSIGNED', 'APPOINTMENT_SET', 'DID_NOT_ATTEND', 'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED') OR "teacher_referrals"."submitted_at" IS NOT NULL),
@@ -68,7 +68,7 @@ CREATE TABLE "teacher_referrals" (
 --> statement-breakpoint
 CREATE TABLE "teacher_referral_briefs" (
 	"referral_id" text PRIMARY KEY NOT NULL,
-	"created_at" timestamp (3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	"parent_script" text,
 	"student_script" text,
 	"warning_signs" text,
@@ -79,8 +79,8 @@ CREATE TABLE "teacher_referral_briefs" (
 --> statement-breakpoint
 CREATE TABLE "teacher_referral_events" (
 	"id" text PRIMARY KEY NOT NULL,
-	"created_at" timestamp (3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	"occurred_at" timestamp (3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"occurred_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	"referral_id" text NOT NULL,
 	"actor_role" "implementer_roles" NOT NULL,
 	"actor_id" text NOT NULL,
@@ -93,7 +93,7 @@ CREATE TABLE "teacher_referral_events" (
 --> statement-breakpoint
 CREATE TABLE "teacher_referral_follow_ups" (
 	"id" text PRIMARY KEY NOT NULL,
-	"created_at" timestamp (3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	"referral_id" text NOT NULL,
 	"logged_by_teacher_id" text NOT NULL,
 	"type" "referral_follow_up_type" NOT NULL,
@@ -107,9 +107,6 @@ CREATE TABLE "teacher_referral_follow_ups" (
 	CONSTRAINT "teacher_referral_follow_ups_student_rating_check" CHECK ("teacher_referral_follow_ups"."student_rating" BETWEEN 1 AND 5)
 );
 --> statement-breakpoint
--- The composite foreign keys below reference these, so they come first.
-ALTER TABLE "clinical_screening_info" ADD CONSTRAINT "clinical_screening_info_id_student_id_key" UNIQUE("id","student_id");--> statement-breakpoint
-ALTER TABLE "students" ADD CONSTRAINT "students_id_school_id_key" UNIQUE("id","school_id");--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_school_id_fkey" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_student_id_school_id_fkey" FOREIGN KEY ("student_id","school_id") REFERENCES "public"."students"("id","school_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_case_id_student_id_fkey" FOREIGN KEY ("case_id","student_id") REFERENCES "public"."clinical_screening_info"("id","student_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

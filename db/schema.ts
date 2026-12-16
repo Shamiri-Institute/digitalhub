@@ -2972,10 +2972,10 @@ export const teacherReferral = pgTable(
       .primaryKey()
       .notNull()
       .$defaultFn(() => objectId("tref")),
-    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
-    updatedAt: timestamp("updated_at", { precision: 3, mode: "date" })
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
@@ -3013,7 +3013,7 @@ export const teacherReferral = pgTable(
     facilityId: text("facility_id"),
     facilityHow: text("facility_how"),
     facilityContactPerson: text("facility_contact_person"),
-    appointmentAt: timestamp("appointment_at", { precision: 3, mode: "date" }),
+    appointmentAt: timestamp("appointment_at", { withTimezone: true, mode: "date" }),
     appointmentWith: text("appointment_with"),
     appointmentBring: text("appointment_bring"),
     referredOnwardTo: text("referred_onward_to"),
@@ -3022,13 +3022,14 @@ export const teacherReferral = pgTable(
     feedbackSchoolSupport: text("feedback_school_support"),
     closureOutcome: referralClosureOutcomeEnum("closure_outcome"),
     selfNavReason: text("self_nav_reason"),
-    submittedAt: timestamp("submitted_at", { precision: 3, mode: "date" }),
-    firstSeenAt: timestamp("first_seen_at", { precision: 3, mode: "date" }),
-    closedAt: timestamp("closed_at", { precision: 3, mode: "date" }),
-    // Overdue is "first_seen_at IS NULL AND due_at < now()", a query condition. Postgres only
-    // accepts this expression on a timestamp without time zone.
-    dueAt: timestamp("due_at", { precision: 3, mode: "date" }).generatedAlwaysAs(
-      sql`submitted_at + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END`,
+    submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "date" }),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true, mode: "date" }),
+    closedAt: timestamp("closed_at", { withTimezone: true, mode: "date" }),
+    // Overdue is "first_seen_at IS NULL AND due_at < now()", a query condition. The sum is done in
+    // UTC because Postgres refuses timestamptz + interval in a generated column (it is not
+    // immutable); UTC has no daylight saving, so the result is exact.
+    dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }).generatedAlwaysAs(
+      sql`((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END) AT TIME ZONE 'UTC'`,
     ),
   },
   (table) => [
@@ -3117,7 +3118,7 @@ export const teacherReferralBrief = pgTable(
   "teacher_referral_briefs",
   {
     referralId: text("referral_id").primaryKey().notNull(),
-    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     parentScript: text("parent_script"),
@@ -3146,11 +3147,11 @@ export const teacherReferralEvent = pgTable(
       .primaryKey()
       .notNull()
       .$defaultFn(() => objectId("trev")),
-    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     // When the step happened: backdated only for referrals entered from paper.
-    occurredAt: timestamp("occurred_at", { precision: 3, mode: "date" })
+    occurredAt: timestamp("occurred_at", { withTimezone: true, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     referralId: text("referral_id").notNull(),
@@ -3184,7 +3185,7 @@ export const teacherReferralFollowUp = pgTable(
       .primaryKey()
       .notNull()
       .$defaultFn(() => objectId("trfu")),
-    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     referralId: text("referral_id").notNull(),

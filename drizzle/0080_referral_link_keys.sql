@@ -1,0 +1,2 @@
+ALTER TABLE "clinical_screening_info" ADD CONSTRAINT "clinical_screening_info_id_student_id_key" UNIQUE("id","student_id");--> statement-breakpoint
+ALTER TABLE "students" ADD CONSTRAINT "students_id_school_id_key" UNIQUE("id","school_id");
