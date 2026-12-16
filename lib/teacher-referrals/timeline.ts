@@ -1,0 +1,107 @@
+import { and, desc, eq, sql } from "drizzle-orm";
+
+import { db } from "#/db/client";
+import {
+  REFERRAL_CLOSURE_OUTCOME_LABELS,
+  type ReferralClosureOutcome,
+  TEACHER_REFERRAL_STATUS_LABELS,
+  type TeacherReferralEventType,
+  type TeacherReferralStatus,
+} from "#/db/enums";
+import { clinicalLead, clinicalTeam, teacher, teacherReferralEvent } from "#/db/schema";
+
+// A teacher never sees the clinical team's coordination notes or any other CLINICAL event.
+export type ReferralViewer = "TEACHER" | "CLINICAL";
+
+/** A referral's events, newest first, with the name of whoever made each one. */
+export function referralTimeline(referralId: string, viewer: ReferralViewer) {
+  const event = teacherReferralEvent;
+  return db
+    .select({
+      id: event.id,
+      occurredAt: event.occurredAt,
+      actorRole: event.actorRole,
+      type: event.type,
+      audience: event.audience,
+      toStatus: event.toStatus,
+      payload: event.payload,
+      actorName: sql<
+        string | null
+      >`coalesce(${teacher.teacherName}, ${clinicalTeam.name}, ${clinicalLead.clinicalLeadName})`,
+    })
+    .from(event)
+    .leftJoin(teacher, and(eq(event.actorRole, "TEACHER"), eq(teacher.id, event.actorId)))
+    .leftJoin(
+      clinicalTeam,
+      and(eq(event.actorRole, "CLINICAL_TEAM"), eq(clinicalTeam.id, event.actorId)),
+    )
+    .leftJoin(
+      clinicalLead,
+      and(eq(event.actorRole, "CLINICAL_LEAD"), eq(clinicalLead.id, event.actorId)),
+    )
+    .where(
+      and(
+        eq(event.referralId, referralId),
+        viewer === "TEACHER" ? eq(event.audience, "ALL") : undefined,
+      ),
+    )
+    .orderBy(desc(event.occurredAt), desc(event.createdAt));
+}
+
+export type TimelineEvent = Awaited<ReturnType<typeof referralTimeline>>[number];
+
+function field(payload: unknown, key: string) {
+  if (typeof payload !== "object" || payload === null || !(key in payload)) return null;
+  const value = (payload as Record<string, unknown>)[key];
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+const withDetail = (text: string, detail: string | null) => (detail ? `${text}: ${detail}` : text);
+
+/** One line for the timeline. Dates in the payload are formatted by `formatDate`. */
+export function describeEvent(
+  e: Pick<TimelineEvent, "type" | "toStatus" | "payload">,
+  formatDate: (iso: string) => string,
+): string {
+  const p = e.payload;
+  const facility = field(p, "facilityName");
+  const at = field(p, "at");
+  const describe: Partial<Record<TeacherReferralEventType, () => string>> = {
+    CREATED: () => (e.toStatus === "SUBMITTED" ? "Sent to the clinical team" : "Referral recorded"),
+    SUBMITTED: () => "Sent to the clinical team",
+    SELF_NAVIGATION: () => "The student is going to a facility on their own",
+    ACCEPTED: () => "Accepted by the clinical team",
+    INFO_REQUESTED: () => withDetail("Asked the school", field(p, "request")),
+    TEACHER_REPLIED: () => withDetail("The school replied", field(p, "reply")),
+    FACILITY_ASSIGNED: () => withDetail("Facility assigned", facility),
+    FACILITY_CHANGED: () =>
+      withDetail("Facility changed", [facility, field(p, "reason")].filter(Boolean).join(". ")),
+    APPOINTMENT_SET: () =>
+      withDetail(
+        field(p, "kind") === "REBOOKED"
+          ? "Rebooked"
+          : field(p, "kind") === "CHANGED"
+            ? "Appointment changed"
+            : "Appointment set",
+        at && formatDate(at),
+      ),
+    REBOOK_REQUESTED: () => "The school asked for a rebooking",
+    CONCERN_RAISED: () => withDetail("The school raised a concern", field(p, "concern")),
+    STAGE_UPDATED: () =>
+      withDetail(
+        e.toStatus ? TEACHER_REFERRAL_STATUS_LABELS[e.toStatus] : "Stage updated",
+        field(p, "referredOnwardTo"),
+      ),
+    NOTE_ADDED: () => field(p, "text") ?? "Note added",
+    CLOSED: () => {
+      const outcome = field(p, "outcome") as ReferralClosureOutcome | null;
+      return withDetail("Closed", outcome && REFERRAL_CLOSURE_OUTCOME_LABELS[outcome]);
+    },
+  };
+  return (
+    describe[e.type]?.() ??
+    (e.toStatus
+      ? TEACHER_REFERRAL_STATUS_LABELS[e.toStatus as TeacherReferralStatus]
+      : e.type.toLowerCase())
+  );
+}

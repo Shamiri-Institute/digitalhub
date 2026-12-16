@@ -509,6 +509,23 @@ export const TeacherReferralStatus = {
 export type TeacherReferralStatus =
   (typeof TeacherReferralStatus)[keyof typeof TeacherReferralStatus];
 
+export const TEACHER_REFERRAL_STATUS_LABELS: Record<TeacherReferralStatus, string> = {
+  BRIEF_SENT: "Brief sent",
+  CONSENT_PENDING: "Consent pending",
+  SELF_NAVIGATING: "Going on their own",
+  SUBMITTED: "New",
+  INFO_NEEDED: "Waiting on the school",
+  ACCEPTED: "Accepted",
+  FACILITY_ASSIGNED: "Facility assigned",
+  APPOINTMENT_SET: "Appointment set",
+  DID_NOT_ATTEND: "Did not attend",
+  SEEN: "Seen",
+  IN_CARE: "In care",
+  REFERRED_ONWARD: "Referred onward",
+  CARE_COMPLETED: "Care completed",
+  CLOSED: "Closed",
+};
+
 export const TeacherReferralOrigin = {
   TEACHER: "TEACHER",
   CLINICAL_LEAD: "CLINICAL_LEAD",
@@ -588,6 +605,15 @@ export const ReferralClosureOutcome = {
 } as const;
 export type ReferralClosureOutcome =
   (typeof ReferralClosureOutcome)[keyof typeof ReferralClosureOutcome];
+
+export const REFERRAL_CLOSURE_OUTCOME_LABELS: Record<ReferralClosureOutcome, string> = {
+  CARE_COMPLETED: "Care completed",
+  CONTINUING_CARE_PRIVATELY: "Continuing care privately",
+  REFERRED_ONWARD_ATTENDING: "Referred onward and attending",
+  SEEN_SELF_NAVIGATING: "Seen, went on their own",
+  FAMILY_DECLINED: "Family declined",
+  STUDENT_LEFT_SCHOOL: "Student left the school",
+};
 
 export const TeacherReferralEventType = {
   CREATED: "CREATED",
