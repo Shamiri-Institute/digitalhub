@@ -106,7 +106,8 @@ export async function createReferral(
           followUpDate: new Date(referral.followUpDate),
           selfNavReason: referral.selfNavReason,
           status,
-          submittedAt: status === TeacherReferralStatus.SUBMITTED ? at : null,
+          // The clinical team's deadline runs from now: only the history is backdated from paper.
+          submittedAt: status === TeacherReferralStatus.SUBMITTED ? now : null,
         })
         .returning({ id: teacherReferral.id });
       if (!row) throw new Error("The referral insert returned no row");

@@ -225,25 +225,29 @@ export function NewReferralForm({
       : [],
   );
 
+  // Going on one's own is hidden in an emergency, for child protection and without parent consent.
+  // A tick left there could not be seen, so hiding it clears it.
+  const canGoAlone = !emergency && !abuseConcern && parentConsent !== "NOT_YET";
+  const clearSelfNavigation = () => {
+    form.setValue("selfNavigating", false);
+    form.setValue("selfNavAgreed", false);
+  };
+
   const setUrgency = (value: ReferralUrgency) => {
     if (value === form.getValues("urgency")) return;
     form.setValue("urgency", value, { shouldValidate: form.formState.isSubmitted });
     form.setValue("followUpDate", followUpFor(value));
     if (value === "EMERGENCY") {
-      // The self-navigation boxes are hidden in an emergency, so a tick left there could not be seen.
-      form.setValue("selfNavigating", false);
-      form.setValue("selfNavAgreed", false);
+      clearSelfNavigation();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
-  // Ticking it hides going on one's own; unticking it hides its own questions. Neither keeps a tick
-  // the teacher can no longer see.
+  // Unticking it hides its own questions, so it clears them too.
   const setAbuseConcern = (value: boolean) => {
     form.setValue("abuseConcern", value, { shouldValidate: form.formState.isSubmitted });
     if (value) {
-      form.setValue("selfNavigating", false);
-      form.setValue("selfNavAgreed", false);
+      clearSelfNavigation();
     } else {
       form.setValue("reportedToPrincipal", false);
       form.setValue("sexualAssault72h", false);
@@ -612,6 +616,7 @@ export function NewReferralForm({
                     onValueChange={(value) => {
                       field.onChange(value);
                       if (value === "PARENT_MAY_HARM") setAbuseConcern(true);
+                      if (value === "NOT_YET") clearSelfNavigation();
                     }}
                     className="grid gap-2 sm:grid-cols-2"
                   >
@@ -723,14 +728,14 @@ export function NewReferralForm({
                 )}
               />
             </div>
-            {!emergency && !abuseConcern && (
+            {canGoAlone && (
               <CheckboxField
                 control={control}
                 name="selfNavigating"
                 label="The student (or family) prefers to go to a facility on their own."
               />
             )}
-            {selfNavigating && !emergency && !abuseConcern && (
+            {selfNavigating && canGoAlone && (
               <Nested>
                 <FormField
                   control={control}

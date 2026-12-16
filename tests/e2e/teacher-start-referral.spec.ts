@@ -331,6 +331,48 @@ test("child protection keeps no hidden answers and is never left to the student"
   });
 });
 
+test("a paper child protection referral told to the Children's Officer is due from today", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const setup = await teacherWithSchool(undo);
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl("/teacher/referrals/new"));
+
+  await pickStudent(page, setup.students.brian.name);
+  await page.getByLabel("Withdrawing from friends").check();
+  await page.getByLabel(/Urgent: Seen within 72 hours/).check();
+  await page.getByLabel(/suspected or disclosed abuse/).check();
+  await page.getByLabel(/has been told today/).check();
+  await page.getByLabel(/they agree/).check();
+  await page.getByLabel("Written (consent form)").check();
+  await page.getByLabel("Unknown").check();
+  await page.getByLabel("I am entering this from a paper form.").check();
+  const paperDate = formatInTimeZone(subDays(new Date(), 10), SCHOOL_TIME_ZONE, "yyyy-MM-dd");
+  await page.getByLabel("Date on the paper form").fill(paperDate);
+  const sentAfter = new Date();
+  await page.getByRole("button", { name: "Send to the clinical team" }).click();
+
+  await expect(page.getByText("Referral sent to the clinical team").first()).toBeVisible();
+  const referral = await referralOf(setup.students.brian.id);
+  expect(referral).toMatchObject({
+    status: "SUBMITTED",
+    abuseConcern: true,
+    reportedToPrincipal: true,
+    principalApproved: false,
+    enteredFromPaper: true,
+  });
+  required(referral.submittedAt, "submitted_at");
+  expect(referral.submittedAt.getTime()).toBeGreaterThanOrEqual(sentAfter.getTime() - 1000);
+  expect(referral.dueAt?.getTime()).toBe(referral.submittedAt.getTime() + 72 * 3600 * 1000);
+  const [event] = await db
+    .select({ occurredAt: teacherReferralEvent.occurredAt })
+    .from(teacherReferralEvent)
+    .where(eq(teacherReferralEvent.referralId, referral.id));
+  expect(event?.occurredAt).toEqual(new Date(`${paperDate}T05:00:00.000Z`));
+});
+
 test("a referral without consent waits as consent pending, and keeps the paper form's date", async ({
   page,
   context,
@@ -353,6 +395,7 @@ test("a referral without consent waits as consent pending, and keeps the paper f
   await page.getByLabel(/Urgent: Seen within 72 hours/).check();
   await page.getByLabel(/The principal has approved/).check();
   await page.getByLabel("Not yet, refused or unreachable").check();
+  await expect(page.getByLabel(/prefers to go to a facility on their own/)).toHaveCount(0);
   await page.getByLabel("Not registered: steps given to the family").check();
   await page.getByLabel("I am entering this from a paper form.").check();
   const paperDate = formatInTimeZone(subDays(new Date(), 30), SCHOOL_TIME_ZONE, "yyyy-MM-dd");

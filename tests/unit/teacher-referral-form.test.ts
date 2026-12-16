@@ -157,6 +157,29 @@ describe("a teacher's new referral", () => {
     });
   });
 
+  it("lets the Children's Officer stand in for the principal in a child protection case", () => {
+    expect(problems({ principalApproved: false })).toEqual({
+      principalApproved: "Confirm the principal has approved, or will be told today.",
+    });
+    expect(
+      problems({ principalApproved: false, abuseConcern: true, reportedToPrincipal: true }),
+    ).toEqual({});
+  });
+
+  it("leaves no student to go on their own without parent consent", () => {
+    expect(
+      problems({
+        parentConsent: "NOT_YET",
+        studentAssent: false,
+        selfNavigating: true,
+        selfNavAgreed: true,
+      }),
+    ).toEqual({
+      selfNavigating:
+        "Record the parent's consent first. Without it, the referral waits as consent pending.",
+    });
+  });
+
   it("keeps no answer to a question that no longer applies", () => {
     const parsed = NewReferralSchema.parse({
       ...routine,

@@ -180,7 +180,9 @@ export const NewReferralSchema = z
         "Tell the principal or the Children's Officer today, then tick this.",
       );
     }
-    if (!v.principalApproved && !emergency) {
+    // When the principal is the concern, the Children's Officer is told in their place.
+    const childrensOfficerTold = v.abuseConcern && v.reportedToPrincipal;
+    if (!v.principalApproved && !emergency && !childrensOfficerTold) {
       issue("principalApproved", "Confirm the principal has approved, or will be told today.");
     }
     if (v.parentConsent !== "NOT_YET" && !v.studentAssent && !emergency) {
@@ -199,6 +201,12 @@ export const NewReferralSchema = z
       issue(
         "selfNavigating",
         "A child protection case cannot be left to the student. Send it to the clinical team.",
+      );
+    }
+    if (v.selfNavigating && v.parentConsent === "NOT_YET" && !emergency && !v.abuseConcern) {
+      issue(
+        "selfNavigating",
+        "Record the parent's consent first. Without it, the referral waits as consent pending.",
       );
     }
     if (v.signs.includes("UNSAFE_AT_HOME") && !v.abuseConcern) {
