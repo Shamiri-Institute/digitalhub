@@ -17,6 +17,7 @@ import {
 } from "#/db/schema";
 import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
+import { notify } from "#/lib/notifications/notify";
 import { canViewTicket } from "#/lib/ticket-access";
 import { ticketTakesComments } from "#/lib/ticket-comments";
 import { mayReopenTicket, REOPEN_WINDOW_DAYS, REOPEN_WINDOW_MS } from "#/lib/ticket-reopen-window";
@@ -64,7 +65,7 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
     if (!isEscalationInitiatorRole(role)) throw new Error("The role cannot create tickets");
 
     const { assigneeId, ...ticketFields } = CreateTicketSchema.parse(payload);
-    await assertRecipient(
+    const assigneeRole = await assertRecipient(
       { userId: createdById, implementerId: activeImplementerId },
       role,
       ticketFields.category,
@@ -87,6 +88,18 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
         actorId: createdById,
         assigneeId,
         reason: ticketPayload.description,
+      });
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticket.id,
+        event: "ASSIGNED",
+        actorId: createdById,
+        recipients: [
+          {
+            userId: assigneeId,
+            membershipId: await membershipIdOf(tx, assigneeId, activeImplementerId, assigneeRole),
+          },
+        ],
       });
     });
 
@@ -260,7 +273,7 @@ export async function createEscalation(
     });
     if (!ticket) throw new ActionError("Ticket not found");
 
-    await assertRecipient(
+    const recipientRole = await assertRecipient(
       { userId: callerUserId, implementerId: activeImplementerId },
       role,
       ticket.category,
@@ -287,6 +300,18 @@ export async function createEscalation(
         { status: "ESCALATED" },
         "status",
       );
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticketId,
+        event: "ESCALATED",
+        actorId: callerUserId,
+        recipients: [
+          {
+            userId: recipientId,
+            membershipId: await membershipIdOf(tx, recipientId, activeImplementerId, recipientRole),
+          },
+        ],
+      });
     });
   });
 }
@@ -309,6 +334,13 @@ export async function resolveTicket(ticketId: string, reason: string): Promise<A
         { status: "RESOLVED", resolvedAt: new Date() },
         "status",
       );
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticketId,
+        event: "RESOLVED",
+        actorId: callerUserId,
+        recipients: [{ userId: lockedTicket.createdById }],
+      });
     });
   });
 }
@@ -331,6 +363,13 @@ export async function startTicket(ticketId: string): Promise<ActionResponse> {
         { status: "IN_PROGRESS" },
         "status",
       );
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticketId,
+        event: "STARTED",
+        actorId: callerUserId,
+        recipients: [{ userId: lockedTicket.createdById }],
+      });
     });
   });
 }
@@ -358,6 +397,13 @@ export async function changeTicketPriority(
         { priority },
         "priority",
       );
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticketId,
+        event: "PRIORITY_CHANGED",
+        actorId: callerUserId,
+        recipients: [{ userId: lockedTicket.createdById }],
+      });
     });
   });
 }
@@ -394,8 +440,9 @@ export async function reopenTicket(
       const returnsToHolder =
         recipientId === lockedTicket.holderId &&
         (await isActiveHolder(tx, recipientId, activeImplementerId, callerUserId));
+      let recipientRole: EscalationRecipientRole | undefined;
       if (!returnsToHolder) {
-        await assertRecipient(
+        recipientRole = await assertRecipient(
           { userId: callerUserId, implementerId: activeImplementerId },
           role,
           lockedTicket.category,
@@ -420,6 +467,20 @@ export async function reopenTicket(
         { status: newHolderId ? "OPEN" : "IN_PROGRESS", resolvedAt: null },
         "status",
       );
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticketId,
+        event: "REOPENED",
+        actorId: callerUserId,
+        recipients: [
+          {
+            userId: recipientId,
+            membershipId: recipientRole
+              ? await membershipIdOf(tx, recipientId, activeImplementerId, recipientRole)
+              : null,
+          },
+        ],
+      });
     });
   });
 }
@@ -444,6 +505,13 @@ export async function cancelTicket(ticketId: string, reason: string): Promise<Ac
         { status: "CANCELLED" },
         "status",
       );
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticketId,
+        event: "CANCELLED",
+        actorId: callerUserId,
+        recipients: [{ userId: lockedTicket.holderId }],
+      });
     });
   });
 }
@@ -492,6 +560,19 @@ export async function reassignTicket(
         { status: lockedTicket.status === "IN_PROGRESS" ? "OPEN" : lockedTicket.status },
         "status",
       );
+      // Reassignment stays within the caller's role, so the new holder holds the ticket in it too.
+      await notify(tx, {
+        subjectType: "TICKET",
+        subjectId: ticketId,
+        event: "REASSIGNED",
+        actorId: callerUserId,
+        recipients: [
+          {
+            userId: reassignedTo,
+            membershipId: await membershipIdOf(tx, reassignedTo, implementerId, role),
+          },
+        ],
+      });
     });
   });
 }
@@ -1038,8 +1119,31 @@ async function assertRecipient(
   q: Transaction | typeof db = db,
 ) {
   const recipients = await routeRecipients(initiator, initiatorRole, category, escalating, q);
-  if (!recipients.some((recipient) => recipient.userId === recipientId))
-    throw new ActionError("Choose someone who can take this ticket");
+  const recipient = recipients.find((r) => r.userId === recipientId);
+  if (!recipient) throw new ActionError("Choose someone who can take this ticket");
+  return recipient.role;
+}
+
+// The membership a ticket reached its recipient through, so their notification opens in that role.
+async function membershipIdOf(
+  tx: Transaction,
+  userId: string,
+  implementerId: string,
+  role: ImplementerRole,
+) {
+  const [member] = await tx
+    .select({ id: implementerMember.id })
+    .from(implementerMember)
+    .where(
+      and(
+        eq(implementerMember.userId, userId),
+        eq(implementerMember.implementerId, implementerId),
+        eq(implementerMember.role, role),
+      ),
+    )
+    .orderBy(asc(implementerMember.id))
+    .limit(1);
+  return member?.id ?? null;
 }
 
 // Tickets climb to the Tech team, so its admins have no one above them to escalate to.

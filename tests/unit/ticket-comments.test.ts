@@ -4,7 +4,13 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "#/db/client";
-import { implementerMember, ticketAttachments, ticketEvents, tickets } from "#/db/schema";
+import {
+  implementerMember,
+  notifications,
+  ticketAttachments,
+  ticketEvents,
+  tickets,
+} from "#/db/schema";
 import { getBucket } from "#/lib/s3/s3.config";
 import { deleteObject, getS3Client } from "#/lib/s3/s3.service";
 import { MAX_TICKET_ATTACHMENT_BYTES } from "#/lib/ticket-attachment-files";
@@ -44,6 +50,7 @@ afterAll(async () => {
     .where(inArray(ticketAttachments.ticketId, ticketIds));
   await Promise.all(files.map(({ s3Key }) => deleteObject({ Key: s3Key }, "ticket-attachments")));
   await db.delete(ticketAttachments).where(inArray(ticketAttachments.ticketId, ticketIds));
+  await db.delete(notifications).where(inArray(notifications.subjectId, ticketIds));
   await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, ticketIds));
   await db.delete(tickets).where(inArray(tickets.id, ticketIds));
 });
@@ -123,6 +130,17 @@ describe("ticket comments", () => {
       "Write a comment or attach a file.",
     );
     expect(await commentsOn(ticketId)).toHaveLength(1);
+  });
+
+  it("tells the creator about the holder's comment, and not the holder", async () => {
+    const ticketId = await newTicket();
+    await addTicketComment(holder, ticketId, { body: "On it.", files: [] });
+    expect(
+      await db
+        .select({ recipientId: notifications.recipientId, event: notifications.event })
+        .from(notifications)
+        .where(eq(notifications.subjectId, ticketId)),
+    ).toEqual([{ recipientId: creator, event: "COMMENTED" }]);
   });
 
   it("gives someone who can't see the ticket no upload link, no comment and no file link", async () => {
