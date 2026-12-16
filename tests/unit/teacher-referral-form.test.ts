@@ -1,0 +1,137 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import {
+  initialStatus,
+  mustBeEmergency,
+  type NewReferralInput,
+  NewReferralSchema,
+} from "#/lib/teacher-referrals/form";
+
+const routine: NewReferralInput = {
+  studentId: "stu_1",
+  boarding: null,
+  guardianContact: "",
+  signs: ["WITHDRAWING"],
+  concernNote: "",
+  askedAboutSuicide: false,
+  urgency: "ROUTINE",
+  abuseConcern: false,
+  reportedToPrincipal: false,
+  sexualAssault72h: false,
+  service: "COUNSELLING",
+  principalApproved: true,
+  studentAssent: true,
+  parentConsent: "WRITTEN",
+  consentWitness: null,
+  shaStatus: "UNKNOWN",
+  followUpDate: "2026-03-10",
+  escort: null,
+  selfNavigating: false,
+  selfNavReason: null,
+  selfNavAgreed: false,
+  enteredFromPaper: false,
+  paperDate: null,
+};
+
+function problems(changes: Partial<NewReferralInput>) {
+  const result = NewReferralSchema.safeParse({ ...routine, ...changes });
+  if (result.success) return {};
+  return Object.fromEntries(result.error.issues.map((i) => [String(i.path[0]), i.message]));
+}
+
+describe("a teacher's new referral", () => {
+  it("accepts a complete routine referral and blanks empty text", () => {
+    const parsed = NewReferralSchema.parse(routine);
+    expect(parsed.guardianContact).toBeNull();
+    expect(initialStatus(parsed)).toBe("SUBMITTED");
+  });
+
+  it("needs something noticed", () => {
+    expect(problems({ signs: [], concernNote: "  " })).toEqual({
+      concernNote: "Tick what you noticed or describe it in your own words.",
+    });
+    expect(problems({ signs: [], concernNote: "Sits alone at lunch" })).toEqual({});
+  });
+
+  it("makes a danger sign or a recent sexual assault an Emergency", () => {
+    expect(mustBeEmergency({ signs: ["HOPELESSNESS"], sexualAssault72h: false })).toBe(false);
+    expect(mustBeEmergency({ signs: ["PLAN_OR_MEANS"], sexualAssault72h: false })).toBe(true);
+    expect(mustBeEmergency({ signs: [], sexualAssault72h: true })).toBe(true);
+    expect(problems({ signs: ["WANTS_TO_DIE"] })).toEqual({
+      urgency: "A danger sign or a recent sexual assault makes this an Emergency.",
+    });
+  });
+
+  it("sends a recent sexual assault to GBV care as a child protection case", () => {
+    expect(problems({ urgency: "EMERGENCY", sexualAssault72h: true, abuseConcern: true })).toEqual({
+      service: "After a sexual assault, the service is GBV and post-rape care.",
+    });
+    expect(
+      problems({
+        urgency: "EMERGENCY",
+        sexualAssault72h: true,
+        service: "GBV_POST_RAPE_CARE",
+      }),
+    ).toEqual({ abuseConcern: "Tick the child protection box for a sexual assault." });
+  });
+
+  it("needs abuse reported, the principal's approval and the student's assent, except in an emergency", () => {
+    const missing = {
+      abuseConcern: true,
+      reportedToPrincipal: false,
+      principalApproved: false,
+      studentAssent: false,
+    };
+    expect(problems(missing)).toEqual({
+      reportedToPrincipal: "Tell the principal or the Children's Officer today, then tick this.",
+      principalApproved: "Confirm the principal has approved, or will be told today.",
+      studentAssent: "Explain the referral to the student and record their agreement.",
+    });
+    expect(problems({ ...missing, urgency: "EMERGENCY" })).toEqual({});
+  });
+
+  it("asks no assent while consent is not in yet, and saves it as consent pending", () => {
+    const pending = NewReferralSchema.parse({
+      ...routine,
+      parentConsent: "NOT_YET",
+      studentAssent: false,
+    });
+    expect(initialStatus(pending)).toBe("CONSENT_PENDING");
+    expect(initialStatus({ ...pending, urgency: "EMERGENCY" })).toBe("SUBMITTED");
+  });
+
+  it("needs a witness for phone consent, and child protection when the parent may harm", () => {
+    expect(problems({ parentConsent: "PHONE_WITNESSED", consentWitness: " " })).toEqual({
+      consentWitness: "Add the name of the witness to the phone consent.",
+    });
+    expect(problems({ parentConsent: "PARENT_MAY_HARM" })).toEqual({
+      abuseConcern: "Tick the child protection box when the parent may be the cause of harm.",
+    });
+  });
+
+  it("lets a student go on their own once agreed, but never in an emergency", () => {
+    expect(problems({ selfNavigating: true })).toEqual({
+      selfNavAgreed: "Agree it with the student first.",
+    });
+    const own = NewReferralSchema.parse({ ...routine, selfNavigating: true, selfNavAgreed: true });
+    expect(initialStatus(own)).toBe("SELF_NAVIGATING");
+    expect(
+      problems({
+        selfNavigating: true,
+        selfNavAgreed: true,
+        urgency: "EMERGENCY",
+        signs: [],
+        concernNote: "x",
+      }),
+    ).toEqual({
+      selfNavigating: "An emergency cannot be left to the student. Send it to the clinical team.",
+    });
+  });
+
+  it("needs the paper form's date", () => {
+    expect(problems({ enteredFromPaper: true })).toEqual({
+      paperDate: "Add the date on the paper form.",
+    });
+  });
+});

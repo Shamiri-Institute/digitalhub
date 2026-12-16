@@ -524,6 +524,13 @@ export const ReferralUrgency = {
 } as const;
 export type ReferralUrgency = (typeof ReferralUrgency)[keyof typeof ReferralUrgency];
 
+export const REFERRAL_URGENCY_LABELS: Record<ReferralUrgency, string> = {
+  EMERGENCY: "Emergency",
+  URGENT: "Urgent",
+  PRIORITY: "Priority",
+  ROUTINE: "Routine",
+};
+
 export const ReferralService = {
   COUNSELLING: "COUNSELLING",
   PSYCHIATRY_REVIEW: "PSYCHIATRY_REVIEW",
@@ -534,6 +541,15 @@ export const ReferralService = {
 } as const;
 export type ReferralService = (typeof ReferralService)[keyof typeof ReferralService];
 
+export const REFERRAL_SERVICE_LABELS: Record<ReferralService, string> = {
+  COUNSELLING: "Counselling",
+  PSYCHIATRY_REVIEW: "Psychiatry review",
+  ADOLESCENT_CLINIC: "Adolescent clinic",
+  GBV_POST_RAPE_CARE: "GBV and post-rape care",
+  SUBSTANCE_USE: "Substance use",
+  NOT_SURE: "Not sure: the clinical team will advise",
+};
+
 export const ParentConsent = {
   WRITTEN: "WRITTEN",
   PHONE_WITNESSED: "PHONE_WITNESSED",
@@ -542,12 +558,25 @@ export const ParentConsent = {
 } as const;
 export type ParentConsent = (typeof ParentConsent)[keyof typeof ParentConsent];
 
+export const PARENT_CONSENT_LABELS: Record<ParentConsent, string> = {
+  WRITTEN: "Written (consent form)",
+  PHONE_WITNESSED: "By phone, with a witness",
+  NOT_YET: "Not yet, refused or unreachable",
+  PARENT_MAY_HARM: "Parent may be the cause of harm",
+};
+
 export const ShaStatus = {
   REGISTERED: "REGISTERED",
   NOT_REGISTERED: "NOT_REGISTERED",
   UNKNOWN: "UNKNOWN",
 } as const;
 export type ShaStatus = (typeof ShaStatus)[keyof typeof ShaStatus];
+
+export const SHA_STATUS_LABELS: Record<ShaStatus, string> = {
+  REGISTERED: "Registered",
+  NOT_REGISTERED: "Not registered: steps given to the family",
+  UNKNOWN: "Unknown",
+};
 
 export const ReferralClosureOutcome = {
   CARE_COMPLETED: "CARE_COMPLETED",
