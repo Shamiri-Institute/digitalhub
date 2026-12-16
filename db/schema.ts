@@ -1327,6 +1327,8 @@ export const implementerMember = pgTable(
       .onUpdate("cascade")
       .onDelete("restrict"),
     index("implementer_members_user_id_idx").on(table.userId),
+    // For notifications: a notification's role must belong to its recipient.
+    unique("implementer_members_id_user_id_key").on(table.id, table.userId),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [user.id],
@@ -4734,5 +4736,73 @@ export const fellowGroupReport = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
+  ],
+);
+
+// What a user is told about. A row points at its subject by type and id, not by a foreign key,
+// so any record can be a subject; lib/notifications/registry.ts lists the types and their events.
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("notification")),
+    recipientId: varchar("recipient_id", { length: 255 }).notNull(),
+    // The role the notification was for, so its link opens the subject in that role.
+    recipientMembershipId: integer("recipient_membership_id"),
+    // Null when the system acted.
+    actorId: varchar("actor_id", { length: 255 }),
+    subjectType: varchar("subject_type", { length: 64 }).notNull(),
+    // Null for a notification about no one record, such as a digest.
+    subjectId: text("subject_id"),
+    event: varchar({ length: 64 }).notNull(),
+    // Facts about the event that never change. Never text a user typed, which they may later hide.
+    data: jsonb().$type<JsonValue>(),
+    readAt: timestamp("read_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("notifications_recipient_id_created_at_idx").on(table.recipientId, table.createdAt),
+    index("notifications_recipient_id_created_at_unread_idx")
+      .on(table.recipientId, table.createdAt)
+      .where(sql`${table.readAt} is null`),
+    index("notifications_recipient_id_subject_type_subject_id_idx").on(
+      table.recipientId,
+      table.subjectType,
+      table.subjectId,
+    ),
+    index("notifications_recipient_membership_id_idx").on(table.recipientMembershipId),
+    index("notifications_actor_id_idx").on(table.actorId),
+    foreignKey({
+      columns: [table.recipientId],
+      foreignColumns: [user.id],
+      name: "notifications_recipient_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.recipientMembershipId],
+      foreignColumns: [implementerMember.id],
+      name: "notifications_recipient_membership_id_fkey",
+    })
+      // Removing a hub manager deletes their membership; the notification stays, without a role.
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    // Ties the role to the recipient. No delete action: the key above nulls the role first.
+    foreignKey({
+      columns: [table.recipientMembershipId, table.recipientId],
+      foreignColumns: [implementerMember.id, implementerMember.userId],
+      name: "notifications_recipient_membership_id_recipient_id_fkey",
+    }).onUpdate("cascade"),
+    foreignKey({
+      columns: [table.actorId],
+      foreignColumns: [user.id],
+      name: "notifications_actor_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
   ],
 );
