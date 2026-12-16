@@ -1,3 +1,4 @@
+import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 
 import {
@@ -8,6 +9,7 @@ import {
   ShaStatus,
   TeacherReferralStatus,
 } from "#/db/enums";
+import { SCHOOL_TIME_ZONE } from "#/lib/schedule-view";
 
 // What a teacher can tick under "What you noticed". The codes are stored in teacher_referrals.signs.
 export const REFERRAL_SIGN_GROUPS = [
@@ -202,4 +204,15 @@ export function initialStatus(v: NewReferral) {
     return TeacherReferralStatus.CONSENT_PENDING;
   }
   return TeacherReferralStatus.SUBMITTED;
+}
+
+/**
+ * When a referral copied from a paper form happened. The form carries a date but no time: it is
+ * taken as 08:00 in Kenya on that day, or now if that is still to come today. Null for a date after
+ * today.
+ */
+export function paperFormTime(date: string, now: Date) {
+  if (date > formatInTimeZone(now, SCHOOL_TIME_ZONE, "yyyy-MM-dd")) return null;
+  const at = new Date(`${date}T08:00:00+03:00`);
+  return at < now ? at : now;
 }

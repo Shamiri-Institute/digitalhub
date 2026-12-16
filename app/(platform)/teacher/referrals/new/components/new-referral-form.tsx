@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
-import { toast, toastOnError } from "#/components/ui/use-toast";
+import { toast, toastOnError, toastOnFailure } from "#/components/ui/use-toast";
 import { cn } from "#/lib/utils";
 import {
   enumValues,
@@ -60,6 +60,7 @@ type StudentOption = {
   admissionNumber: string | null;
   form: number | null;
   stream: string | null;
+  openReference: string | null;
 };
 
 const today = () => format(new Date(), "yyyy-MM-dd");
@@ -223,25 +224,33 @@ export function NewReferralForm({
   );
 
   const setUrgency = (value: ReferralUrgency) => {
+    if (value === form.getValues("urgency")) return;
     form.setValue("urgency", value, { shouldValidate: form.formState.isSubmitted });
     form.setValue("followUpDate", followUpFor(value));
-    if (value === "EMERGENCY") window.scrollTo({ top: 0, behavior: "smooth" });
+    if (value === "EMERGENCY") {
+      // The self-navigation boxes are hidden in an emergency, so a tick left there could not be seen.
+      form.setValue("selfNavigating", false);
+      form.setValue("selfNavAgreed", false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const onSubmit = (values: NewReferral) => {
-    startSaving(async () => {
-      const response = await createReferral(values);
-      if (!response.success || !response.data) {
-        toast({ variant: "destructive", description: response.message });
-        return;
-      }
-      toast({ description: response.message });
-      router.push(
-        response.data.status === "SELF_NAVIGATING"
-          ? `/teacher/referrals/${response.data.id}/slip`
-          : "/teacher/referrals",
-      );
-    });
+    startSaving(() =>
+      toastOnFailure(async () => {
+        const response = await createReferral(values);
+        if (!response.success || !response.data) {
+          toast({ variant: "destructive", description: response.message });
+          return;
+        }
+        toast({ description: response.message });
+        router.push(
+          response.data.status === "SELF_NAVIGATING"
+            ? `/teacher/referrals/${response.data.id}/slip`
+            : "/teacher/referrals",
+        );
+      }),
+    );
   };
 
   const outcome = emergency
@@ -318,6 +327,24 @@ export function NewReferralForm({
                 </FormItem>
               )}
             />
+            {chosenStudent?.openReference && (
+              <Alert variant="destructive" className="flex flex-col gap-2">
+                <p>
+                  This student already has an open referral, {chosenStudent.openReference}, so a new
+                  one cannot be recorded. If they are in danger now, phone a facility&apos;s
+                  emergency number and tell the clinical team about {chosenStudent.openReference}.
+                </p>
+                {emergencyNumbers.length > 0 && (
+                  <ul className="space-y-1 font-semibold">
+                    {emergencyNumbers.map((f) => (
+                      <li key={f.id}>
+                        {f.name}: {phoneLink(f.phone)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Alert>
+            )}
             {schoolBoarding(boardingDay) === null && (
               <FormField
                 control={control}
@@ -764,7 +791,7 @@ export function NewReferralForm({
             <Button
               type="submit"
               variant={emergency ? "destructive" : "brand"}
-              disabled={isSaving}
+              disabled={isSaving || Boolean(chosenStudent?.openReference)}
               loading={isSaving}
             >
               {outcome.submit}

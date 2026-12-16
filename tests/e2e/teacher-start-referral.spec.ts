@@ -222,16 +222,13 @@ test("a teacher refers a student from their own school to the clinical team", as
 
   await page.goto(getUrl("/teacher/referrals/new"));
   await pickStudent(page, setup.students.amina.name);
-  await page.getByLabel("Hopelessness").check();
-  await page.getByLabel(/Routine: Seen within 30 days/).check();
-  await page.getByLabel(/The principal has approved/).check();
-  await page.getByLabel(/they agree/).check();
-  await page.getByLabel("Written (consent form)").check();
-  await page.getByLabel("Registered", { exact: true }).check();
-  await page.getByRole("button", { name: "Send to the clinical team" }).click();
   await expect(
-    page.getByText(`This student already has an open referral, ${referral.reference}.`).first(),
+    page.getByText(
+      `This student already has an open referral, ${referral.reference}, so a new one cannot be recorded.`,
+      { exact: false },
+    ),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to the clinical team" })).toBeDisabled();
 });
 
 test("a danger sign makes the referral an emergency, sent without consent", async ({
@@ -244,8 +241,15 @@ test("a danger sign makes the referral an emergency, sent without consent", asyn
   await page.goto(getUrl("/teacher/referrals/new"));
 
   await pickStudent(page, setup.students.brian.name);
+  await page.getByLabel("Hopelessness").check();
+  await page.getByLabel(/Routine: Seen within 30 days/).check();
+  await page.getByLabel(/prefers to go to a facility on their own/).check();
+  await page.getByLabel(/I have agreed this with the student/).check();
   await page.getByLabel("Talking about wanting to die").check();
   await expect(page.getByLabel(/Emergency: Seen within the hour/)).toBeChecked();
+  await page.getByLabel("Follow-up date").fill("2099-01-15");
+  await page.getByLabel("Hopelessness").uncheck();
+  await expect(page.getByLabel("Follow-up date")).toHaveValue("2099-01-15");
   const steps = page.getByRole("alert").filter({ hasText: "Emergency: act first, record after" });
   await expect(steps).toContainText(`${setup.facility.name}: +254 712 000999`);
   await page.getByLabel("Not yet, refused or unreachable").check();

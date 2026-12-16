@@ -6,6 +6,7 @@ import {
   mustBeEmergency,
   type NewReferralInput,
   NewReferralSchema,
+  paperFormTime,
 } from "#/lib/teacher-referrals/form";
 
 const routine: NewReferralInput = {
@@ -133,5 +134,25 @@ describe("a teacher's new referral", () => {
     expect(problems({ enteredFromPaper: true })).toEqual({
       paperDate: "Add the date on the paper form.",
     });
+  });
+});
+
+describe("paperFormTime", () => {
+  const morning = new Date("2026-12-16T07:15:00+03:00");
+
+  it("takes a past paper form as 08:00 in Kenya on its date", () => {
+    expect(paperFormTime("2026-12-15", morning)?.toISOString()).toBe("2026-12-15T05:00:00.000Z");
+  });
+
+  it("takes a form dated today as now until 08:00 has passed", () => {
+    expect(paperFormTime("2026-12-16", morning)?.toISOString()).toBe("2026-12-16T04:15:00.000Z");
+    const noon = new Date("2026-12-16T12:00:00+03:00");
+    expect(paperFormTime("2026-12-16", noon)?.toISOString()).toBe("2026-12-16T05:00:00.000Z");
+  });
+
+  it("refuses a date after today in Kenya", () => {
+    expect(paperFormTime("2026-12-17", morning)).toBeNull();
+    const lateUtc = new Date("2026-12-16T22:30:00Z");
+    expect(paperFormTime("2026-12-17", lateUtc)?.toISOString()).toBe("2026-12-16T22:30:00.000Z");
   });
 });

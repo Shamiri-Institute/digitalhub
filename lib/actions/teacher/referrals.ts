@@ -12,14 +12,10 @@ import {
   initialStatus,
   type NewReferralInput,
   NewReferralSchema,
+  paperFormTime,
 } from "#/lib/teacher-referrals/form";
 import { assertTransition } from "#/lib/teacher-referrals/transitions";
 import type { ActionResponse } from "#/types/actions.types";
-
-// A paper form carries a date but no time: it is taken as 08:00 in Kenya on that day.
-function paperFormTime(date: string) {
-  return new Date(`${date}T08:00:00+03:00`);
-}
 
 export async function createReferral(
   data: NewReferralInput,
@@ -33,11 +29,12 @@ export async function createReferral(
     const status = initialStatus(referral);
     assertTransition(null, status, "TEACHER");
 
+    const now = new Date();
     const at =
       referral.enteredFromPaper && referral.paperDate
-        ? paperFormTime(referral.paperDate)
-        : new Date();
-    if (at > new Date()) throw new ActionError("The date on the paper form is in the future.");
+        ? paperFormTime(referral.paperDate, now)
+        : now;
+    if (!at) throw new ActionError("The date on the paper form is in the future.");
     const { schoolId } = teacher.profile;
 
     const id = await db.transaction(async (tx) => {
