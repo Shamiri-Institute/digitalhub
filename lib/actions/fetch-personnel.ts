@@ -31,6 +31,7 @@ export async function fetchImplementerPersonnel() {
     fellowRows,
     clinicalLeadRows,
     clinicalTeamRows,
+    teacherRows,
   ] = await Promise.all([
     db.query.adminUser.findMany({
       where: (a, { inArray }) => inArray(a.id, memberIds),
@@ -75,6 +76,19 @@ export async function fetchImplementerPersonnel() {
       orderBy: (ct, { asc }) => asc(ct.name),
       with: {
         assignedHub: { columns: { hubName: true }, with: { project: { columns: { name: true } } } },
+      },
+    }),
+    db.query.teacher.findMany({
+      where: (t, { inArray }) => inArray(t.id, memberIds),
+      columns: { id: true, teacherName: true },
+      orderBy: (t, { asc }) => asc(t.teacherName),
+      with: {
+        school: {
+          columns: {},
+          with: {
+            hub: { columns: { hubName: true }, with: { project: { columns: { name: true } } } },
+          },
+        },
       },
     }),
   ]);
@@ -125,6 +139,14 @@ export async function fetchImplementerPersonnel() {
     project: ct.assignedHub?.project?.name,
   }));
 
+  const teachers: Personnel[] = teacherRows.map((t) => ({
+    id: t.id,
+    role: ImplementerRole.TEACHER,
+    label: t.teacherName,
+    hub: t.school.hub?.hubName,
+    project: t.school.hub?.project?.name,
+  }));
+
   const personnel = [
     ...admins,
     ...hubCoordinators,
@@ -132,6 +154,7 @@ export async function fetchImplementerPersonnel() {
     ...fellows,
     ...clinicalLeads,
     ...clinicalTeams,
+    ...teachers,
   ];
 
   const activePersonnelId = activeMembership.identifier || "";

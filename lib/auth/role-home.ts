@@ -7,6 +7,7 @@ export const roleHome: Record<ImplementerRole, string> = {
   [ImplementerRole.FELLOW]: "/fel",
   [ImplementerRole.CLINICAL_LEAD]: "/cl",
   [ImplementerRole.CLINICAL_TEAM]: "/ct",
+  [ImplementerRole.TEACHER]: "/teacher",
   [ImplementerRole.ADMIN]: "/admin",
   [ImplementerRole.OPERATIONS]: "/admin",
 };

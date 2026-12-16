@@ -1,5 +1,5 @@
 {
-  "id": "02a3a653-88ea-415c-afd0-6673f5dfafa1",
+  "id": "a96555eb-ac16-4221-a2e6-481356cf8f69",
   "prevId": "66828d9b-8d00-444c-8dce-40e5bead2ad3",
   "version": "7",
   "dialect": "postgresql",
@@ -5659,167 +5659,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.referral_facilities": {
-      "name": "referral_facilities",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hub_id": {
-          "name": "hub_id",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "county": {
-          "name": "county",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sub_county": {
-          "name": "sub_county",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "level": {
-          "name": "level",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ownership": {
-          "name": "ownership",
-          "type": "facility_ownership",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hours": {
-          "name": "hours",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "services": {
-          "name": "services",
-          "type": "facility_service[]",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "mental_health_contact_name": {
-          "name": "mental_health_contact_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mental_health_contact_phone": {
-          "name": "mental_health_contact_phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mental_health_contact_email": {
-          "name": "mental_health_contact_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "handles_emergencies": {
-          "name": "handles_emergencies",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "emergency_phone": {
-          "name": "emergency_phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "referral_facilities_hub_id_idx": {
-          "name": "referral_facilities_hub_id_idx",
-          "columns": [
-            {
-              "expression": "hub_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "referral_facilities_hub_id_fkey": {
-          "name": "referral_facilities_hub_id_fkey",
-          "tableFrom": "referral_facilities",
-          "tableTo": "hubs",
-          "columnsFrom": ["hub_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "referral_facilities_level_check": {
-          "name": "referral_facilities_level_check",
-          "value": "\"referral_facilities\".\"level\" BETWEEN 2 AND 6"
-        },
-        "referral_facilities_emergency_phone_check": {
-          "name": "referral_facilities_emergency_phone_check",
-          "value": "NOT \"referral_facilities\".\"handles_emergencies\" OR \"referral_facilities\".\"emergency_phone\" IS NOT NULL"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.schools": {
@@ -11752,6 +11591,182 @@
       },
       "isRLSEnabled": false
     },
+    "public.teachers": {
+      "name": "teachers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "implementer_id": {
+          "name": "implementer_id",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "teacher_name": {
+          "name": "teacher_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "teacher_email": {
+          "name": "teacher_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cell_number": {
+          "name": "cell_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confidentiality_accepted_at": {
+          "name": "confidentiality_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "added_by_clinical_lead_id": {
+          "name": "added_by_clinical_lead_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "teachers_school_id_active_key": {
+          "name": "teachers_school_id_active_key",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"teachers\".\"archived_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "teachers_implementer_id_idx": {
+          "name": "teachers_implementer_id_idx",
+          "columns": [
+            {
+              "expression": "implementer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "teachers_school_id_idx": {
+          "name": "teachers_school_id_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "teachers_added_by_clinical_lead_id_idx": {
+          "name": "teachers_added_by_clinical_lead_id_idx",
+          "columns": [
+            {
+              "expression": "added_by_clinical_lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "teachers_implementer_id_fkey": {
+          "name": "teachers_implementer_id_fkey",
+          "tableFrom": "teachers",
+          "tableTo": "implementers",
+          "columnsFrom": ["implementer_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "teachers_school_id_fkey": {
+          "name": "teachers_school_id_fkey",
+          "tableFrom": "teachers",
+          "tableTo": "schools",
+          "columnsFrom": ["school_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "teachers_added_by_clinical_lead_id_fkey": {
+          "name": "teachers_added_by_clinical_lead_id_fkey",
+          "tableFrom": "teachers",
+          "tableTo": "clinical_leads",
+          "columnsFrom": ["added_by_clinical_lead_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.ticket_attachments": {
       "name": "ticket_attachments",
       "schema": "",
@@ -13575,22 +13590,6 @@
       "schema": "public",
       "values": ["Active", "Terminated", "FollowUp", "Referred"]
     },
-    "public.facility_ownership": {
-      "name": "facility_ownership",
-      "schema": "public",
-      "values": ["PUBLIC", "FAITH_BASED", "PRIVATE"]
-    },
-    "public.facility_service": {
-      "name": "facility_service",
-      "schema": "public",
-      "values": [
-        "COUNSELLING",
-        "PSYCHIATRY",
-        "ADOLESCENT_CLINIC",
-        "GBV_POST_RAPE_CARE",
-        "SUBSTANCE_USE"
-      ]
-    },
     "public.fidelity_rating_status": {
       "name": "fidelity_rating_status",
       "schema": "public",
@@ -13616,7 +13615,8 @@
         "OPERATIONS",
         "FELLOW",
         "CLINICAL_LEAD",
-        "CLINICAL_TEAM"
+        "CLINICAL_TEAM",
+        "TEACHER"
       ]
     },
     "public.questionnaire_types": {

@@ -10,6 +10,8 @@ import {
   Cookie,
   GraduationCap,
   Hospital,
+  House,
+  LibraryBig,
   LogOut,
   type LucideIcon,
   Menu,
@@ -122,6 +124,13 @@ function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
         { segment: "facilities", label: "Facilities", icon: Hospital },
         ticketsTab,
       ];
+    case "teacher":
+      return [
+        { segment: "", label: "Home", icon: House },
+        { segment: "referrals", label: "My referrals", icon: ClipboardList },
+        { segment: "summary", label: "School summary", icon: School },
+        { segment: "resources", label: "Resources", icon: LibraryBig },
+      ];
     default:
       return [];
   }
@@ -164,7 +173,7 @@ export function LayoutClient({
   const avatarUrl = user?.image ?? null;
   const homeHref = user?.activeMembership ? roleHome[user.activeMembership.role] : "/";
   const hasSwitchers = adminProjects !== null || personnel !== null || isAdminUser;
-  const hasReporting = !["fel", "cl", "ct", "admin"].includes(mainRoute);
+  const hasReporting = !["fel", "cl", "ct", "admin", "teacher"].includes(mainRoute);
   const reportingActive = subRoute === "reporting";
 
   const avatar = (
@@ -293,11 +302,12 @@ export function LayoutClient({
             className="no-scrollbar flex items-center gap-8 overflow-x-auto ps-2 pe-10 mask-r-from-90% lg:mask-none"
           >
             {roleTabs(mainRoute, adminTabs).map((tab) => {
-              const active = subRoute === tab.segment || subRoute === tab.alsoActiveOn;
+              const segment = subRoute ?? "";
+              const active = segment === tab.segment || segment === tab.alsoActiveOn;
               return (
                 <Link
                   key={tab.segment}
-                  href={`/${mainRoute}/${tab.segment}`}
+                  href={tab.segment ? `/${mainRoute}/${tab.segment}` : `/${mainRoute}`}
                   ref={active ? revealActiveTab : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn("tab-link", active && "active")}

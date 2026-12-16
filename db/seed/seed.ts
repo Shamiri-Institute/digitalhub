@@ -40,6 +40,7 @@ import {
   arsenalSupervisors,
   careAdminEmail,
   emiratesAcademy,
+  emiratesAcademyTeacher,
   plainAdminEmail,
   operationsAdminEmail,
   researchAdminEmail,
@@ -715,6 +716,65 @@ async function createClinicalTeam(arsenal: Hub) {
     identifier: clinicalTeamId,
   });
   return created;
+}
+
+/** One teacher per hub, at its first school; Emirates Academy's is the fixture teacher. */
+async function createTeachers(schools: SchoolCreationResult, emails: Set<string>) {
+  console.log("creating teachers");
+  const firstSchoolOfHub = new Map<string, SchoolCreationResult[number]>();
+  for (const school of schools.toSorted((a, b) => a.visibleId.localeCompare(b.visibleId))) {
+    if (school.hubId && !firstSchoolOfHub.has(school.hubId)) {
+      firstSchoolOfHub.set(school.hubId, school);
+    }
+  }
+  const emirates = schools.find((school) => school.schoolName === emiratesAcademy.schoolName);
+  if (emirates?.hubId) firstSchoolOfHub.set(emirates.hubId, emirates);
+
+  const teachers = [...firstSchoolOfHub.values()].map((school) => {
+    let details = emiratesAcademyTeacher;
+    if (school !== emirates) {
+      let teacherEmail = faker.internet.email().toLowerCase();
+      while (emails.has(teacherEmail)) teacherEmail = faker.internet.email().toLowerCase();
+      details = {
+        teacherName: faker.person.fullName(),
+        teacherEmail,
+        cellNumber: faker.helpers.fromRegExp("2541[1-9]{8}"),
+        title: "Teacher",
+      };
+    }
+    emails.add(details.teacherEmail);
+    return {
+      userId: objectId("user"),
+      profile: {
+        ...details,
+        id: objectId("tch"),
+        schoolId: school.id,
+        implementerId: school.hub?.implementerId ?? "",
+      },
+    };
+  });
+
+  await insertMany(
+    schema.user,
+    teachers.map(({ userId, profile }) => ({
+      id: userId,
+      email: profile.teacherEmail,
+      name: profile.teacherName,
+    })),
+  );
+  await insertMany(
+    schema.teacher,
+    teachers.map(({ profile }) => profile),
+  );
+  await insertMany(
+    schema.implementerMember,
+    teachers.map(({ userId, profile }) => ({
+      userId,
+      implementerId: profile.implementerId,
+      role: ImplementerRole.TEACHER,
+      identifier: profile.id,
+    })),
+  );
 }
 
 const TWO_WEEKS_SCALE = [
@@ -2201,11 +2261,12 @@ async function main() {
     hubs,
     defaultProjectId,
   );
+  const schools = await createSchools(hubs, arsenal, otherHubs, supervisors);
+  await createTeachers(schools, userEmailSet);
   // One creation time for every seeded user, so a picker that orders by it and then by email picks
   // the same user after every reset, and users a test adds come after them.
   await db.update(schema.user).set({ createdAt: seedToday });
 
-  const schools = await createSchools(hubs, arsenal, otherHubs, supervisors);
   await createInterventionGroups(schools, fellows);
   const schoolsWithGroupsAndFellows = await loadSchoolsWithGroupsAndHub();
   const students = await createStudentsForSchools(schoolsWithGroupsAndFellows);

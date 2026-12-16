@@ -3,7 +3,7 @@ import { and, eq, sql, TransactionRollbackError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db, type Transaction } from "#/db/client";
-import { adminUser, fellow, implementerMember } from "#/db/schema";
+import { adminUser, fellow, implementerMember, teacher } from "#/db/schema";
 
 // The checks are deferred to commit, so this forces them with SET CONSTRAINTS and then rolls back.
 // It returns the error a commit would raise, or null.
@@ -21,7 +21,7 @@ async function commitError(write: (tx: Transaction) => Promise<unknown>) {
   return null;
 }
 
-async function memberOfRole(role: "FELLOW" | "ADMIN") {
+async function memberOfRole(role: "FELLOW" | "ADMIN" | "TEACHER") {
   const membership = await db.query.implementerMember.findFirst({
     where: (m, { and, eq, isNotNull }) => and(eq(m.role, role), isNotNull(m.identifier)),
     orderBy: (m, { asc }) => asc(m.id),
@@ -41,6 +41,7 @@ describe("implementer_members.identifier", () => {
         when 'FELLOW' then exists (select 1 from fellows p where p.id = m.identifier)
         when 'CLINICAL_LEAD' then exists (select 1 from clinical_leads p where p.id = m.identifier)
         when 'CLINICAL_TEAM' then exists (select 1 from clinical_teams p where p.id = m.identifier)
+        when 'TEACHER' then exists (select 1 from teachers p where p.id = m.identifier)
       end`);
     expect(result.rows[0]?.count).toBe(0);
   });
@@ -83,6 +84,25 @@ describe("implementer_members.identifier", () => {
       tx.delete(adminUser).where(eq(adminUser.id, member.identifier)),
     );
     expect(error).toMatch(/is the identifier of a ADMIN membership/);
+  });
+
+  it("rejects a teacher membership whose identifier has no teacher", async () => {
+    const member = await memberOfRole("TEACHER");
+    const error = await commitError((tx) =>
+      tx
+        .update(implementerMember)
+        .set({ identifier: "tch_doesnotexist" })
+        .where(eq(implementerMember.id, member.id)),
+    );
+    expect(error).toMatch(/points at TEACHER tch_doesnotexist, which does not exist/);
+  });
+
+  it("rejects deleting a teacher that a membership points at", async () => {
+    const member = await memberOfRole("TEACHER");
+    const error = await commitError((tx) =>
+      tx.delete(teacher).where(eq(teacher.id, member.identifier)),
+    );
+    expect(error).toMatch(/teachers \S+ is the identifier of a TEACHER membership/);
   });
 
   it("accepts renaming a profile together with its memberships", async () => {

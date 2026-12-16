@@ -2798,6 +2798,64 @@ export const clinicalTeam = pgTable(
   ],
 );
 
+export const teacher = pgTable(
+  "teachers",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("tch")),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+    archivedAt: timestamp("archived_at", { withTimezone: true, mode: "date" }),
+    implementerId: varchar("implementer_id", { length: 255 }).notNull(),
+    schoolId: varchar("school_id", { length: 255 }).notNull(),
+    teacherName: text("teacher_name").notNull(),
+    teacherEmail: text("teacher_email").notNull(),
+    cellNumber: text("cell_number"),
+    title: text(),
+    confidentialityAcceptedAt: timestamp("confidentiality_accepted_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    addedByClinicalLeadId: text("added_by_clinical_lead_id"),
+  },
+  (table) => [
+    uniqueIndex("teachers_school_id_active_key")
+      .on(table.schoolId)
+      .where(sql`${table.archivedAt} IS NULL`),
+    index("teachers_implementer_id_idx").on(table.implementerId),
+    foreignKey({
+      columns: [table.implementerId],
+      foreignColumns: [implementer.id],
+      name: "teachers_implementer_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    index("teachers_school_id_idx").on(table.schoolId),
+    foreignKey({
+      columns: [table.schoolId],
+      foreignColumns: [school.id],
+      name: "teachers_school_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    index("teachers_added_by_clinical_lead_id_idx").on(table.addedByClinicalLeadId),
+    foreignKey({
+      columns: [table.addedByClinicalLeadId],
+      foreignColumns: [clinicalLead.id],
+      name: "teachers_added_by_clinical_lead_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+  ],
+);
+
 // Where the clinical team refers students. Each facility has its own mental health contact, whom
 // the clinical team phones.
 export const referralFacility = pgTable(

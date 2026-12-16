@@ -163,6 +163,53 @@ export const currentClinicalTeam = cache(async () => {
   };
 });
 
+export type CurrentTeacher = Awaited<ReturnType<typeof currentTeacher>>;
+
+export const currentTeacher = cache(async () => {
+  const session = await getCurrentUserSession();
+  if (!session) {
+    return null;
+  }
+  const membership = requireRole(session, ImplementerRole.TEACHER);
+  if (!membership?.identifier) {
+    return null;
+  }
+  const { identifier } = membership;
+
+  const teacher = await db.query.teacher.findFirst({
+    where: (t, { eq }) => eq(t.id, identifier),
+    with: { school: { columns: { id: true, schoolName: true, hubId: true } } },
+  });
+
+  if (!teacher || teacher.implementerId !== membership.implementerId) {
+    return null;
+  }
+
+  return { profile: teacher, session };
+});
+
+/**
+ * The signed-in teacher for /teacher pages. Another role goes to its own home. A teacher whose
+ * profile cannot be loaded is signed out with an error: sending them to /login would bounce them
+ * straight back here, because /login sends a signed-in user to their role's home.
+ */
+export async function requireTeacher() {
+  const session = await getCurrentUserSession();
+  const userId = session?.user.id;
+  if (!userId) redirect("/login");
+  const activeMembership = session?.user.activeMembership;
+  const role = activeMembership?.role;
+  if (role !== ImplementerRole.TEACHER) redirect(role ? roleHome[role] : "/login");
+  const teacher = await currentTeacher();
+  if (!teacher) {
+    return signOutWithError(
+      userId,
+      "Your teacher profile could not be loaded. Please contact your clinical lead.",
+    );
+  }
+  return teacher;
+}
+
 export type CurrentAdminUser = Awaited<ReturnType<typeof currentAdminUser>>;
 
 export const currentAdminUser = cache(async () => {
@@ -198,6 +245,11 @@ export const currentAdminUser = cache(async () => {
   return { profile: adminUser, session };
 });
 
+async function signOutWithError(userId: string, message: string): Promise<never> {
+  await db.delete(sessionTable).where(eq(sessionTable.userId, userId));
+  redirect(`/login?error=${encodeURIComponent(message)}`);
+}
+
 export async function getCurrentUserSession() {
   const session = await getCachedSession();
   if (!session?.user.id) {
@@ -205,8 +257,7 @@ export async function getCurrentUserSession() {
   }
 
   if (!session.user.activeMembership) {
-    await db.delete(sessionTable).where(eq(sessionTable.userId, session.user.id));
-    redirect(`/login?error=${encodeURIComponent("No active membership for this account")}`);
+    return signOutWithError(session.user.id, "No active membership for this account");
   }
 
   return session;
@@ -244,6 +295,8 @@ export const getCurrentPersonnel = cache(async () => {
       return currentClinicalLead();
     case ImplementerRole.CLINICAL_TEAM:
       return currentClinicalTeam();
+    case ImplementerRole.TEACHER:
+      return currentTeacher();
     case ImplementerRole.ADMIN:
       return currentAdminUser();
     default:

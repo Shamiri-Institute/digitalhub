@@ -62,6 +62,7 @@ import {
   supervisor,
   supervisorAttendance,
   supervisorComplaints,
+  teacher,
   ticketAttachments,
   ticketEvents,
   tickets,
@@ -198,6 +199,7 @@ export const clinicalLeadRelations = relations(clinicalLead, ({ one, many }) => 
   clinicalScreeningCases: many(clinicalScreeningInfo, {
     relationName: "ClinicalScreeningInfo_clinicalLead",
   }),
+  teachersAdded: many(teacher, { relationName: "Teacher_addedByClinicalLead" }),
   assignedHub: one(hub, {
     fields: [clinicalLead.assignedHubId],
     references: [hub.id],
@@ -280,6 +282,24 @@ export const clinicalTeamRelations = relations(clinicalTeam, ({ one }) => ({
     fields: [clinicalTeam.implementerId],
     references: [implementer.id],
     relationName: "ClinicalTeam_implementer",
+  }),
+}));
+
+export const teacherRelations = relations(teacher, ({ one }) => ({
+  implementer: one(implementer, {
+    fields: [teacher.implementerId],
+    references: [implementer.id],
+    relationName: "Teacher_implementer",
+  }),
+  school: one(school, {
+    fields: [teacher.schoolId],
+    references: [school.id],
+    relationName: "Teacher_school",
+  }),
+  addedByClinicalLead: one(clinicalLead, {
+    fields: [teacher.addedByClinicalLeadId],
+    references: [clinicalLead.id],
+    relationName: "Teacher_addedByClinicalLead",
   }),
 }));
 
@@ -622,6 +642,7 @@ export const implementerRelations = relations(implementer, ({ many }) => ({
   hubCoordinators: many(hubCoordinator, { relationName: "HubCoordinator_implementer" }),
   clinicalLeads: many(clinicalLead, { relationName: "ClinicalLead_implementer" }),
   clinicalTeam: many(clinicalTeam, { relationName: "ClinicalTeam_implementer" }),
+  teachers: many(teacher, { relationName: "Teacher_implementer" }),
   admins: many(adminUser, { relationName: "AdminUser_implementer" }),
 }));
 
@@ -827,6 +848,7 @@ export const projectRelations = relations(project, ({ many }) => ({
 
 export const schoolRelations = relations(school, ({ one, many }) => ({
   students: many(student, { relationName: "Student_school" }),
+  teachers: many(teacher, { relationName: "Teacher_school" }),
   hub: one(hub, { fields: [school.hubId], references: [hub.id], relationName: "School_hub" }),
   assignedSupervisor: one(supervisor, {
     fields: [school.assignedSupervisorId],
