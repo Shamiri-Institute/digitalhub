@@ -1,4 +1,5 @@
 import { TeacherReferralStatus as Status } from "#/db/enums";
+import { captureHandledError } from "#/lib/capture-error";
 import { ActionError } from "#/lib/errors";
 
 export type ReferralActor = "TEACHER" | "CLINICAL_LEAD" | "CLINICAL_TEAM";
@@ -47,8 +48,12 @@ export function canTransition(from: Status | null, to: Status, actor: ReferralAc
 }
 
 export function assertTransition(from: Status | null, to: Status, actor: ReferralActor) {
-  // A refused move almost always means the page was stale: someone else moved the referral first.
-  if (!canTransition(from, to, actor)) {
-    throw new ActionError("This referral has changed. Refresh the page and try again.");
-  }
+  if (canTransition(from, to, actor)) return;
+  // Usually the page was stale: someone else moved the referral first. The move is reported so that
+  // a caller asking for a move it should never make shows up too.
+  const error = new ActionError("This referral has changed. Refresh the page and try again.");
+  captureHandledError(error, "teacher-referrals", {
+    tags: { from: from ?? "NEW", to, actor },
+  });
+  throw error;
 }

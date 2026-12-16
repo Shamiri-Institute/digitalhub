@@ -10,6 +10,7 @@ import {
   student,
   teacherReferral,
   teacherReferralBrief,
+  teacherReferralClinicalNote,
   teacherReferralEvent,
 } from "#/db/schema";
 
@@ -86,6 +87,15 @@ async function inRollback<T>(write: (tx: Transaction) => Promise<T>) {
   throw new Error("unreachable");
 }
 
+async function schoolOf(studentId: string) {
+  const [row] = await db
+    .select({ schoolId: student.schoolId })
+    .from(student)
+    .where(eq(student.id, studentId));
+  if (!row?.schoolId) throw new Error(`Student ${studentId} has no school`);
+  return row.schoolId;
+}
+
 async function insertReferral(tx: Transaction, values: Parameters<typeof referral>[0] = {}) {
   const [row] = await tx.insert(teacherReferral).values(referral(values)).returning();
   if (!row) throw new Error("The insert returned no row");
@@ -121,7 +131,7 @@ describe("teacher_referrals", () => {
     const { error } = await inRollback((tx) =>
       insertReferral(tx, { studentId: f.otherSchoolStudentId }),
     );
-    expect(error).toMatch(/teacher_referrals_student_id_school_id_fkey/);
+    expect(error).toMatch(/the student is not at the referral's school/);
   });
 
   it("refuses another student's case", async () => {
@@ -150,19 +160,32 @@ describe("teacher_referrals", () => {
     expect(afterClosing.error).toBeUndefined();
   });
 
-  it("refuses to move a referred student to another school", async () => {
-    const [otherSchool] = await db
-      .select({ schoolId: student.schoolId })
-      .from(student)
-      .where(eq(student.id, f.otherSchoolStudentId));
+  it("refuses to move a student with an open referral to another school", async () => {
+    const otherSchoolId = await schoolOf(f.otherSchoolStudentId);
     const { error } = await inRollback(async (tx) => {
       await insertReferral(tx);
-      await tx
-        .update(student)
-        .set({ schoolId: otherSchool?.schoolId })
-        .where(eq(student.id, f.studentId));
+      await tx.update(student).set({ schoolId: otherSchoolId }).where(eq(student.id, f.studentId));
     });
-    expect(error).toMatch(/teacher_referrals_student_id_school_id_fkey/);
+    expect(error).toMatch(/a student with an open teacher referral stays at its school/);
+  });
+
+  it("moves a student whose referrals are closed, and the referral keeps its school", async () => {
+    const otherSchoolId = await schoolOf(f.otherSchoolStudentId);
+    const { result, error } = await inRollback(async (tx) => {
+      const row = await insertReferral(tx, {
+        status: "CLOSED",
+        closedAt: new Date(),
+        closureOutcome: "STUDENT_LEFT_SCHOOL",
+      });
+      await tx.update(student).set({ schoolId: otherSchoolId }).where(eq(student.id, f.studentId));
+      const [after] = await tx
+        .select({ schoolId: teacherReferral.schoolId })
+        .from(teacherReferral)
+        .where(eq(teacherReferral.id, row.id));
+      return after;
+    });
+    expect(error).toBeUndefined();
+    expect(result?.schoolId).toBe(f.schoolId);
   });
 
   it.each([
@@ -221,14 +244,21 @@ describe("teacher_referrals", () => {
   });
 });
 
-describe("briefs and events", () => {
+describe("briefs, clinical notes and events", () => {
   it("are never updated", async () => {
     const brief = await inRollback(async (tx) => {
       const row = await insertReferral(tx);
-      await tx.insert(teacherReferralBrief).values({ referralId: row.id, clinicalNote: "a" });
-      await tx.update(teacherReferralBrief).set({ clinicalNote: "b" });
+      await tx.insert(teacherReferralBrief).values({ referralId: row.id, parentScript: "a" });
+      await tx.update(teacherReferralBrief).set({ parentScript: "b" });
     });
     expect(brief.error).toMatch(/teacher_referral_briefs rows are never updated/);
+
+    const note = await inRollback(async (tx) => {
+      const row = await insertReferral(tx);
+      await tx.insert(teacherReferralClinicalNote).values({ referralId: row.id, note: "a" });
+      await tx.update(teacherReferralClinicalNote).set({ note: "b" });
+    });
+    expect(note.error).toMatch(/teacher_referral_clinical_notes rows are never updated/);
 
     const event = await inRollback(async (tx) => {
       const row = await insertReferral(tx);
@@ -242,6 +272,20 @@ describe("briefs and events", () => {
       await tx.execute(sql`update teacher_referral_events set audience = 'CLINICAL'`);
     });
     expect(event.error).toMatch(/teacher_referral_events rows are never updated/);
+  });
+
+  it("keep the clinical note out of a referral loaded with its brief", async () => {
+    const { result } = await inRollback(async (tx) => {
+      const row = await insertReferral(tx);
+      await tx.insert(teacherReferralBrief).values({ referralId: row.id, parentScript: "script" });
+      await tx.insert(teacherReferralClinicalNote).values({ referralId: row.id, note: "secret" });
+      return tx.query.teacherReferral.findFirst({
+        where: (r, { eq }) => eq(r.id, row.id),
+        with: { brief: true },
+      });
+    });
+    expect(result?.brief?.parentScript).toBe("script");
+    expect(JSON.stringify(result)).not.toContain("secret");
   });
 
   it("go with their referral when it is deleted", async () => {

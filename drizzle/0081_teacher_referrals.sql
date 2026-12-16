@@ -73,8 +73,13 @@ CREATE TABLE "teacher_referral_briefs" (
 	"student_script" text,
 	"warning_signs" text,
 	"do_not_disclose" text,
-	"practical_notes" text,
-	"clinical_note" text
+	"practical_notes" text
+);
+--> statement-breakpoint
+CREATE TABLE "teacher_referral_clinical_notes" (
+	"referral_id" text PRIMARY KEY NOT NULL,
+	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"note" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "teacher_referral_events" (
@@ -108,11 +113,12 @@ CREATE TABLE "teacher_referral_follow_ups" (
 );
 --> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_school_id_fkey" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
-ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_student_id_school_id_fkey" FOREIGN KEY ("student_id","school_id") REFERENCES "public"."students"("id","school_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_student_id_fkey" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_case_id_student_id_fkey" FOREIGN KEY ("case_id","student_id") REFERENCES "public"."clinical_screening_info"("id","student_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_clinical_lead_id_fkey" FOREIGN KEY ("clinical_lead_id") REFERENCES "public"."clinical_leads"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referrals" ADD CONSTRAINT "teacher_referrals_facility_id_fkey" FOREIGN KEY ("facility_id") REFERENCES "public"."referral_facilities"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referral_briefs" ADD CONSTRAINT "teacher_referral_briefs_referral_id_fkey" FOREIGN KEY ("referral_id") REFERENCES "public"."teacher_referrals"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
+ALTER TABLE "teacher_referral_clinical_notes" ADD CONSTRAINT "teacher_referral_clinical_notes_referral_id_fkey" FOREIGN KEY ("referral_id") REFERENCES "public"."teacher_referrals"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referral_events" ADD CONSTRAINT "teacher_referral_events_referral_id_fkey" FOREIGN KEY ("referral_id") REFERENCES "public"."teacher_referrals"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referral_follow_ups" ADD CONSTRAINT "teacher_referral_follow_ups_referral_id_fkey" FOREIGN KEY ("referral_id") REFERENCES "public"."teacher_referrals"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "teacher_referral_follow_ups" ADD CONSTRAINT "teacher_referral_follow_ups_logged_by_teacher_id_fkey" FOREIGN KEY ("logged_by_teacher_id") REFERENCES "public"."teachers"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
@@ -128,8 +134,8 @@ CREATE INDEX "teacher_referral_events_referral_id_occurred_at_idx" ON "teacher_r
 CREATE INDEX "teacher_referral_follow_ups_referral_id_idx" ON "teacher_referral_follow_ups" USING btree ("referral_id");--> statement-breakpoint
 CREATE INDEX "teacher_referral_follow_ups_logged_by_teacher_id_idx" ON "teacher_referral_follow_ups" USING btree ("logged_by_teacher_id");--> statement-breakpoint
 
--- Briefs and the timeline are never edited after insert. DELETE stays possible so a referral can be
--- removed whole (its rows cascade).
+-- Briefs, clinical notes and the timeline are never edited after insert. DELETE stays possible so a
+-- referral can be removed whole (its rows cascade).
 CREATE FUNCTION teacher_referral_rows_are_final() RETURNS trigger AS $$
 BEGIN
   RAISE EXCEPTION '% rows are never updated', TG_TABLE_NAME
@@ -140,5 +146,42 @@ $$ LANGUAGE plpgsql;--> statement-breakpoint
 CREATE TRIGGER teacher_referral_briefs_final BEFORE UPDATE ON teacher_referral_briefs
 FOR EACH ROW EXECUTE FUNCTION teacher_referral_rows_are_final();--> statement-breakpoint
 
+CREATE TRIGGER teacher_referral_clinical_notes_final BEFORE UPDATE ON teacher_referral_clinical_notes
+FOR EACH ROW EXECUTE FUNCTION teacher_referral_rows_are_final();--> statement-breakpoint
+
 CREATE TRIGGER teacher_referral_events_final BEFORE UPDATE ON teacher_referral_events
-FOR EACH ROW EXECUTE FUNCTION teacher_referral_rows_are_final();
+FOR EACH ROW EXECUTE FUNCTION teacher_referral_rows_are_final();--> statement-breakpoint
+
+-- While a referral is open the student is at its school. A foreign key cannot say "while open", so
+-- two triggers do. FOR SHARE makes a referral write wait for a move of the student in progress, and
+-- a move wait for the referral write, so the second one sees what the first committed.
+CREATE FUNCTION teacher_referral_student_at_school() RETURNS trigger AS $$
+BEGIN
+  IF NEW.status <> 'CLOSED' THEN
+    PERFORM 1 FROM students WHERE id = NEW.student_id AND school_id = NEW.school_id FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'teacher_referrals: the student is not at the referral''s school'
+        USING ERRCODE = 'restrict_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;--> statement-breakpoint
+
+CREATE TRIGGER teacher_referrals_student_at_school
+BEFORE INSERT OR UPDATE OF student_id, school_id, status ON teacher_referrals
+FOR EACH ROW EXECUTE FUNCTION teacher_referral_student_at_school();--> statement-breakpoint
+
+CREATE FUNCTION student_with_open_referral_stays() RETURNS trigger AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM teacher_referrals WHERE student_id = OLD.id AND status <> 'CLOSED') THEN
+    RAISE EXCEPTION 'students: a student with an open teacher referral stays at its school'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;--> statement-breakpoint
+
+CREATE TRIGGER students_open_referral_stays BEFORE UPDATE OF school_id ON students
+FOR EACH ROW WHEN (OLD.school_id IS DISTINCT FROM NEW.school_id)
+EXECUTE FUNCTION student_with_open_referral_stays();

@@ -1,5 +1,5 @@
 {
-  "id": "285a5476-481f-42e4-9404-54b092d7288c",
+  "id": "17175893-a17e-404f-9d0a-320d1b618857",
   "prevId": "5db17859-c6c1-4d42-85f5-53cd6ba41ea2",
   "version": "7",
   "dialect": "postgresql",
@@ -7267,11 +7267,6 @@
           "name": "students_visible_id_key",
           "nullsNotDistinct": false,
           "columns": ["visible_id"]
-        },
-        "students_id_school_id_key": {
-          "name": "students_id_school_id_key",
-          "nullsNotDistinct": false,
-          "columns": ["id", "school_id"]
         }
       },
       "policies": {},
@@ -12386,14 +12381,14 @@
           "onDelete": "restrict",
           "onUpdate": "cascade"
         },
-        "teacher_referrals_student_id_school_id_fkey": {
-          "name": "teacher_referrals_student_id_school_id_fkey",
+        "teacher_referrals_student_id_fkey": {
+          "name": "teacher_referrals_student_id_fkey",
           "tableFrom": "teacher_referrals",
           "tableTo": "students",
-          "columnsFrom": ["student_id", "school_id"],
-          "columnsTo": ["id", "school_id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         },
         "teacher_referrals_case_id_student_id_fkey": {
           "name": "teacher_referrals_case_id_student_id_fkey",
@@ -12508,12 +12503,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "clinical_note": {
-          "name": "clinical_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -12521,6 +12510,48 @@
         "teacher_referral_briefs_referral_id_fkey": {
           "name": "teacher_referral_briefs_referral_id_fkey",
           "tableFrom": "teacher_referral_briefs",
+          "tableTo": "teacher_referrals",
+          "columnsFrom": ["referral_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.teacher_referral_clinical_notes": {
+      "name": "teacher_referral_clinical_notes",
+      "schema": "",
+      "columns": {
+        "referral_id": {
+          "name": "referral_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "teacher_referral_clinical_notes_referral_id_fkey": {
+          "name": "teacher_referral_clinical_notes_referral_id_fkey",
+          "tableFrom": "teacher_referral_clinical_notes",
           "tableTo": "teacher_referrals",
           "columnsFrom": ["referral_id"],
           "columnsTo": ["id"],

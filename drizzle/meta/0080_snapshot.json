@@ -7267,11 +7267,6 @@
           "name": "students_visible_id_key",
           "nullsNotDistinct": false,
           "columns": ["visible_id"]
-        },
-        "students_id_school_id_key": {
-          "name": "students_id_school_id_key",
-          "nullsNotDistinct": false,
-          "columns": ["id", "school_id"]
         }
       },
       "policies": {},

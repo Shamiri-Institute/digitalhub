@@ -65,6 +65,7 @@ import {
   teacher,
   teacherReferral,
   teacherReferralBrief,
+  teacherReferralClinicalNote,
   teacherReferralEvent,
   teacherReferralFollowUp,
   ticketAttachments,
@@ -1342,6 +1343,7 @@ export const teacherReferralRelations = relations(teacherReferral, ({ one, many 
     references: [referralFacility.id],
   }),
   brief: one(teacherReferralBrief),
+  clinicalNote: one(teacherReferralClinicalNote),
   events: many(teacherReferralEvent, { relationName: "TeacherReferralEvent_referral" }),
   followUps: many(teacherReferralFollowUp, { relationName: "TeacherReferralFollowUp_referral" }),
 }));
@@ -1352,6 +1354,16 @@ export const teacherReferralBriefRelations = relations(teacherReferralBrief, ({ 
     references: [teacherReferral.id],
   }),
 }));
+
+export const teacherReferralClinicalNoteRelations = relations(
+  teacherReferralClinicalNote,
+  ({ one }) => ({
+    referral: one(teacherReferral, {
+      fields: [teacherReferralClinicalNote.referralId],
+      references: [teacherReferral.id],
+    }),
+  }),
+);
 
 export const teacherReferralEventRelations = relations(teacherReferralEvent, ({ one }) => ({
   referral: one(teacherReferral, {

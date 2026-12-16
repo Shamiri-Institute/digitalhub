@@ -494,7 +494,6 @@ export const student = pgTable(
     // A constraint, not uniqueIndex(): student_outcomes.shamiri_id references this column and
     // drizzle-kit creates foreign keys before indexes.
     unique("students_visible_id_key").on(table.visibleId),
-    unique("students_id_school_id_key").on(table.id, table.schoolId),
   ],
 );
 
@@ -2963,8 +2962,8 @@ export const teacherReferralReference = pgSequence("teacher_referral_reference_s
   maxValue: 99999,
 });
 
-// A referral of a student to care. The row holds the current state only; who did what and when is
-// in teacher_referral_events. Hub, project and implementer are read through the school.
+// The row holds the current state only; who did what and when is in teacher_referral_events. Hub,
+// project and implementer are read through the school.
 export const teacherReferral = pgTable(
   "teacher_referrals",
   {
@@ -3043,14 +3042,17 @@ export const teacherReferral = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
-    // The student belongs to the referral's school. Moving a referred student to another school is
-    // refused until the referral is dealt with.
+    // While the referral is open the student is at its school: a trigger refuses a referral for a
+    // student of another school and a move of the student to another school. A closed referral
+    // keeps the school it was made at.
     index("teacher_referrals_student_id_school_id_idx").on(table.studentId, table.schoolId),
     foreignKey({
-      columns: [table.studentId, table.schoolId],
-      foreignColumns: [student.id, student.schoolId],
-      name: "teacher_referrals_student_id_school_id_fkey",
-    }),
+      columns: [table.studentId],
+      foreignColumns: [student.id],
+      name: "teacher_referrals_student_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
     // The case is the same student's. Also serves the Referral tag lookup on a case.
     index("teacher_referrals_case_id_student_id_idx").on(table.caseId, table.studentId),
     foreignKey({
@@ -3112,8 +3114,8 @@ export const teacherReferral = pgTable(
   ],
 );
 
-// Written by a clinical lead when they escalate a case. A table of its own so the clinical note
-// never comes back on a teacher's referral query. Rows are never updated.
+// Written by a clinical lead when they escalate a case, for the teacher to read. Rows are never
+// updated.
 export const teacherReferralBrief = pgTable(
   "teacher_referral_briefs",
   {
@@ -3126,13 +3128,34 @@ export const teacherReferralBrief = pgTable(
     warningSigns: text("warning_signs"),
     doNotDisclose: text("do_not_disclose"),
     practicalNotes: text("practical_notes"),
-    clinicalNote: text("clinical_note"),
   },
   (table) => [
     foreignKey({
       columns: [table.referralId],
       foreignColumns: [teacherReferral.id],
       name: "teacher_referral_briefs_referral_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
+// The clinical lead's note on an escalated case, for the clinical team only. Not on the brief, so a
+// teacher's query that loads the brief cannot return it. Rows are never updated.
+export const teacherReferralClinicalNote = pgTable(
+  "teacher_referral_clinical_notes",
+  {
+    referralId: text("referral_id").primaryKey().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    note: text().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.referralId],
+      foreignColumns: [teacherReferral.id],
+      name: "teacher_referral_clinical_notes_referral_id_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
