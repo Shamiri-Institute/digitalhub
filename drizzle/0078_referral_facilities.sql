@@ -24,4 +24,4 @@ CREATE TABLE "referral_facilities" (
 );
 --> statement-breakpoint
 ALTER TABLE "referral_facilities" ADD CONSTRAINT "referral_facilities_hub_id_fkey" FOREIGN KEY ("hub_id") REFERENCES "public"."hubs"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint
-CREATE INDEX "referral_facilities_hub_id_idx" ON "referral_facilities" USING btree ("hub_id") WHERE "referral_facilities"."archived_at" IS NULL;
+CREATE INDEX "referral_facilities_hub_id_idx" ON "referral_facilities" USING btree ("hub_id");

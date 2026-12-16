@@ -2834,9 +2834,7 @@ export const referralFacility = pgTable(
     emergencyPhone: text("emergency_phone"),
   },
   (table) => [
-    index("referral_facilities_hub_id_idx")
-      .on(table.hubId)
-      .where(sql`${table.archivedAt} IS NULL`),
+    index("referral_facilities_hub_id_idx").on(table.hubId),
     foreignKey({
       columns: [table.hubId],
       foreignColumns: [hub.id],

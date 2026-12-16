@@ -1,5 +1,5 @@
 {
-  "id": "96c2c466-2abc-423d-b3db-6833365e062e",
+  "id": "02a3a653-88ea-415c-afd0-6673f5dfafa1",
   "prevId": "66828d9b-8d00-444c-8dce-40e5bead2ad3",
   "version": "7",
   "dialect": "postgresql",
@@ -5791,7 +5791,6 @@
             }
           ],
           "isUnique": false,
-          "where": "\"referral_facilities\".\"archived_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

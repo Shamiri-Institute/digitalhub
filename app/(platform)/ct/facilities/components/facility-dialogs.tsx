@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useDialogSave,
 } from "#/components/ui/dialog";
 import {
   Form,
@@ -137,14 +138,18 @@ function FacilityForm({
     />
   );
 
-  const onSubmit = async (values: FacilityDetails) => {
-    const response = await submit(values);
-    if (!response.success) {
-      toast({ variant: "destructive", description: response.message });
-      return;
-    }
-    toast({ description: response.message });
-    onDone();
+  const { isSaving, save } = useDialogSave();
+
+  const onSubmit = (values: FacilityDetails) => {
+    save(async () => {
+      const response = await submit(values);
+      if (!response.success) {
+        toast({ variant: "destructive", description: response.message });
+        return;
+      }
+      toast({ description: response.message });
+      onDone();
+    });
   };
 
   return (
@@ -392,15 +397,8 @@ function FacilityForm({
         </div>
         <Separator className="mb-4" />
         <DialogFooter className="flex justify-end gap-2">
-          <Button variant="ghost" type="button" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button
-            variant="brand"
-            type="submit"
-            disabled={form.formState.isSubmitting}
-            loading={form.formState.isSubmitting}
-          >
+          <DialogClose render={<Button variant="ghost" type="button" />}>Cancel</DialogClose>
+          <Button variant="brand" type="submit" disabled={isSaving} loading={isSaving}>
             {submitLabel}
           </Button>
         </DialogFooter>
@@ -457,41 +455,50 @@ export function ArchiveFacilityDialog({
   onOpenChange,
   facility,
 }: DialogProps & { facility: Facility }) {
-  const [isArchiving, setIsArchiving] = useState(false);
-
-  const archive = async () => {
-    setIsArchiving(true);
-    const response = await archiveFacility(facility.id).finally(() => setIsArchiving(false));
-    if (!response.success) {
-      toast({ variant: "destructive", description: response.message });
-      return;
-    }
-    toast({ description: response.message });
-    onOpenChange(false);
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="lg:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="text-xl">Archive {facility.name}?</DialogTitle>
-          <DialogDescription>It no longer appears in the facility list.</DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="flex justify-end gap-2">
-          <Button variant="ghost" type="button" autoFocus onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            type="button"
-            disabled={isArchiving}
-            loading={isArchiving}
-            onClick={toastOnError(archive)}
-          >
-            Archive facility
-          </Button>
-        </DialogFooter>
+        <ArchiveFacilityContent facility={facility} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ArchiveFacilityContent({ facility, onDone }: { facility: Facility; onDone: () => void }) {
+  const { isSaving, save } = useDialogSave();
+
+  const archive = () => {
+    save(async () => {
+      const response = await archiveFacility(facility.id);
+      if (!response.success) {
+        toast({ variant: "destructive", description: response.message });
+        return;
+      }
+      toast({ description: response.message });
+      onDone();
+    });
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-xl">Archive {facility.name}?</DialogTitle>
+        <DialogDescription>It no longer appears in the facility list.</DialogDescription>
+      </DialogHeader>
+      <DialogFooter className="flex justify-end gap-2">
+        <DialogClose render={<Button variant="ghost" type="button" autoFocus />}>
+          Cancel
+        </DialogClose>
+        <Button
+          variant="destructive"
+          type="button"
+          disabled={isSaving}
+          loading={isSaving}
+          onClick={archive}
+        >
+          Archive facility
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
