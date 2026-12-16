@@ -278,6 +278,12 @@ test("a danger sign makes the referral an emergency, sent without consent", asyn
   await page.getByRole("button", { name: "Record emergency referral" }).click();
 
   await expect(page.getByText("Emergency referral recorded.").first()).toBeVisible();
+  const recorded = page
+    .getByRole("alert")
+    .filter({ hasText: "Emergency referral recorded: keep acting" });
+  await expect(recorded).toContainText(`${setup.facility.name}: +254 712 000999`);
+  await expect(page).toHaveURL(getUrl("/teacher/referrals/new"));
+  await expect(page.getByRole("link", { name: "Go to My referrals" })).toBeVisible();
   const referral = await referralOf(setup.students.brian.id);
   expect(referral).toMatchObject({
     status: "SUBMITTED",
@@ -331,7 +337,7 @@ test("child protection keeps no hidden answers and is never left to the student"
   });
 });
 
-test("a paper child protection referral told to the Children's Officer is due from today", async ({
+test("a paper child protection referral without consent goes to the clinical team, due from today", async ({
   page,
   context,
   undo,
@@ -345,8 +351,8 @@ test("a paper child protection referral told to the Children's Officer is due fr
   await page.getByLabel(/Urgent: Seen within 72 hours/).check();
   await page.getByLabel(/suspected or disclosed abuse/).check();
   await page.getByLabel(/has been told today/).check();
-  await page.getByLabel(/they agree/).check();
-  await page.getByLabel("Written (consent form)").check();
+  await page.getByLabel("Not yet, refused or unreachable").check();
+  await expect(page.getByText("Consent does not stop protection")).toBeVisible();
   await page.getByLabel("Unknown").check();
   await page.getByLabel("I am entering this from a paper form.").check();
   const paperDate = formatInTimeZone(subDays(new Date(), 10), SCHOOL_TIME_ZONE, "yyyy-MM-dd");

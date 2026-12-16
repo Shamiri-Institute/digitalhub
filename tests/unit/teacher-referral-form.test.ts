@@ -108,6 +108,7 @@ describe("a teacher's new referral", () => {
     });
     expect(initialStatus(pending)).toBe("CONSENT_PENDING");
     expect(initialStatus({ ...pending, urgency: "EMERGENCY" })).toBe("SUBMITTED");
+    expect(initialStatus({ ...pending, abuseConcern: true })).toBe("SUBMITTED");
   });
 
   it("needs a witness for phone consent, and child protection when the parent may harm", () => {

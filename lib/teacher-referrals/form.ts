@@ -239,10 +239,15 @@ export const NewReferralSchema = z
 export type NewReferralInput = z.input<typeof NewReferralSchema>;
 export type NewReferral = z.output<typeof NewReferralSchema>;
 
-/** The status a teacher's new referral starts in. */
-export function initialStatus(v: NewReferral) {
+/**
+ * The status a teacher's new referral starts in. Missing parent consent holds a referral back,
+ * but never an emergency or a child protection case.
+ */
+export function initialStatus(
+  v: Pick<NewReferral, "selfNavigating" | "parentConsent" | "urgency" | "abuseConcern">,
+) {
   if (v.selfNavigating) return TeacherReferralStatus.SELF_NAVIGATING;
-  if (v.parentConsent === "NOT_YET" && v.urgency !== "EMERGENCY") {
+  if (v.parentConsent === "NOT_YET" && v.urgency !== "EMERGENCY" && !v.abuseConcern) {
     return TeacherReferralStatus.CONSENT_PENDING;
   }
   return TeacherReferralStatus.SUBMITTED;

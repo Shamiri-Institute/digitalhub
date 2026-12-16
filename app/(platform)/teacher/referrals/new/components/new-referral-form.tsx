@@ -2,12 +2,14 @@
 
 import { addDays, format } from "date-fns";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
 import { type Control, type FieldPath, useForm, useWatch } from "react-hook-form";
 
 import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-number";
 import { Alert } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
+import { buttonVariants } from "#/components/ui/button-variants";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Combobox } from "#/components/ui/combobox";
 import {
@@ -44,6 +46,7 @@ import {
 import { createReferral } from "#/lib/actions/teacher/referrals";
 import {
   FOLLOW_UP_DAYS,
+  initialStatus,
   isCalendarDate,
   mustBeEmergency,
   type NewReferral,
@@ -114,6 +117,53 @@ function phoneLink(phone: string) {
   );
 }
 
+type EmergencyNumber = { id: string; name: string; phone: string };
+
+function EmergencySteps({
+  numbers,
+  recorded = false,
+}: {
+  numbers: EmergencyNumber[];
+  recorded?: boolean;
+}) {
+  return (
+    <Alert variant="destructive" className="flex flex-col gap-3">
+      <h2 className="text-base font-semibold">
+        {recorded
+          ? "Emergency referral recorded: keep acting"
+          : "Emergency: act first, record after"}
+      </h2>
+      <ol className="list-decimal space-y-1 pl-5 font-normal">
+        <li>Stay with the student. Never leave them alone. Send someone else for help.</li>
+        <li>Make the area safe. Move anything that could cause harm, and other students.</li>
+        <li>Phone a facility&apos;s emergency number (below).</li>
+        <li>Tell the principal or the most senior staff member on duty.</li>
+        <li>
+          Get the student to a facility with an adult escort. Contact the parent unless they may be
+          the cause of harm.
+        </li>
+        <li>
+          {recorded
+            ? "The referral is recorded and the clinical team has it."
+            : "Record the referral here, during or after the call."}
+        </li>
+      </ol>
+      {numbers.length > 0 ? (
+        <ul className="space-y-1 font-semibold">
+          {numbers.map((f) => (
+            <li key={f.id}>
+              {f.name}: {phoneLink(f.phone)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>Your hub has no emergency numbers yet. Phone the nearest facility.</p>
+      )}
+      <p className="font-normal">Consent and principal approval are not needed to act.</p>
+    </Alert>
+  );
+}
+
 function Nested({ children }: { children: React.ReactNode }) {
   return (
     <div className="ml-2 flex flex-col gap-4 border-l border-grey-border pl-5">{children}</div>
@@ -167,6 +217,8 @@ export function NewReferralForm({
 }) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
+  // A recorded emergency keeps its steps and numbers on screen: the teacher may still have to phone.
+  const [emergencyRecorded, setEmergencyRecorded] = useState(false);
   const form = useForm<NewReferral>({
     resolver: zodResolver(NewReferralSchema),
     defaultValues: {
@@ -219,7 +271,7 @@ export function NewReferralForm({
   });
   const chosenStudent = students.find((s) => s.id === studentId);
   const emergency = urgency === "EMERGENCY";
-  const emergencyNumbers = facilities.flatMap((f) =>
+  const emergencyNumbers: EmergencyNumber[] = facilities.flatMap((f) =>
     f.handlesEmergencies && f.emergencyPhone
       ? [{ id: f.id, name: f.name, phone: f.emergencyPhone }]
       : [],
@@ -263,6 +315,11 @@ export function NewReferralForm({
           return;
         }
         toast({ description: response.message });
+        if (values.urgency === "EMERGENCY") {
+          setEmergencyRecorded(true);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
         router.push(
           response.data.status === "SELF_NAVIGATING"
             ? `/teacher/referrals/${response.data.id}/slip`
@@ -272,19 +329,31 @@ export function NewReferralForm({
     );
   };
 
+  const status = initialStatus({ selfNavigating, parentConsent, urgency, abuseConcern });
   const outcome = emergency
     ? { submit: "Record emergency referral", next: "Goes to the clinical team as an emergency." }
-    : selfNavigating
+    : status === "SELF_NAVIGATING"
       ? {
           submit: "Record and give details",
           next: "The student goes on their own. You print a slip with the details.",
         }
-      : parentConsent === "NOT_YET"
+      : status === "CONSENT_PENDING"
         ? {
             submit: "Save as consent pending",
             next: "Saved, not sent. It goes to the clinical team once consent is in.",
           }
         : { submit: "Send to the clinical team", next: "Goes to the clinical team." };
+
+  if (emergencyRecorded) {
+    return (
+      <div className="flex max-w-2xl flex-col gap-6">
+        <EmergencySteps numbers={emergencyNumbers} recorded />
+        <Link href="/teacher/referrals" className={buttonVariants({ variant: "outline" })}>
+          Go to My referrals
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <Form {...form}>
@@ -294,36 +363,7 @@ export function NewReferralForm({
         className="grid items-start gap-10 lg:grid-cols-[minmax(0,46rem)_20rem]"
       >
         <div className="flex min-w-0 flex-col gap-10">
-          {emergency && (
-            <Alert variant="destructive" className="flex flex-col gap-3">
-              <h2 className="text-base font-semibold">Emergency: act first, record after</h2>
-              <ol className="list-decimal space-y-1 pl-5 font-normal">
-                <li>Stay with the student. Never leave them alone. Send someone else for help.</li>
-                <li>
-                  Make the area safe. Move anything that could cause harm, and other students.
-                </li>
-                <li>Phone a facility&apos;s emergency number (below).</li>
-                <li>Tell the principal or the most senior staff member on duty.</li>
-                <li>
-                  Get the student to a facility with an adult escort. Contact the parent unless they
-                  may be the cause of harm.
-                </li>
-                <li>Record the referral here, during or after the call.</li>
-              </ol>
-              {emergencyNumbers.length > 0 ? (
-                <ul className="space-y-1 font-semibold">
-                  {emergencyNumbers.map((f) => (
-                    <li key={f.id}>
-                      {f.name}: {phoneLink(f.phone)}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>Your hub has no emergency numbers yet. Phone the nearest facility.</p>
-              )}
-              <p className="font-normal">Consent and principal approval are not needed to act.</p>
-            </Alert>
-          )}
+          {emergency && <EmergencySteps numbers={emergencyNumbers} />}
 
           <Section n={1} title="Student">
             <FormField
@@ -658,7 +698,9 @@ export function NewReferralForm({
               <Alert variant="primary" className="font-normal">
                 {emergency
                   ? "In an emergency, consent is not needed to act. Keep trying to reach the family."
-                  : "The referral is saved as consent pending and is not sent yet. Explain again, invite the parent to school and answer their fears. If the student is at risk of harm, consent does not stop protection."}
+                  : abuseConcern
+                    ? "Consent does not stop protection: the referral goes to the clinical team now. Keep trying to reach the family, unless they may be the cause of harm."
+                    : "The referral is saved as consent pending and is not sent yet. Explain again, invite the parent to school and answer their fears. If the student is at risk of harm, tick child protection: consent does not stop protection."}
               </Alert>
             )}
             {parentConsent === "PARENT_MAY_HARM" && (
