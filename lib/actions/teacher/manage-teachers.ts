@@ -7,9 +7,9 @@ import type { z } from "zod";
 import { currentClinicalLead } from "#/app/auth";
 import { db, isUniqueViolation, type Transaction } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
-import { hub, school, teacher } from "#/db/schema";
+import { hub, implementerMember, school, teacher, user } from "#/db/schema";
 import { actionFailure, ActionError } from "#/lib/actions/action-error";
-import { addImplementerMember, moveProfileLoginEmail } from "#/lib/actions/admin/members";
+import { moveProfileLoginEmail } from "#/lib/actions/admin/members";
 import { ForbiddenRoleError, NotFoundError } from "#/lib/auth/require-auth-role";
 import { objectId } from "#/lib/crypto";
 import type { ActionResponse } from "#/types/actions.types";
@@ -29,12 +29,22 @@ async function requireHubClinicalLead() {
   return { clinicalLeadId: id, hubId: assignedHubId };
 }
 
+// A teacher at an archived or dropped-out school is signed out, so neither can get one. The share
+// lock holds the school in the lead's hub until the transaction ends.
 async function findHubSchool(tx: Transaction, schoolId: string, hubId: string) {
   const [found] = await tx
     .select({ id: school.id, implementerId: hub.implementerId })
     .from(school)
     .innerJoin(hub, eq(hub.id, school.hubId))
-    .where(and(eq(school.id, schoolId), eq(school.hubId, hubId), isNull(school.archivedAt)));
+    .where(
+      and(
+        eq(school.id, schoolId),
+        eq(school.hubId, hubId),
+        isNull(school.archivedAt),
+        sql`${school.droppedOut} is not true`,
+      ),
+    )
+    .for("share", { of: school });
   if (!found) {
     throw new NotFoundError("School");
   }
@@ -55,7 +65,7 @@ async function lockHubTeacher(tx: Transaction, teacherId: string, hubId: string)
 }
 
 // Google sign-in links to the user whose email matches, so a teacher never takes over a login
-// someone else already has.
+// someone else already has. This names the clash; insertTeacher's user insert catches races.
 async function assertEmailIsFree(tx: Transaction, email: string) {
   const owner = await tx.query.user.findFirst({
     where: (u) => sql`lower(${u.email}) = ${email}`,
@@ -80,10 +90,17 @@ async function insertTeacher(
     implementerId: placement.implementerId,
     addedByClinicalLeadId: placement.clinicalLeadId,
   });
-  await addImplementerMember(tx, {
+  // Always a new user: addImplementerMember would reuse one created since the check above.
+  const [createdUser] = await tx
+    .insert(user)
+    .values({ email: details.teacherEmail, name: details.teacherName })
+    .returning({ id: user.id });
+  if (!createdUser) {
+    throw new Error("Could not create the teacher's user");
+  }
+  await tx.insert(implementerMember).values({
     implementerId: placement.implementerId,
-    email: details.teacherEmail,
-    name: details.teacherName,
+    userId: createdUser.id,
     role: ImplementerRole.TEACHER,
     identifier: teacherId,
   });
@@ -136,6 +153,7 @@ export async function updateTeacher(
 
     await db.transaction(async (tx) => {
       const previous = await lockHubTeacher(tx, teacherId, hubId);
+      await findHubSchool(tx, previous.schoolId, hubId);
       await tx.update(teacher).set(parsed).where(eq(teacher.id, previous.id));
       if (previous.teacherEmail !== parsed.teacherEmail) {
         await assertEmailIsFree(tx, parsed.teacherEmail);

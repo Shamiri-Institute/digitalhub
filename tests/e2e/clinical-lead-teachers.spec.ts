@@ -273,6 +273,29 @@ test("a clinical lead sees only their hub's schools", async ({ page, context, un
   await expect(await searchRows(page, elsewhere.schoolName)).toHaveCount(0);
 });
 
+test("a school that drops out while its add form is open gets no teacher", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lead = await pickLead();
+  const created = await createSchool(lead, undo);
+  await openTeachers(page, context, lead);
+
+  await chooseRowAction(page, await searchRows(page, created.schoolName), "Add teacher");
+  const dialog = page.getByRole("dialog", { name: "Add teacher" });
+  await dialog.getByLabel("Title").fill("Teacher");
+  await db.update(school).set({ droppedOut: true }).where(eq(school.id, created.id));
+  await dialog.getByRole("button", { name: "Add teacher" }).click();
+  await expect(page.getByText("School not found").first()).toBeVisible();
+  expect(await db.$count(teacher, eq(teacher.schoolId, created.id))).toBe(0);
+
+  // A teacher at a dropped-out school is signed out, so the school is not listed at all.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Teachers" })).toBeVisible();
+  await expect(await searchRows(page, created.schoolName)).toHaveCount(0);
+});
+
 test("a school moved to another hub while its add form is open gets no teacher", async ({
   page,
   context,

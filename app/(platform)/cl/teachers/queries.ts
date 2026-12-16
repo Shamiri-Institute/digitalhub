@@ -1,9 +1,10 @@
 import { db } from "#/db/client";
 
-/** A hub's schools, each with its active teacher if it has one. */
+/** A hub's active schools, each with its active teacher if it has one. */
 export async function fetchHubSchoolTeachers(hubId: string) {
   const schools = await db.query.school.findMany({
-    where: (s, { and, eq, isNull }) => and(eq(s.hubId, hubId), isNull(s.archivedAt)),
+    where: (s, { and, eq, isNull, sql }) =>
+      and(eq(s.hubId, hubId), isNull(s.archivedAt), sql`${s.droppedOut} is not true`),
     columns: {
       id: true,
       schoolName: true,
