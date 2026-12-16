@@ -459,3 +459,33 @@ export const SurveyAuditActor = {
   SYSTEM: "SYSTEM",
 } as const;
 export type SurveyAuditActor = (typeof SurveyAuditActor)[keyof typeof SurveyAuditActor];
+
+export const FacilityOwnership = {
+  PUBLIC: "PUBLIC",
+  FAITH_BASED: "FAITH_BASED",
+  PRIVATE: "PRIVATE",
+} as const;
+export type FacilityOwnership = (typeof FacilityOwnership)[keyof typeof FacilityOwnership];
+
+export const FACILITY_OWNERSHIP_LABELS: Record<FacilityOwnership, string> = {
+  PUBLIC: "Public",
+  FAITH_BASED: "Faith-based",
+  PRIVATE: "Private",
+};
+
+export const FacilityService = {
+  COUNSELLING: "COUNSELLING",
+  PSYCHIATRY: "PSYCHIATRY",
+  ADOLESCENT_CLINIC: "ADOLESCENT_CLINIC",
+  GBV_POST_RAPE_CARE: "GBV_POST_RAPE_CARE",
+  SUBSTANCE_USE: "SUBSTANCE_USE",
+} as const;
+export type FacilityService = (typeof FacilityService)[keyof typeof FacilityService];
+
+export const FACILITY_SERVICE_LABELS: Record<FacilityService, string> = {
+  COUNSELLING: "Counselling",
+  PSYCHIATRY: "Psychiatry",
+  ADOLESCENT_CLINIC: "Adolescent clinic",
+  GBV_POST_RAPE_CARE: "GBV and post-rape care",
+  SUBSTANCE_USE: "Substance use",
+};

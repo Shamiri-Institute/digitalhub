@@ -22,6 +22,7 @@ import {
   primaryKey,
   real,
   serial,
+  smallint,
   text,
   timestamp,
   unique,
@@ -33,6 +34,8 @@ import {
   AdaptationType,
   AdminTeam,
   ApprovalStatus,
+  FacilityOwnership,
+  FacilityService,
   FollowUpPlanOptions,
   GroupType,
   ImplementerRole,
@@ -166,6 +169,8 @@ export const surveyScanRejectionEnum = pgEnum(
   "survey_scan_rejection",
   enumValues(SurveyScanRejection),
 );
+export const facilityOwnershipEnum = pgEnum("facility_ownership", enumValues(FacilityOwnership));
+export const facilityServiceEnum = pgEnum("facility_service", enumValues(FacilityService));
 
 export const verification = pgTable(
   "verifications",
@@ -2848,6 +2853,58 @@ export const teacher = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("set null"),
+  ],
+);
+
+// Where the clinical team refers students. Each facility has its own mental health contact, whom
+// the clinical team phones.
+export const referralFacility = pgTable(
+  "referral_facilities",
+  {
+    id: text()
+      .primaryKey()
+      .notNull()
+      .$defaultFn(() => objectId("fac")),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+    archivedAt: timestamp("archived_at", { withTimezone: true, mode: "date" }),
+    hubId: varchar("hub_id", { length: 255 }).notNull(),
+    name: text().notNull(),
+    county: text(),
+    subCounty: text("sub_county"),
+    level: smallint(),
+    ownership: facilityOwnershipEnum().notNull(),
+    address: text(),
+    hours: text(),
+    services: facilityServiceEnum()
+      .array()
+      .default(sql`'{}'`)
+      .notNull(),
+    mentalHealthContactName: text("mental_health_contact_name").notNull(),
+    mentalHealthContactPhone: text("mental_health_contact_phone").notNull(),
+    mentalHealthContactEmail: text("mental_health_contact_email"),
+    handlesEmergencies: boolean("handles_emergencies").default(false).notNull(),
+    emergencyPhone: text("emergency_phone"),
+  },
+  (table) => [
+    index("referral_facilities_hub_id_idx").on(table.hubId),
+    foreignKey({
+      columns: [table.hubId],
+      foreignColumns: [hub.id],
+      name: "referral_facilities_hub_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    check("referral_facilities_level_check", sql`${table.level} BETWEEN 2 AND 6`),
+    check(
+      "referral_facilities_emergency_phone_check",
+      sql`NOT ${table.handlesEmergencies} OR ${table.emergencyPhone} IS NOT NULL`,
+    ),
   ],
 );
 

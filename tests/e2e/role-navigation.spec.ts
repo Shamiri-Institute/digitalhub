@@ -51,7 +51,7 @@ const viewers: Viewer[] = [
     who: "a clinical team member",
     signIn: byRole("CLINICAL_TEAM"),
     home: "/ct/clinical",
-    tabs: ["Supervisors", "Fellows", "Students", "Clinical cases", "Tickets"],
+    tabs: ["Supervisors", "Fellows", "Students", "Clinical cases", "Facilities", "Tickets"],
   },
   {
     who: "a teacher",

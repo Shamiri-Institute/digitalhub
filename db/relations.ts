@@ -44,6 +44,7 @@ import {
   overallFellowEvaluation,
   payoutStatements,
   project,
+  referralFacility,
   school,
   schoolDropoutHistory,
   schoolFeedback,
@@ -598,6 +599,15 @@ export const hubRelations = relations(hub, ({ one, many }) => ({
   sessions: many(sessionName, { relationName: "SessionName_hub" }),
   clinicalLeads: many(clinicalLead, { relationName: "ClinicalLead_assignedHub" }),
   clinicalTeam: many(clinicalTeam, { relationName: "ClinicalTeam_assignedHub" }),
+  referralFacilities: many(referralFacility, { relationName: "ReferralFacility_hub" }),
+}));
+
+export const referralFacilityRelations = relations(referralFacility, ({ one }) => ({
+  hub: one(hub, {
+    fields: [referralFacility.hubId],
+    references: [hub.id],
+    relationName: "ReferralFacility_hub",
+  }),
 }));
 
 export const hubCoordinatorRelations = relations(hubCoordinator, ({ one, many }) => ({

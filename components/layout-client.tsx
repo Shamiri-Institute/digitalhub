@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Cookie,
   GraduationCap,
+  Hospital,
   House,
   LibraryBig,
   LogOut,
@@ -124,7 +125,14 @@ function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
         ticketsTab,
       ];
     case "ct":
-      return [supervisorsTab, fellowsTab, studentsTab, clinicalTab, ticketsTab];
+      return [
+        supervisorsTab,
+        fellowsTab,
+        studentsTab,
+        clinicalTab,
+        { segment: "facilities", label: "Facilities", icon: Hospital },
+        ticketsTab,
+      ];
     case "teacher":
       return [
         { segment: "", label: "Home", icon: House },
