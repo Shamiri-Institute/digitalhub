@@ -1,5 +1,5 @@
 {
-  "id": "17175893-a17e-404f-9d0a-320d1b618857",
+  "id": "e6e43fdd-e921-4c54-b0ae-e67bdda6bc30",
   "prevId": "5db17859-c6c1-4d42-85f5-53cd6ba41ea2",
   "version": "7",
   "dialect": "postgresql",
@@ -11962,7 +11962,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "('SHR-' || lpad(nextval('teacher_referral_reference_seq')::text, 5, '0'))"
+          "default": "('SHR-' || substring('0000' || nextval('teacher_referral_reference_seq') from '0*([0-9]{5,})$'))"
         },
         "origin": {
           "name": "origin",
@@ -12201,6 +12201,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "info_requested_at": {
+          "name": "info_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_for": {
+          "name": "paused_for",
+          "type": "interval",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
         "first_seen_at": {
           "name": "first_seen_at",
           "type": "timestamp with time zone",
@@ -12219,7 +12232,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END) AT TIME ZONE 'UTC'",
+            "as": "((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END + paused_for) AT TIME ZONE 'UTC'",
             "type": "stored"
           }
         }
@@ -12396,8 +12409,8 @@
           "tableTo": "clinical_screening_info",
           "columnsFrom": ["case_id", "student_id"],
           "columnsTo": ["id", "student_id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
         },
         "teacher_referrals_clinical_lead_id_fkey": {
           "name": "teacher_referrals_clinical_lead_id_fkey",
@@ -12445,6 +12458,14 @@
         "teacher_referrals_first_seen_at_check": {
           "name": "teacher_referrals_first_seen_at_check",
           "value": "\"teacher_referrals\".\"status\" NOT IN ('SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED') OR \"teacher_referrals\".\"first_seen_at\" IS NOT NULL"
+        },
+        "teacher_referrals_info_requested_at_check": {
+          "name": "teacher_referrals_info_requested_at_check",
+          "value": "(\"teacher_referrals\".\"status\" = 'INFO_NEEDED') = (\"teacher_referrals\".\"info_requested_at\" IS NOT NULL)"
+        },
+        "teacher_referrals_paused_for_check": {
+          "name": "teacher_referrals_paused_for_check",
+          "value": "\"teacher_referrals\".\"paused_for\" >= interval '0'"
         },
         "teacher_referrals_closed_at_check": {
           "name": "teacher_referrals_closed_at_check",
@@ -14994,7 +15015,7 @@
       "increment": "1",
       "startWith": "1",
       "minValue": "1",
-      "maxValue": "99999",
+      "maxValue": "9223372036854775807",
       "cache": "1",
       "cycle": false
     }

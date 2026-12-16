@@ -127,6 +127,71 @@ describe("teacher_referrals", () => {
     expect(result?.routine.dueAt).toEqual(new Date("2026-04-01T08:00:00.000Z"));
   });
 
+  it("keeps five digits in the reference and grows past SHR-99999", async () => {
+    // The column's own default, with nextval swapped for fixed numbers so the sequence is not moved.
+    const {
+      rows: [column],
+    } = await db.execute<{ expr: string }>(sql`
+      SELECT pg_get_expr(adbin, adrelid) AS expr FROM pg_attrdef
+      WHERE adrelid = 'teacher_referrals'::regclass
+        AND adnum = (SELECT attnum FROM pg_attribute
+          WHERE attrelid = 'teacher_referrals'::regclass AND attname = 'reference')`);
+    if (!column) throw new Error("teacher_referrals.reference has no default");
+    const references = [];
+    for (const n of [7, 42000, 99999, 100000, 1234567]) {
+      const expr = column.expr.replace(
+        /nextval\('teacher_referral_reference_seq'::regclass\)/,
+        String(n),
+      );
+      const {
+        rows: [row],
+      } = await db.execute<{ reference: string }>(sql.raw(`SELECT ${expr} AS reference`));
+      references.push(row?.reference);
+    }
+    expect(references).toEqual([
+      "SHR-00007",
+      "SHR-42000",
+      "SHR-99999",
+      "SHR-100000",
+      "SHR-1234567",
+    ]);
+  });
+
+  it("stops the deadline clock while the referral waits on the teacher", async () => {
+    const submittedAt = new Date("2026-03-02T08:00:00.000Z");
+    const { result } = await inRollback(async (tx) => {
+      const waiting = await insertReferral(tx, {
+        status: "INFO_NEEDED",
+        submittedAt,
+        infoRequestedAt: new Date("2026-03-03T08:00:00.000Z"),
+      });
+      const answered = await insertReferral(tx, {
+        status: "SUBMITTED",
+        submittedAt,
+        pausedFor: "3 days",
+      });
+      return { waiting, answered };
+    });
+    expect(result?.waiting.dueAt).toEqual(new Date("2026-03-05T08:00:00.000Z"));
+    expect(result?.answered.dueAt).toEqual(new Date("2026-03-08T08:00:00.000Z"));
+  });
+
+  it("records when information was asked for exactly while the referral waits on it", async () => {
+    const submittedAt = new Date();
+    const missing = await inRollback((tx) =>
+      insertReferral(tx, { status: "INFO_NEEDED", submittedAt }),
+    );
+    expect(missing.error).toMatch(/teacher_referrals_info_requested_at_check/);
+    const stale = await inRollback((tx) =>
+      insertReferral(tx, { status: "SUBMITTED", submittedAt, infoRequestedAt: new Date() }),
+    );
+    expect(stale.error).toMatch(/teacher_referrals_info_requested_at_check/);
+    const negative = await inRollback((tx) =>
+      insertReferral(tx, { status: "SUBMITTED", submittedAt, pausedFor: "-1 hour" }),
+    );
+    expect(negative.error).toMatch(/teacher_referrals_paused_for_check/);
+  });
+
   it("refuses a student from another school", async () => {
     const { error } = await inRollback((tx) =>
       insertReferral(tx, { studentId: f.otherSchoolStudentId }),
@@ -160,6 +225,42 @@ describe("teacher_referrals", () => {
       insertReferral(tx, { caseId: f.otherStudentCaseId }),
     );
     expect(error).toMatch(/teacher_referrals_case_id_student_id_fkey/);
+  });
+
+  it("keeps a case that has a referral, and follows a change of the student's id", async () => {
+    // A new student and case, so no case notes, sessions or survey answers get in the way first.
+    async function newCase(tx: Transaction) {
+      const [pupil] = await tx
+        .insert(student)
+        .values({ id: "stu_fk_test", visibleId: "stu_fk_test", schoolId: f.schoolId })
+        .returning({ id: student.id });
+      if (!pupil) throw new Error("The insert returned no student");
+      const [kase] = await tx
+        .insert(clinicalScreeningInfo)
+        .values({ studentId: pupil.id, caseStatus: "Active", riskStatus: "Low" })
+        .returning({ id: clinicalScreeningInfo.id });
+      if (!kase) throw new Error("The insert returned no case");
+      const row = await insertReferral(tx, { studentId: pupil.id, caseId: kase.id });
+      return { caseId: kase.id, referralId: row.id };
+    }
+
+    const deleted = await inRollback(async (tx) => {
+      const { caseId } = await newCase(tx);
+      await tx.delete(clinicalScreeningInfo).where(eq(clinicalScreeningInfo.id, caseId));
+    });
+    expect(deleted.error).toMatch(/teacher_referrals_case_id_student_id_fkey/);
+
+    const { result, error } = await inRollback(async (tx) => {
+      const { caseId, referralId } = await newCase(tx);
+      await tx.update(student).set({ id: "stu_fk_renamed" }).where(eq(student.id, "stu_fk_test"));
+      const [after] = await tx
+        .select({ studentId: teacherReferral.studentId, caseId: teacherReferral.caseId })
+        .from(teacherReferral)
+        .where(eq(teacherReferral.id, referralId));
+      return { after, caseId };
+    });
+    expect(error).toBeUndefined();
+    expect(result?.after).toEqual({ studentId: "stu_fk_renamed", caseId: result?.caseId });
   });
 
   it("allows one open referral per case", async () => {

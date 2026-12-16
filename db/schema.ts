@@ -16,6 +16,7 @@ import {
   foreignKey,
   index,
   integer,
+  interval,
   pgEnum,
   pgSequence,
   pgTable,
@@ -2957,10 +2958,7 @@ const FACILITY_STATUSES = sql.raw(
 );
 const SEEN_STATUSES = sql.raw("'SEEN', 'IN_CARE', 'REFERRED_ONWARD', 'CARE_COMPLETED'");
 
-// Stops at SHR-99999 rather than letting the 5-digit reference wrap or truncate.
-export const teacherReferralReference = pgSequence("teacher_referral_reference_seq", {
-  maxValue: 99999,
-});
+export const teacherReferralReference = pgSequence("teacher_referral_reference_seq");
 
 // The row holds the current state only; who did what and when is in teacher_referral_events. Hub,
 // project and implementer are read through the school.
@@ -2978,8 +2976,12 @@ export const teacherReferral = pgTable(
       .notNull()
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
+    // At least five digits (SHR-00042), and more past SHR-99999. lpad would cut a longer number, so
+    // the pattern keeps the last five digits or more, dropping only the padding zeros not needed.
     reference: text()
-      .default(sql`('SHR-' || lpad(nextval('teacher_referral_reference_seq')::text, 5, '0'))`)
+      .default(
+        sql`('SHR-' || substring('0000' || nextval('teacher_referral_reference_seq') from '0*([0-9]{5,})$'))`,
+      )
       .notNull(),
     origin: teacherReferralOriginEnum().notNull(),
     enteredFromPaper: boolean("entered_from_paper").default(false).notNull(),
@@ -3022,13 +3024,20 @@ export const teacherReferral = pgTable(
     closureOutcome: referralClosureOutcomeEnum("closure_outcome"),
     selfNavReason: text("self_nav_reason"),
     submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "date" }),
+    // The clock stops while the referral waits on the teacher. When the teacher answers, the time
+    // since info_requested_at is added to paused_for and info_requested_at is cleared.
+    infoRequestedAt: timestamp("info_requested_at", { withTimezone: true, mode: "date" }),
+    pausedFor: interval("paused_for")
+      .default(sql`'0'`)
+      .notNull(),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true, mode: "date" }),
     closedAt: timestamp("closed_at", { withTimezone: true, mode: "date" }),
-    // Overdue is "first_seen_at IS NULL AND due_at < now()", a query condition. The sum is done in
-    // UTC because Postgres refuses timestamptz + interval in a generated column (it is not
-    // immutable); UTC has no daylight saving, so the result is exact.
+    // Overdue is "status NOT IN ('INFO_NEEDED', 'CLOSED') AND first_seen_at IS NULL AND due_at <
+    // now()", a query condition. The sum is done in UTC because Postgres refuses timestamptz +
+    // interval in a generated column (it is not immutable); UTC has no daylight saving, so the
+    // result is exact.
     dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }).generatedAlwaysAs(
-      sql`((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END) AT TIME ZONE 'UTC'`,
+      sql`((submitted_at AT TIME ZONE 'UTC') + CASE urgency WHEN 'EMERGENCY' THEN interval '1 hour' WHEN 'URGENT' THEN interval '72 hours' WHEN 'PRIORITY' THEN interval '168 hours' ELSE interval '720 hours' END + paused_for) AT TIME ZONE 'UTC'`,
     ),
   },
   (table) => [
@@ -3058,7 +3067,9 @@ export const teacherReferral = pgTable(
       columns: [table.caseId, table.studentId],
       foreignColumns: [clinicalScreeningInfo.id, clinicalScreeningInfo.studentId],
       name: "teacher_referrals_case_id_student_id_fkey",
-    }),
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
     uniqueIndex("teacher_referrals_case_id_open_key")
       .on(table.caseId)
       .where(sql`${table.status} <> 'CLOSED'`),
@@ -3102,6 +3113,11 @@ export const teacherReferral = pgTable(
       "teacher_referrals_first_seen_at_check",
       sql`${table.status} NOT IN (${SEEN_STATUSES}) OR ${table.firstSeenAt} IS NOT NULL`,
     ),
+    check(
+      "teacher_referrals_info_requested_at_check",
+      sql`(${table.status} = 'INFO_NEEDED') = (${table.infoRequestedAt} IS NOT NULL)`,
+    ),
+    check("teacher_referrals_paused_for_check", sql`${table.pausedFor} >= interval '0'`),
     check(
       "teacher_referrals_closed_at_check",
       sql`(${table.status} = 'CLOSED') = (${table.closedAt} IS NOT NULL)`,
