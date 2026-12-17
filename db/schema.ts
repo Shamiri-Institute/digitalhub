@@ -4794,7 +4794,7 @@ export const notifications = pgTable(
       // Removing a hub manager deletes their membership; the notification stays, without a role.
       .onUpdate("cascade")
       .onDelete("set null"),
-    // Ties the role to the recipient. Deferred in 0078's SQL, which drizzle can't express, so it is
+    // Ties the role to the recipient. Deferred in 0082's SQL, which drizzle can't express, so it is
     // checked after the key above nulls a deleted membership's role, whatever order the keys fire in.
     foreignKey({
       columns: [table.recipientMembershipId, table.recipientId],
