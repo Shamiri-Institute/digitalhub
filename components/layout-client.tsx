@@ -64,6 +64,13 @@ const ProjectSwitcher = dynamic(
   () => import("#/components/common/project-switcher").then((mod) => mod.ProjectSwitcher),
   { ssr: false },
 );
+const NotificationBell = dynamic(
+  () =>
+    import("#/components/common/notifications/notification-bell").then(
+      (mod) => mod.NotificationBell,
+    ),
+  { ssr: false },
+);
 const RoleSwitcher = dynamic(
   () => import("#/components/common/role-switcher").then((mod) => mod.RoleSwitcher),
   { ssr: false },
@@ -261,37 +268,41 @@ export function LayoutClient({
               <Link href={homeHref} className="text-shamiri-new-blue text-2xl font-semibold">
                 Shamiri Hub
               </Link>
-              <div className="relative lg:hidden">
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label="Account menu"
-                        className="bg-white"
-                      />
-                    }
-                  >
-                    <Menu className="text-muted-foreground h-4 w-4 shrink-0" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-[calc(100vw-2rem)] max-w-sm">
-                    <DropdownMenuLabel className="flex items-center gap-4 px-4 font-medium">
-                      {avatar}
-                      <span className="text-muted-foreground min-w-0 truncate text-base">
-                        {displayName}
-                      </span>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    {hasSwitchers && (
-                      <>
-                        {renderSwitchers("flex flex-col py-2")}
-                        <DropdownMenuSeparator />
-                      </>
-                    )}
-                    {accountMenuItems}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+              {/* One bell for every width: on desktop this row ends just before the account menu. */}
+              <div className="flex items-center gap-2">
+                {user && <NotificationBell />}
+                <div className="relative lg:hidden">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label="Account menu"
+                          className="bg-white"
+                        />
+                      }
+                    >
+                      <Menu className="text-muted-foreground h-4 w-4 shrink-0" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-[calc(100vw-2rem)] max-w-sm">
+                      <DropdownMenuLabel className="flex items-center gap-4 px-4 font-medium">
+                        {avatar}
+                        <span className="text-muted-foreground min-w-0 truncate text-base">
+                          {displayName}
+                        </span>
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {hasSwitchers && (
+                        <>
+                          {renderSwitchers("flex flex-col py-2")}
+                          <DropdownMenuSeparator />
+                        </>
+                      )}
+                      {accountMenuItems}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
             </div>
             <div className="hidden shrink-0 items-center gap-4 py-2 lg:flex">
