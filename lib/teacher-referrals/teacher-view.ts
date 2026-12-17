@@ -44,8 +44,8 @@ export const TEACHER_NEXT_STEP: Partial<Record<Status, string>> = {
 };
 
 // Once a visit is booked, or the student goes on their own, the teacher checks in on the
-// follow-up date.
-const FOLLOWING_UP: Status[] = [
+// follow-up date. Logging a follow-up moves the date on, or clears it.
+export const FOLLOWING_UP: Status[] = [
   "APPOINTMENT_SET",
   "SEEN",
   "IN_CARE",
@@ -60,21 +60,14 @@ export type TeacherFacts = {
   dueAt: Date | null;
   firstSeenAt: Date | null;
   followUpDate: Date | null;
-  /** The date of the latest follow-up the teacher logged. */
-  lastFollowUpDate: Date | null;
   createdAt: Date;
 };
 
 const FOLLOW_UP_WINDOW_DAYS = 2;
 
-/**
- * The follow-up date is within two days, or past, while there is something to follow up and no
- * follow-up has been logged since the reminder started, two days before the date.
- */
+/** The follow-up date is within two days, or past, while there is something to follow up. */
 export function followUpDue(r: TeacherFacts, now: Date) {
   if (!r.followUpDate || !FOLLOWING_UP.includes(r.status)) return false;
-  const reminderStarts = r.followUpDate.getTime() - FOLLOW_UP_WINDOW_DAYS * 86_400_000;
-  if (r.lastFollowUpDate && r.lastFollowUpDate.getTime() >= reminderStarts) return false;
   // A date column: midnight UTC on the date the teacher chose.
   return (
     r.followUpDate.toISOString().slice(0, 10) <= kenyaDate(addDays(now, FOLLOW_UP_WINDOW_DAYS))

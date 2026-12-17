@@ -1,0 +1,60 @@
+import type { ReferralClosureOutcome, TeacherReferralStatus as Status } from "#/db/enums";
+import { FOLLOWING_UP } from "./teacher-view";
+import { canTransition } from "./transitions";
+
+// What a teacher does to see a referral through, after sending it.
+export type TeacherAction = "consent" | "reply" | "rebook" | "followUp" | "close" | "support";
+
+// The outcomes that fit each status a teacher may close from. A referral that stalled before a
+// visit (no consent, no reply, a missed visit) can only end with the family declining or the
+// student leaving; one that reached care, or went on its own, can end in care.
+const STALLED: ReferralClosureOutcome[] = ["FAMILY_DECLINED", "STUDENT_LEFT_SCHOOL"];
+const CLOSING_OUTCOMES: Partial<Record<Status, ReferralClosureOutcome[]>> = {
+  CARE_COMPLETED: [
+    "CARE_COMPLETED",
+    "CONTINUING_CARE_PRIVATELY",
+    "REFERRED_ONWARD_ATTENDING",
+    "STUDENT_LEFT_SCHOOL",
+  ],
+  SELF_NAVIGATING: [
+    "SEEN_SELF_NAVIGATING",
+    "CONTINUING_CARE_PRIVATELY",
+    "FAMILY_DECLINED",
+    "STUDENT_LEFT_SCHOOL",
+  ],
+  CONSENT_PENDING: STALLED,
+  INFO_NEEDED: STALLED,
+  DID_NOT_ATTEND: STALLED,
+};
+
+/** The outcomes a teacher can close this referral with; none if they cannot close it. */
+export function closingOutcomes(status: Status): ReferralClosureOutcome[] {
+  return canTransition(status, "CLOSED", "TEACHER") ? (CLOSING_OUTCOMES[status] ?? []) : [];
+}
+
+// Statuses a referral holds before, or instead of, going to the clinical team.
+const NEVER_SENT: Status[] = ["BRIEF_SENT", "CONSENT_PENDING", "SELF_NAVIGATING"];
+
+/** The teacher's actions on a referral, the one to do next first. */
+export function teacherActions(status: Status): TeacherAction[] {
+  if (status === "CLOSED") return [];
+  const actions: TeacherAction[] = [];
+  if (status === "CONSENT_PENDING") actions.push("consent");
+  if (status === "INFO_NEEDED") actions.push("reply");
+  if (status === "DID_NOT_ATTEND") actions.push("rebook");
+  // Care is complete: closing is what is left. Otherwise checking in comes first.
+  if (status === "CARE_COMPLETED") actions.push("close");
+  if (FOLLOWING_UP.includes(status)) actions.push("followUp");
+  if (status !== "CARE_COMPLETED" && closingOutcomes(status).length > 0) actions.push("close");
+  // A support request reaches the clinical team on the referral, so only once it has been sent.
+  if (!NEVER_SENT.includes(status)) actions.push("support");
+  return actions;
+}
+
+/** Why a teacher asks Shamiri for help: only for cases the pathway cannot handle. */
+export const SUPPORT_REASONS = {
+  EMERGENCY: "An emergency the school cannot manage",
+  STUCK: "The referral is stuck after two attempts with the clinical team",
+  OTHER: "Another extreme case",
+} as const;
+export type SupportReason = keyof typeof SUPPORT_REASONS;

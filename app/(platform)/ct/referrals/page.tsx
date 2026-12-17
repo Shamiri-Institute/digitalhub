@@ -74,6 +74,7 @@ export default async function ReferralsPage(props: { searchParams: Promise<Searc
     { label: "New", value: counts.new },
     { label: "Emergency or urgent, not yet seen", value: counts.emergencyOrUrgent },
     { label: "Past the deadline", value: counts.overdue, alarm: true },
+    { label: "Updated by the teacher", value: counts.teacherUpdates, alarm: true },
     { label: "Appointments in the next 7 days", value: counts.appointmentsThisWeek },
   ];
 

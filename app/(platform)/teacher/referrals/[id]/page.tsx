@@ -14,9 +14,9 @@ import {
   SignList,
   Timeline,
 } from "#/components/referrals/detail-parts";
+import { FollowUpList } from "#/components/referrals/follow-up-list";
 import { PhoneLink } from "#/components/referrals/phone-link";
 import { Alert } from "#/components/ui/alert";
-import { buttonVariants } from "#/components/ui/button-variants";
 import {
   PARENT_CONSENT_LABELS,
   REFERRAL_CLOSURE_OUTCOME_LABELS,
@@ -29,13 +29,18 @@ import { formatCalendarDate, formatDateTimeIn } from "#/lib/date-utils";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
 import { isOverdue, notYetSeen } from "#/lib/teacher-referrals/queue";
-import { progressStep, TEACHER_STATUS_LABELS } from "#/lib/teacher-referrals/teacher-view";
+import {
+  followUpDue,
+  progressStep,
+  TEACHER_STATUS_LABELS,
+} from "#/lib/teacher-referrals/teacher-view";
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
 import { EmergencyNumbersCard } from "../../components/hub-facilities-card";
 import { fetchTeacherReferral, type TeacherReferral } from "../queries";
+import { TeacherReferralActions } from "./components/referral-actions";
 import { ProgressStepper } from "./progress-stepper";
 
-// What the teacher should know or do now. Replying, rebooking and closing come in a later change.
+// What the teacher should know or do now.
 const STATUS_NOTE: Partial<Record<TeacherReferralStatus, string>> = {
   BRIEF_SENT:
     "Shamiri's clinical lead sent this brief. Read it, then confirm it with the principal's approval and the parent's consent.",
@@ -267,14 +272,18 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
       <section className="flex flex-col gap-4 rounded-xl border border-grey-border bg-white p-4">
         {step >= 0 && <ProgressStepper step={step} />}
         {note && <p className="text-sm">{note}</p>}
-        {r.status === "SELF_NAVIGATING" && (
-          <Link
-            href={`/teacher/referrals/${r.id}/slip`}
-            className={buttonVariants({ variant: "outline", className: "self-start" })}
-          >
-            Print the slip
-          </Link>
-        )}
+        <TeacherReferralActions
+          referral={{
+            id: r.id,
+            status: r.status,
+            shaStatus: r.shaStatus,
+            infoRequest: r.infoRequest,
+            followUpDate: r.followUpDate && r.followUpDate.toISOString().slice(0, 10),
+            sentToClinicalTeam: r.submittedAt !== null,
+          }}
+          followUpDue={followUpDue(r, new Date())}
+          slipHref={r.status === "SELF_NAVIGATING" ? `/teacher/referrals/${r.id}/slip` : null}
+        />
       </section>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -290,6 +299,11 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
                   { term: "Support the school can give", value: r.feedbackSchoolSupport },
                 ]}
               />
+            </Section>
+          )}
+          {detail.followUps.length > 0 && (
+            <Section title="Follow-ups">
+              <FollowUpList followUps={detail.followUps} />
             </Section>
           )}
           <Section title="Timeline">

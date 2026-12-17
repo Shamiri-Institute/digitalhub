@@ -4,12 +4,14 @@ import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import {
   clinicalScreeningInfo,
+  clinicalTeam,
   implementerMember,
   referralFacility,
   school,
   student,
   teacher,
   teacherReferral,
+  teacherReferralEvent,
   user,
 } from "#/db/schema";
 import { addImplementerMember } from "#/lib/actions/admin/members";
@@ -21,18 +23,19 @@ import { required, uniqueSuffix } from "#/tests/helpers";
  * A teacher who has accepted the confidentiality statement, at a school of their own with two
  * students, in a hub with an emergency facility that runs an adolescent clinic and a facility that
  * only counsels. Another school in the hub has a third student.
- * Everything is removed in `undo`.
+ * The hub is the first of the default project, or `hubId`. Everything is removed in `undo`.
  */
-export async function teacherWithSchool(undo: Undo) {
+export async function teacherWithSchool(undo: Undo, options: { hubId?: string } = {}) {
   const {
     rows: [hubRow],
   } = await db.execute<{ hubId: string; implementerId: string }>(sql`
     select h.id as "hubId", h.implementer_id as "implementerId"
     from hubs h
-    join projects p on p.id = h.project_id and p.is_default
+    join projects p on p.id = h.project_id
+    where ${options.hubId ? sql`h.id = ${options.hubId}` : sql`p.is_default`}
     order by h.id
     limit 1`);
-  required(hubRow, "a hub of the default project");
+  required(hubRow, "the teacher's hub");
   const suffix = uniqueSuffix();
   const schoolId = objectId("sch");
   const otherSchoolId = objectId("sch");
@@ -147,4 +150,56 @@ export async function teacherWithSchool(undo: Undo) {
     });
   });
   return { email, teacherId, schoolId, otherSchoolId, students, facility, counselling };
+}
+
+type Setup = Awaited<ReturnType<typeof teacherWithSchool>>;
+
+export const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000);
+
+export async function clinicalTeamMember() {
+  const [member] = await db.select({ id: clinicalTeam.id }).from(clinicalTeam).limit(1);
+  required(member, "a clinical team member");
+  return member.id;
+}
+
+/** A referral from the teacher's school, sent 30 hours ago unless `values` says otherwise. */
+export async function seedReferral(
+  setup: Setup,
+  studentId: string,
+  values: Partial<typeof teacherReferral.$inferInsert>,
+) {
+  const [row] = await db
+    .insert(teacherReferral)
+    .values({
+      origin: "TEACHER",
+      schoolId: setup.schoolId,
+      studentId,
+      urgency: "URGENT",
+      service: "COUNSELLING",
+      status: "SUBMITTED",
+      signs: ["WITHDRAWING"],
+      concernNote: "Sits alone at lunch since mid-term.",
+      parentConsent: "WRITTEN",
+      studentAssent: true,
+      shaStatus: "REGISTERED",
+      escort: "Mother",
+      submittedAt: hoursAgo(30),
+      ...values,
+    })
+    .returning({
+      id: teacherReferral.id,
+      reference: teacherReferral.reference,
+      dueAt: teacherReferral.dueAt,
+    });
+  required(row, "the referral");
+  await db.insert(teacherReferralEvent).values({
+    referralId: row.id,
+    occurredAt: hoursAgo(30),
+    actorRole: "TEACHER",
+    actorId: setup.teacherId,
+    type: "CREATED",
+    audience: "ALL",
+    toStatus: "SUBMITTED",
+  });
+  return row;
 }

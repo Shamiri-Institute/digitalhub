@@ -10,6 +10,7 @@ import {
   teacher,
   teacherReferral,
   teacherReferralEvent,
+  teacherReferralFollowUp,
 } from "#/db/schema";
 import { objectId } from "#/lib/crypto";
 import { expect, test, type Undo } from "#/tests/fixtures";
@@ -266,11 +267,9 @@ test("the clinical team works a referral from new to care completed", async ({
   ]);
 });
 
-test("asking the school pauses the deadline, and the teacher's reply is flagged", async ({
-  page,
-  context,
-  undo,
-}) => {
+// The teacher's reply, and the flag it raises in this queue, are tested with the teacher's
+// actions in teacher-referral-follow-through.spec.ts.
+test("asking the school pauses the deadline", async ({ page, context, undo }) => {
   const setup = await schoolInClinicalTeamHub(undo);
   const referral = await sendReferral(setup);
 
@@ -287,30 +286,31 @@ test("asking the school pauses the deadline, and the teacher's reply is flagged"
     .from(teacherReferral)
     .where(eq(teacherReferral.id, referral.id));
   expect(waiting?.infoRequestedAt).not.toBeNull();
+});
 
-  // The teacher's reply (built in a later ticket): back to New, newer than the team's question.
-  await db
-    .update(teacherReferral)
-    .set({ status: "SUBMITTED", infoRequestedAt: null, pausedFor: "1 hour" })
-    .where(eq(teacherReferral.id, referral.id));
-  await db.insert(teacherReferralEvent).values({
+test("the clinical team sees the school's follow-ups", async ({ page, context, undo }) => {
+  const setup = await schoolInClinicalTeamHub(undo);
+  const referral = await sendReferral(setup);
+  await db.insert(teacherReferralFollowUp).values({
     referralId: referral.id,
-    actorRole: "TEACHER",
-    actorId: setup.teacherId,
-    type: "TEACHER_REPLIED",
-    audience: "ALL",
-    fromStatus: "INFO_NEEDED",
-    toStatus: "SUBMITTED",
-    payload: { reply: "The escort is the boarding master, 0712 000 666." },
+    loggedByTeacherId: setup.teacherId,
+    type: "DAY_30",
+    followUpDate: new Date("2026-03-12T00:00:00.000Z"),
+    stillInCare: false,
+    schoolAttendance: "NO",
+    studentRating: 1,
+    note: "Missing class most days.",
+    concernRaised: true,
   });
 
-  await page.goto(getUrl("/ct/referrals"));
-  const row = await searchRows(page, referral.reference);
-  await expect(row).toContainText("Updated by the teacher");
-  await row.getByRole("link", { name: referral.reference }).click();
-  await expect(
-    page.getByText("The school replied: The escort is the boarding master, 0712 000 666."),
-  ).toBeVisible();
+  await openReferral(page, context, setup, referral.id);
+  const followUps = page.getByRole("region", { name: "Follow-ups from the school" });
+  await expect(followUps).toContainText("30-day review · 12 Mar 2026");
+  await expect(followUps).toContainText("Concern raised");
+  await expect(followUps).toContainText(
+    "In care: No · Attending school: No · Student's rating: 1 of 5",
+  );
+  await expect(followUps).toContainText("Missing class most days.");
 });
 
 test("the queue sorts, counts, filters and calls out open emergencies", async ({

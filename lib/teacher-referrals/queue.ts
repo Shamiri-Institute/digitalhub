@@ -67,7 +67,10 @@ export const isOverdue = (r: DeadlineFacts, now: Date) =>
 
 export const isOpenEmergency = (r: QueueFacts) => r.urgency === "EMERGENCY" && notYetSeen(r);
 
-/** The teacher replied, asked for a rebooking or raised a concern since the team last acted. */
+/**
+ * The teacher replied, asked for a rebooking, raised a concern or asked Shamiri for support since
+ * the team last acted.
+ */
 export const updatedByTeacher = (r: QueueFacts) =>
   r.lastTeacherUpdateAt !== null &&
   (r.lastClinicalTeamAt === null || r.lastTeacherUpdateAt > r.lastClinicalTeamAt);
@@ -81,6 +84,8 @@ export function queueCounts(rows: QueueFacts[], now: Date) {
       (r) => (r.urgency === "EMERGENCY" || r.urgency === "URGENT") && notYetSeen(r),
     ).length,
     overdue: rows.filter((r) => isOverdue(r, now)).length,
+    // Across every tab: a concern on a completed referral must not wait unseen in its tab.
+    teacherUpdates: rows.filter((r) => r.status !== "CLOSED" && updatedByTeacher(r)).length,
     appointmentsThisWeek: rows.filter(
       (r) =>
         r.status === "APPOINTMENT_SET" &&

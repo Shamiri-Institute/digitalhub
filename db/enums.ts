@@ -655,9 +655,23 @@ export const ReferralFollowUpType = {
 } as const;
 export type ReferralFollowUpType = (typeof ReferralFollowUpType)[keyof typeof ReferralFollowUpType];
 
+export const REFERRAL_FOLLOW_UP_TYPE_LABELS: Record<ReferralFollowUpType, string> = {
+  CHECK_IN: "Check-in",
+  VISIT_DAY: "Visit day check",
+  DAY_30: "30-day review",
+  DAY_90: "90-day review",
+  CLOSING: "Closing check",
+};
+
 export const SchoolAttendance = {
   YES: "YES",
   PARTLY: "PARTLY",
   NO: "NO",
 } as const;
 export type SchoolAttendance = (typeof SchoolAttendance)[keyof typeof SchoolAttendance];
+
+export const SCHOOL_ATTENDANCE_LABELS: Record<SchoolAttendance, string> = {
+  YES: "Yes",
+  PARTLY: "Partly",
+  NO: "No",
+};
