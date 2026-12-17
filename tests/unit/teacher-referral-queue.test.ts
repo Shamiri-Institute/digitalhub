@@ -37,6 +37,8 @@ describe("the clinical team's queue", () => {
     expect(inTab("new", "ACCEPTED")).toBe(false);
     expect(inTab("all", "CLOSED")).toBe(true);
     expect(queueTab("nonsense")).toBe("new");
+    expect(queueTab("__proto__")).toBe("new");
+    expect(queueTab("toString")).toBe("new");
     expect(queueTab("care")).toBe("care");
   });
 

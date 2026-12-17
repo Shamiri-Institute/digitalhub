@@ -23,15 +23,24 @@ export function UrgencyBadge({ urgency }: { urgency: ReferralUrgency }) {
 
 const STATUS_VARIANT: Partial<Record<TeacherReferralStatus, BadgeProps["variant"]>> = {
   SUBMITTED: "default",
+  CONSENT_PENDING: "warning",
+  BRIEF_SENT: "warning",
   INFO_NEEDED: "warning",
   DID_NOT_ATTEND: "destructive",
   CARE_COMPLETED: "shamiri-green",
 };
 
-export function StatusBadge({ status }: { status: TeacherReferralStatus }) {
+/** The status, in the clinical team's words unless `labels` gives the viewer's own. */
+export function StatusBadge({
+  status,
+  labels = TEACHER_REFERRAL_STATUS_LABELS,
+}: {
+  status: TeacherReferralStatus;
+  labels?: Record<TeacherReferralStatus, string>;
+}) {
   return (
     <Badge variant={STATUS_VARIANT[status] ?? "outline-solid"} className="text-xs font-medium">
-      {TEACHER_REFERRAL_STATUS_LABELS[status]}
+      {labels[status]}
     </Badge>
   );
 }
