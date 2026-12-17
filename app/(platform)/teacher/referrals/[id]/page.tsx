@@ -152,7 +152,9 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   ]);
   if (!detail) notFound();
   const { referral: r, student, facility } = detail;
-  const emergency = r.urgency === "EMERGENCY" && notYetSeen(r);
+  // The emergency steps stay up until a clinician has seen the student, whether or not the
+  // referral has reached the clinical team yet (a clinical lead's emergency brief has not).
+  const emergency = r.urgency === "EMERGENCY" && r.firstSeenAt === null && r.status !== "CLOSED";
   const facilities = emergency && school.hubId ? await hubFacilities(school.hubId) : [];
   const at = (date: Date) => (timeZone ? formatDateTimeIn(date, timeZone) : null);
   // A referral closed before a visit stopped part way: its closing note says why.
