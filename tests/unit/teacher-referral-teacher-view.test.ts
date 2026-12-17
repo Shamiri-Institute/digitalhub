@@ -76,8 +76,10 @@ describe("what needs the teacher's action", () => {
     ).toBe(true);
   });
 
-  it("includes a referral past its deadline", () => {
-    expect(needsAction(referral({ status: "ACCEPTED", dueAt: hoursFromNow(-1) }), now)).toBe(true);
+  it("leaves a referral past its deadline to the clinical team", () => {
+    for (const status of ["SUBMITTED", "ACCEPTED", "FACILITY_ASSIGNED"] as const) {
+      expect(needsAction(referral({ status, dueAt: hoursFromNow(-1) }), now), status).toBe(false);
+    }
   });
 });
 
@@ -88,7 +90,6 @@ describe("the teacher's lists", () => {
     expect(tabs(referral({ status: "INFO_NEEDED" }))).toEqual(["action", "all"]);
     expect(tabs(referral({ status: "ACCEPTED" }))).toEqual(["progress", "all"]);
     expect(tabs(referral({ status: "ACCEPTED", dueAt: hoursFromNow(-1) }))).toEqual([
-      "action",
       "progress",
       "all",
     ]);
@@ -125,7 +126,7 @@ describe("the teacher's lists", () => {
       referral({ status: "APPOINTMENT_SET" }),
       referral({ status: "CLOSED", dueAt: null }),
     ];
-    expect(teacherCounts(rows, now)).toEqual({ action: 3, open: 3, overdue: 1, closed: 1 });
+    expect(teacherCounts(rows, now)).toEqual({ action: 2, open: 3, overdue: 1, closed: 1 });
   });
 });
 

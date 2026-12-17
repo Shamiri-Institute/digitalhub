@@ -83,8 +83,8 @@ export function followUpDue(r: TeacherFacts, now: Date) {
 
 export const teacherHolds = (r: Pick<TeacherFacts, "status">) => TEACHER_HOLDS.includes(r.status);
 
-export const needsAction = (r: TeacherFacts, now: Date) =>
-  teacherHolds(r) || followUpDue(r, now) || isOverdue(r, now);
+// A referral past its deadline is the clinical team's to act on; the teacher sees it flagged instead.
+export const needsAction = (r: TeacherFacts, now: Date) => teacherHolds(r) || followUpDue(r, now);
 
 export const TEACHER_TABS = {
   action: { label: "Action needed" },
