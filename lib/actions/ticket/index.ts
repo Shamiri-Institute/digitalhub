@@ -1140,7 +1140,8 @@ async function membershipIdOf(
         eq(implementerMember.role, role),
       ),
     )
-    .orderBy(asc(implementerMember.id))
+    // Of two memberships in one role, the one the user last used, as the session picks it.
+    .orderBy(sql`${implementerMember.updatedAt} desc nulls last`, desc(implementerMember.id))
     .limit(1);
   return member?.id ?? null;
 }

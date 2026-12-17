@@ -71,11 +71,12 @@ export async function getUserNamesAndRolesById(
     LEFT JOIN hubs ON hubs.id = COALESCE(${sql.raw(hubSql)})
     WHERE ${inArray(sql`im.user_id`, userIds)}
       ${implementerId ? sql`AND im.implementer_id = ${implementerId}` : sql``}
-    ORDER BY im.id
+    ORDER BY im.id DESC
   `);
 
   for (const row of rows) {
-    // The oldest membership with a name gives the role, name and hub together, so they never mix.
+    // The newest membership with a name gives the role, name and hub together, so they never mix
+    // and a promoted user shows their current role.
     // Another membership's row has no team, so it must not hide the admin one's.
     const earlier = result.get(row.user_id);
     const team = earlier?.team ?? row.team;
