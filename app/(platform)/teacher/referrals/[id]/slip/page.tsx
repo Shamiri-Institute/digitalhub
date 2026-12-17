@@ -10,7 +10,7 @@ import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-num
 import { buttonVariants } from "#/components/ui/button-variants";
 import PageHeading from "#/components/ui/page-heading";
 import { db } from "#/db/client";
-import { REFERRAL_SERVICE_LABELS } from "#/db/enums";
+import { REFERRAL_SERVICE_LABELS, TeacherReferralStatus } from "#/db/enums";
 import { teacherReferral } from "#/db/schema";
 import { facilitiesOffering, hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
 import { PrintButton } from "./print-button";
@@ -24,7 +24,14 @@ export default async function ReferralSlipPage({ params }: { params: Promise<{ i
   const [referral] = await db
     .select({ reference: teacherReferral.reference, service: teacherReferral.service })
     .from(teacherReferral)
-    .where(and(eq(teacherReferral.id, id), eq(teacherReferral.schoolId, teacher.profile.schoolId)));
+    .where(
+      and(
+        eq(teacherReferral.id, id),
+        eq(teacherReferral.schoolId, teacher.profile.schoolId),
+        // Only a student going on their own takes a slip; anything else goes through the clinical team.
+        eq(teacherReferral.status, TeacherReferralStatus.SELF_NAVIGATING),
+      ),
+    );
   if (!referral) notFound();
   const { hubId } = teacher.profile.school;
   const inHub = hubId ? await hubFacilities(hubId) : [];
