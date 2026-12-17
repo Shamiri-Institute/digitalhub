@@ -75,12 +75,16 @@ export function eventDefinition(subjectType: string, event: string): EventDefini
   return Object.hasOwn(events, event) ? events[event] : undefined;
 }
 
-/** Notifications whose subject the viewer can still see. Unknown subject types never match. */
+/** Notifications whose subject the viewer can still see. Unknown subject types and events never match. */
 export function canViewSubject(viewer: Viewer) {
   return (
     or(
       ...Object.entries(subjects).map(([type, subject]) =>
-        and(eq(notifications.subjectType, type), subject.canView(viewer)),
+        and(
+          eq(notifications.subjectType, type),
+          inArray(notifications.event, Object.keys(subject.events)),
+          subject.canView(viewer),
+        ),
       ),
     ) ?? sql`false`
   );
