@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 
 import { currentClinicalTeam } from "#/app/auth";
@@ -10,6 +10,8 @@ import { hub, referralFacility, school, teacherReferral, teacherReferralEvent } 
 import { ActionError, actionFailure } from "#/lib/actions/action-error";
 import { getActiveProjectId } from "#/lib/active-project-id";
 import { ForbiddenRoleError, NotFoundError } from "#/lib/auth/require-auth-role";
+import { seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
+import { closingOutcomes } from "#/lib/teacher-referrals/follow-through";
 import { assertTransition } from "#/lib/teacher-referrals/transitions";
 import type { ActionResponse } from "#/types/actions.types";
 import {
@@ -19,6 +21,8 @@ import {
   AskForInformationSchema,
   type AssignFacility,
   AssignFacilitySchema,
+  type CloseReferral,
+  CloseReferralSchema,
   type CoordinationNote,
   CoordinationNoteSchema,
   type Stage,
@@ -52,7 +56,7 @@ type Locked = Pick<
   "id" | "reference" | "status" | "facilityId" | "submittedAt" | "firstSeenAt"
 >;
 
-/** The referral, locked, if it was sent to the clinical team from a school in the actor's hubs. */
+/** The referral, locked, if the clinical team sees it and it is from a school in the actor's hubs. */
 async function lockReferral(tx: Transaction, referralId: string, actor: Actor): Promise<Locked> {
   const [row] = await tx
     .select({
@@ -66,13 +70,7 @@ async function lockReferral(tx: Transaction, referralId: string, actor: Actor): 
     .from(teacherReferral)
     .innerJoin(school, eq(school.id, teacherReferral.schoolId))
     .innerJoin(hub, eq(hub.id, school.hubId))
-    .where(
-      and(
-        eq(teacherReferral.id, referralId),
-        isNotNull(teacherReferral.submittedAt),
-        hubInScope(actor),
-      ),
-    )
+    .where(and(eq(teacherReferral.id, referralId), seenByClinicalTeam, hubInScope(actor)))
     .for("update", { of: teacherReferral });
   if (!row) throw new NotFoundError("Referral");
   return row;
@@ -292,11 +290,44 @@ export async function addCoordinationNote(referralId: string, data: Coordination
     async (tx, referral, actor) => {
       const { text } = CoordinationNoteSchema.parse(data);
       if (referral.status === "CLOSED") throw new ActionError("This referral is closed.");
+      // A referral the team was never sent is read-only to it, apart from closing.
+      if (referral.submittedAt === null) {
+        throw new ActionError("This referral was not sent to the clinical team.");
+      }
       await recordEvent(tx, referral, actor, "NOTE_ADDED", {
         clinicalOnly: true,
         payload: { text },
       });
       return "Saved the note";
+    },
+  );
+  if (response.success) refresh();
+  return response;
+}
+
+export async function closeReferral(referralId: string, data: CloseReferral) {
+  const response = await act(
+    referralId,
+    "Sorry, could not close the referral.",
+    async (tx, referral, actor) => {
+      const { outcome } = CloseReferralSchema.parse(data);
+      if (!closingOutcomes(referral.status, "CLINICAL_TEAM").includes(outcome)) {
+        throw new ActionError("This referral has changed. Refresh the page and try again.");
+      }
+      await tx
+        .update(teacherReferral)
+        .set({
+          status: "CLOSED",
+          closedAt: new Date(),
+          closureOutcome: outcome,
+          followUpDate: null,
+        })
+        .where(eq(teacherReferral.id, referral.id));
+      await recordEvent(tx, referral, actor, "CLOSED", {
+        toStatus: "CLOSED",
+        payload: { outcome },
+      });
+      return "Referral closed";
     },
   );
   if (response.success) refresh();

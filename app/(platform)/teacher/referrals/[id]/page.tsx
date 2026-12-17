@@ -45,7 +45,7 @@ const STATUS_NOTE: Partial<Record<TeacherReferralStatus, string>> = {
   BRIEF_SENT:
     "Shamiri's clinical lead sent this brief. Read it, then confirm it with the principal's approval and the parent's consent.",
   CONSENT_PENDING:
-    "Not sent yet: the parent or guardian's consent is still needed. Explain again and invite the parent to school. If the student is at risk of harm, report it through the child protection steps.",
+    "Waiting for the parent or guardian's consent. The clinical team can see the referral, and starts work once consent is in. Explain again and invite the parent to school. If the student is at risk of harm, report it through the child protection steps.",
   SELF_NAVIGATING:
     "The student is going to a facility on their own. Keep following up, and close the referral once you know they were seen.",
   SUBMITTED: "With the clinical team, waiting to be picked up.",

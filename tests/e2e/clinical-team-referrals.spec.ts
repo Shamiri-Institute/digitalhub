@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import type { ReferralUrgency, TeacherReferralStatus } from "#/db/enums";
@@ -132,6 +132,34 @@ async function sendReferral(
     type: "CREATED",
     audience: "ALL",
     toStatus: "SUBMITTED",
+  });
+  return row;
+}
+
+/** A referral the clinical team was never sent: waiting on consent, or going on its own. */
+async function unsentReferral(setup: Setup, status: "CONSENT_PENDING" | "SELF_NAVIGATING") {
+  const [row] = await db
+    .insert(teacherReferral)
+    .values({
+      origin: "TEACHER",
+      schoolId: setup.schoolId,
+      studentId: setup.studentIds[1] ?? "",
+      urgency: "URGENT",
+      service: "COUNSELLING",
+      status,
+      signs: ["WITHDRAWING"],
+      parentConsent: status === "CONSENT_PENDING" ? "NOT_YET" : "WRITTEN",
+      followUpDate: new Date(),
+    })
+    .returning({ id: teacherReferral.id, reference: teacherReferral.reference });
+  required(row, "the referral");
+  await db.insert(teacherReferralEvent).values({
+    referralId: row.id,
+    actorRole: "TEACHER",
+    actorId: setup.teacherId,
+    type: status === "SELF_NAVIGATING" ? "SELF_NAVIGATION" : "CREATED",
+    audience: "ALL",
+    toStatus: status,
   });
   return row;
 }
@@ -358,6 +386,100 @@ test("the queue sorts, counts, filters and calls out open emergencies", async ({
   await expect(page.getByRole("row").getByRole("link")).toHaveText([declined.reference]);
   const deadline = page.getByRole("row").filter({ hasText: declined.reference }).getByRole("cell");
   await expect(deadline.nth(5)).toHaveText("");
+});
+
+test("the clinical team sees referrals waiting on consent or going on their own, apart, and can close them", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const setup = await schoolInClinicalTeamHub(undo);
+  const sent = await sendReferral(setup);
+  const consent = await unsentReferral(setup, "CONSENT_PENDING");
+  const alone = await unsentReferral(setup, "SELF_NAVIGATING");
+
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl(`/ct/referrals?school=${setup.schoolId}`));
+  const references = page.getByRole("row").getByRole("link");
+  await expect(references).toHaveText([sent.reference]);
+  const stats = page.locator("dl").first();
+  await expect(stats).toContainText("New1");
+  await expect(stats).toContainText("Emergency or urgent, not yet seen1");
+  await expect(stats).toContainText("Past the deadline0");
+
+  await page.getByRole("link", { name: /^Waiting for consent\s*1$/ }).click();
+  await expect(page).toHaveURL(/tab=consent/);
+  await expect(references).toHaveText([consent.reference]);
+  await page.getByRole("link", { name: /^All/ }).click();
+  await expect(references).toHaveText([sent.reference, consent.reference]);
+  await page.getByRole("link", { name: "Going on their own" }).click();
+  await expect(page).toHaveURL(/tab=selfNavigating/);
+  await expect(references).toHaveText([alone.reference]);
+  await expect(
+    page.getByRole("row").filter({ hasText: alone.reference }).getByRole("cell").nth(5),
+  ).toHaveText("");
+
+  await references.first().click();
+  await expect(
+    page.getByText("The student is going to a facility on their own with the referral slip."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accept and start coordinating" })).toHaveCount(0);
+  await expect(page.getByLabel("New coordination note")).toHaveCount(0);
+  await waitForHydration(page.getByRole("button", { name: "Close the referral" }));
+  await page.getByRole("button", { name: "Close the referral" }).click();
+  let close = dialog(page, "Close the referral");
+  await close.getByLabel("Seen, went on their own").check();
+  await close.getByRole("button", { name: "Close referral" }).click();
+  await expect(close).toBeHidden();
+  await expect(page.getByText("Closed: Seen, went on their own.")).toBeVisible();
+
+  await openReferral(page, context, setup, consent.id);
+  await expect(
+    page.getByText(
+      "Waiting for the parent's consent. The school sends the referral once it is in.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close the referral" }).click();
+  close = dialog(page, "Close the referral");
+  await expect(close.getByRole("radio")).toHaveCount(2);
+  await close.getByLabel("Family declined").check();
+  await close.getByRole("button", { name: "Close referral" }).click();
+  await expect(close).toBeHidden();
+  await expect(page.getByText("Closed: Family declined.")).toBeVisible();
+
+  await page.goto(getUrl(`/ct/referrals?tab=completed&school=${setup.schoolId}`));
+  await expect(references).toHaveText([consent.reference]);
+  await page.goto(getUrl(`/ct/referrals?tab=selfNavigating&school=${setup.schoolId}`));
+  await expect(references).toHaveText([alone.reference]);
+
+  const closed = await db
+    .select({
+      status: teacherReferral.status,
+      outcome: teacherReferral.closureOutcome,
+      followUpDate: teacherReferral.followUpDate,
+    })
+    .from(teacherReferral)
+    .where(inArray(teacherReferral.id, [consent.id, alone.id]))
+    .orderBy(asc(teacherReferral.reference));
+  expect(closed).toEqual([
+    { status: "CLOSED", outcome: "FAMILY_DECLINED", followUpDate: null },
+    { status: "CLOSED", outcome: "SEEN_SELF_NAVIGATING", followUpDate: null },
+  ]);
+  const [event] = await db
+    .select({
+      actorRole: teacherReferralEvent.actorRole,
+      fromStatus: teacherReferralEvent.fromStatus,
+      toStatus: teacherReferralEvent.toStatus,
+    })
+    .from(teacherReferralEvent)
+    .where(eq(teacherReferralEvent.referralId, consent.id))
+    .orderBy(desc(teacherReferralEvent.createdAt))
+    .limit(1);
+  expect(event).toEqual({
+    actorRole: "CLINICAL_TEAM",
+    fromStatus: "CONSENT_PENDING",
+    toStatus: "CLOSED",
+  });
 });
 
 test("a clinical lead cannot open the clinical team's referral queue", async ({

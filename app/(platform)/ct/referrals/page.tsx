@@ -55,10 +55,12 @@ export default async function ReferralsPage(props: { searchParams: Promise<Searc
         (!searchParams.school || r.schoolId === searchParams.school),
     )
     .toSorted(byUrgencyThenDeadline);
-  const counts = queueCounts(filtered, now);
-  const emergencies = filtered.filter(isOpenEmergency);
+  // Referrals going on their own never call for the team's attention.
+  const worked = filtered.filter((r) => r.track !== "SELF");
+  const counts = queueCounts(worked, now);
+  const emergencies = worked.filter(isOpenEmergency);
   const rows = filtered
-    .filter((r) => inTab(tab, r.status))
+    .filter((r) => inTab(tab, r))
     .map((r) => ({ ...r, overdue: isOverdue(r, now), teacherUpdate: updatedByTeacher(r) }));
 
   const tabHref = (key: QueueTab) => {
@@ -112,8 +114,9 @@ export default async function ReferralsPage(props: { searchParams: Promise<Searc
               key,
               label: QUEUE_TABS[key].label,
               href: tabHref(key),
-              count:
-                key === "all" ? undefined : filtered.filter((r) => inTab(key, r.status)).length,
+              count: QUEUE_TABS[key].counted
+                ? filtered.filter((r) => inTab(key, r)).length
+                : undefined,
             }))}
           />
           <QueueFilters hubs={hubs} schools={schools} />

@@ -40,6 +40,7 @@ import {
   acceptReferral,
   askSchoolForInformation,
   assignFacility,
+  closeReferral,
   setAppointment,
   updateStage,
 } from "#/lib/actions/clinical-team/referrals";
@@ -48,12 +49,15 @@ import {
   AskForInformationSchema,
   type AssignFacility,
   AssignFacilitySchema,
+  type CloseReferral,
+  CloseReferralSchema,
   FACILITY_CHANGE_REASONS,
   FACILITY_HOW,
   STAGES,
   type Stage,
   StageSchema,
 } from "#/lib/actions/clinical-team/referral-schemas";
+import { closingOutcomes } from "#/lib/teacher-referrals/follow-through";
 import { suggestedAppointment } from "#/lib/teacher-referrals/queue";
 import { canTransition } from "#/lib/teacher-referrals/transitions";
 import { cn } from "#/lib/utils";
@@ -70,7 +74,7 @@ type Referral = {
   appointmentBring: string | null;
 };
 
-type DialogKind = "ask" | "facility" | "appointment" | "stage" | null;
+type DialogKind = "ask" | "facility" | "appointment" | "stage" | "close" | null;
 
 const can = (status: TeacherReferralStatus, to: TeacherReferralStatus) =>
   status === to || canTransition(status, to, "CLINICAL_TEAM");
@@ -472,7 +476,53 @@ function StageForm({ referral, onDone }: { referral: Referral; onDone: () => voi
   );
 }
 
+function CloseForm({ referral, onDone }: { referral: Referral; onDone: () => void }) {
+  const { isSaving, submit } = useSubmit(onDone);
+  const form = useForm<CloseReferral>({ resolver: zodResolver(CloseReferralSchema) });
+  return (
+    <Form {...form}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={toastOnError(
+          form.handleSubmit((values) => submit(() => closeReferral(referral.id, values))),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl">Close the referral</DialogTitle>
+        </DialogHeader>
+        <FormField
+          control={form.control}
+          name="outcome"
+          render={({ field }) => (
+            <FormItem required>
+              <FormLabel>Outcome</FormLabel>
+              <RadioGroup
+                value={field.value ?? ""}
+                onValueChange={field.onChange}
+                className="grid gap-2"
+              >
+                {closingOutcomes(referral.status, "CLINICAL_TEAM").map((outcome) => (
+                  <label key={outcome} htmlFor={`outcome-${outcome}`} className={optionClass}>
+                    <RadioGroupItem id={`outcome-${outcome}`} value={outcome} />
+                    {REFERRAL_CLOSURE_OUTCOME_LABELS[outcome]}
+                  </label>
+                ))}
+              </RadioGroup>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <DialogFormFooter isSaving={isSaving} label="Close referral" />
+      </form>
+    </Form>
+  );
+}
+
 const WAITING: Partial<Record<TeacherReferralStatus, string>> = {
+  CONSENT_PENDING: "Waiting for the parent's consent. The school sends the referral once it is in.",
+  SELF_NAVIGATING:
+    "The student is going to a facility on their own with the referral slip. The school follows up.",
   INFO_NEEDED: "Waiting for the school to reply.",
   CARE_COMPLETED: "Care completed. The school follows up and closes the referral.",
 };
@@ -543,6 +593,9 @@ export function ReferralActions({
       onClick: () => setOpen("stage"),
     });
   }
+  if (closingOutcomes(status, "CLINICAL_TEAM").length > 0) {
+    buttons.push({ key: "close", label: "Close the referral", onClick: () => setOpen("close") });
+  }
   buttons.sort((a, b) => Number(Boolean(b.primary)) - Number(Boolean(a.primary)));
 
   const message =
@@ -586,6 +639,7 @@ export function ReferralActions({
           )}
           {open === "appointment" && <AppointmentFormContent referral={referral} onDone={close} />}
           {open === "stage" && <StageForm referral={referral} onDone={close} />}
+          {open === "close" && <CloseForm referral={referral} onDone={close} />}
         </DialogContent>
       </Dialog>
     </section>

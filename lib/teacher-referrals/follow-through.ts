@@ -1,4 +1,5 @@
 import type { ReferralClosureOutcome, TeacherReferralStatus as Status } from "#/db/enums";
+import { NOT_SENT } from "./queue";
 import { FOLLOWING_UP } from "./teacher-view";
 import { canTransition } from "./transitions";
 
@@ -27,13 +28,18 @@ const CLOSING_OUTCOMES: Partial<Record<Status, ReferralClosureOutcome[]>> = {
   DID_NOT_ATTEND: STALLED,
 };
 
-/** The outcomes a teacher can close this referral with; none if they cannot close it. */
-export function closingOutcomes(status: Status): ReferralClosureOutcome[] {
-  return canTransition(status, "CLOSED", "TEACHER") ? (CLOSING_OUTCOMES[status] ?? []) : [];
+/**
+ * The outcomes the teacher or the clinical team can close this referral with; none if they cannot
+ * close it. The clinical team closes only referrals it was never sent: one it works ends through
+ * its stages and the school's follow-up.
+ */
+export function closingOutcomes(
+  status: Status,
+  actor: "TEACHER" | "CLINICAL_TEAM" = "TEACHER",
+): ReferralClosureOutcome[] {
+  if (actor === "CLINICAL_TEAM" && !NOT_SENT.includes(status)) return [];
+  return canTransition(status, "CLOSED", actor) ? (CLOSING_OUTCOMES[status] ?? []) : [];
 }
-
-// Statuses a referral holds before, or instead of, going to the clinical team.
-const NEVER_SENT: Status[] = ["BRIEF_SENT", "CONSENT_PENDING", "SELF_NAVIGATING"];
 
 /** The teacher's actions on a referral, the one to do next first. */
 export function teacherActions(status: Status): TeacherAction[] {
@@ -47,7 +53,7 @@ export function teacherActions(status: Status): TeacherAction[] {
   if (FOLLOWING_UP.includes(status)) actions.push("followUp");
   if (status !== "CARE_COMPLETED" && closingOutcomes(status).length > 0) actions.push("close");
   // A support request reaches the clinical team on the referral, so only once it has been sent.
-  if (!NEVER_SENT.includes(status)) actions.push("support");
+  if (!NOT_SENT.includes(status)) actions.push("support");
   return actions;
 }
 
