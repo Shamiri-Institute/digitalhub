@@ -125,9 +125,9 @@ export async function markNotificationsRead(userId: string, ids?: string[]) {
     );
 }
 
-/** Marks read the user's notifications about one subject, as when they open it. */
+/** Marks read the user's notifications about one subject, as when they open it. Returns how many. */
 export async function markSubjectRead(userId: string, subjectType: SubjectType, subjectId: string) {
-  await db
+  const marked = await db
     .update(notifications)
     .set({ readAt: new Date() })
     .where(
@@ -137,5 +137,7 @@ export async function markSubjectRead(userId: string, subjectType: SubjectType, 
         eq(notifications.subjectId, subjectId),
         isNull(notifications.readAt),
       ),
-    );
+    )
+    .returning({ id: notifications.id });
+  return marked.length;
 }

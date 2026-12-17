@@ -144,3 +144,57 @@ test("a notification opens its ticket in the role it was for, and is then read",
   const response = await page.goto(getUrl(`/notifications/${theirs.id}`));
   expect(response?.status()).toBe(404);
 });
+
+test("opening a ticket's page marks its notifications read", async ({ page, context, undo }) => {
+  const fixture = await pickFixture();
+  required(fixture?.otherUserId, "an admin in the default project and another member");
+  const copy = await createAdminCopy(fixture.adminId);
+  undo(copy.remove);
+  const subject = `E2E notification read on open ${uniqueSuffix()}`;
+  const [ticket] = await db
+    .insert(tickets)
+    .values({
+      createdById: fixture.otherUserId,
+      holderId: copy.id,
+      subject,
+      description: "Raised by the notification link test.",
+      category: "TECH",
+    })
+    .returning({ id: tickets.id });
+  required(ticket, "the ticket");
+  undo(async () => {
+    await db.delete(notifications).where(eq(notifications.subjectId, ticket.id));
+    await db.delete(ticketEvents).where(eq(ticketEvents.ticketId, ticket.id));
+    await db.delete(tickets).where(eq(tickets.id, ticket.id));
+  });
+  await db.insert(ticketEvents).values({
+    ticketId: ticket.id,
+    kind: "CREATED",
+    actorId: fixture.otherUserId,
+    assigneeId: copy.id,
+  });
+  const [notification] = await db
+    .insert(notifications)
+    .values({
+      recipientId: copy.id,
+      actorId: fixture.otherUserId,
+      subjectType: "TICKET",
+      subjectId: ticket.id,
+      event: "ASSIGNED",
+    })
+    .returning({ id: notifications.id });
+  required(notification, "the notification");
+
+  await signInWithEmail(context, copy.email);
+  await page.goto(getUrl(`/admin/tickets/${ticket.id}`));
+  await expect(page.getByRole("heading", { level: 1, name: subject })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [row] = await db
+        .select({ readAt: notifications.readAt })
+        .from(notifications)
+        .where(eq(notifications.id, notification.id));
+      return row?.readAt;
+    })
+    .not.toBeNull();
+});

@@ -62,8 +62,13 @@ export async function readSubjectNotifications(
 ): Promise<ActionResponse> {
   try {
     const { userId } = await viewer();
-    await markSubjectRead(userId, SubjectTypeSchema.parse(subjectType), IdSchema.parse(subjectId));
-    refresh();
+    const marked = await markSubjectRead(
+      userId,
+      SubjectTypeSchema.parse(subjectType),
+      IdSchema.parse(subjectId),
+    );
+    // Opening a subject usually has nothing to mark, and a refresh would re-render the page for nothing.
+    if (marked > 0) refresh();
     return { success: true, message: "Marked as read" };
   } catch (error) {
     return actionFailure(error, "Sorry, could not mark your notifications read.");
