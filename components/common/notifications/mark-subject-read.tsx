@@ -21,9 +21,12 @@ export function MarkSubjectRead({
 }) {
   // effect: a prefetch renders the page too, so only an open page may mark its notifications read
   useEffect(() => {
-    void readSubjectNotifications(subjectType, subjectId).then((response) => {
-      if (response.data) window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
-    });
+    readSubjectNotifications(subjectType, subjectId)
+      .then((response) => {
+        if (response.data) window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+      })
+      // Best effort: offline or mid-deploy, the notifications stay unread and nothing breaks.
+      .catch(() => {});
   }, [subjectType, subjectId, version]);
   return null;
 }

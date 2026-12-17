@@ -1,9 +1,11 @@
 // @vitest-environment node
-import { asc, eq, inArray, notExists } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+
+import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { db } from "#/db/client";
-import { implementerMember, notifications, ticketEvents, tickets } from "#/db/schema";
+import { notifications, ticketEvents, tickets, user } from "#/db/schema";
 import {
   countUnreadNotifications,
   listNotifications,
@@ -38,24 +40,18 @@ async function newTicket(createdById: string, holderId: string) {
 }
 
 beforeAll(async () => {
-  // Users with no notifications yet, so other tests' rows can't change the counts.
-  const members = await db
-    .selectDistinct({ userId: implementerMember.userId })
-    .from(implementerMember)
-    .where(
-      notExists(
-        db
-          .select()
-          .from(notifications)
-          .where(eq(notifications.recipientId, implementerMember.userId)),
-      ),
-    )
-    .orderBy(asc(implementerMember.userId))
-    .limit(2);
-  const [a, b] = members;
-  if (!a || !b) throw new Error("Seed the database first");
-  reader = a.userId;
-  other = b.userId;
+  // New users, so notifications other tests leave behind can't change the counts.
+  const created = await db
+    .insert(user)
+    .values([
+      { email: `inbox-reader-${randomUUID()}@example.com` },
+      { email: `inbox-other-${randomUUID()}@example.com` },
+    ])
+    .returning({ id: user.id });
+  const [a, b] = created;
+  if (!a || !b) throw new Error("users not created");
+  reader = a.id;
+  other = b.id;
   seen = await newTicket(other, reader);
   // The reader is neither creator nor holder, so can't see this one.
   hidden = (await newTicket(other, other)).id;
@@ -65,6 +61,7 @@ afterAll(async () => {
   await db.delete(notifications).where(inArray(notifications.subjectId, ticketIds));
   await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, ticketIds));
   await db.delete(tickets).where(inArray(tickets.id, ticketIds));
+  await db.delete(user).where(inArray(user.id, [reader, other]));
 });
 
 const viewer = () => ({ userId: reader, membershipId: null });
@@ -94,7 +91,6 @@ it("lists, counts and marks read only what the reader can see", async () => {
   expect(first.items[0]).toMatchObject({
     ref: `#${seen.visibleId}`,
     title: "Raised by the notification inbox tests",
-    path: `tickets/${seen.id}`,
     line: "escalated a ticket to you",
     readAt: null,
   });
@@ -111,10 +107,10 @@ it("lists, counts and marks read only what the reader can see", async () => {
   // Neither the hidden ticket's notification nor the unknown event is listed or counted.
   expect(await countUnreadNotifications(viewer())).toBe(NOTIFICATION_PAGE_SIZE + 1);
 
-  await markNotificationsRead(reader, ids.slice(0, 2));
+  await markNotificationsRead(reader, { ids: ids.slice(0, 2) });
   expect(await countUnreadNotifications(viewer())).toBe(NOTIFICATION_PAGE_SIZE - 1);
   // Another user can't mark the reader's notifications read.
-  await markNotificationsRead(other, ids);
+  await markNotificationsRead(other, { ids });
   expect(await countUnreadNotifications(viewer())).toBe(NOTIFICATION_PAGE_SIZE - 1);
 
   await markSubjectRead(reader, "TICKET", seen.id);
@@ -128,4 +124,25 @@ it("refuses a cursor that isn't one of the reader's notifications", async () => 
     .returning({ id: notifications.id });
   await expect(listNotifications(viewer(), "notification_gone")).rejects.toThrow("Notification");
   await expect(listNotifications(viewer(), theirs?.id)).rejects.toThrow("Notification");
+});
+
+it("marks all read only up to the newest one shown, leaving any that came later", async () => {
+  // The other user, on the ticket only they can see, so the other tests' counts stay put.
+  const mine = (minutesAgo: number) => ({
+    ...notification(hidden, minutesAgo),
+    recipientId: other,
+    actorId: reader,
+  });
+  const [older, shown, later] = await db
+    .insert(notifications)
+    .values([mine(3), mine(2), mine(1)])
+    .returning({ id: notifications.id });
+  if (!older || !shown || !later) throw new Error("notifications not created");
+
+  await markNotificationsRead(other, { upTo: shown.id });
+
+  const { items } = await listNotifications({ userId: other, membershipId: null });
+  const ours = new Set([older.id, shown.id, later.id]);
+  const unread = items.filter((item) => ours.has(item.id) && !item.readAt).map((item) => item.id);
+  expect(unread).toEqual([later.id]);
 });

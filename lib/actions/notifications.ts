@@ -1,6 +1,5 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { actionFailure } from "#/lib/actions/action-error";
@@ -44,18 +43,22 @@ export async function getUnreadNotificationCount(): Promise<ActionResponse<numbe
   }
 }
 
-/** Marks the given notifications read, or all of them when none are given. */
-export async function readNotifications(ids?: string[]): Promise<ActionResponse> {
+/**
+ * Marks read every notification up to `upTo`, the newest one the panel shows, so one that arrived
+ * after it loaded stays unread. With no `upTo`, the panel showed none and all are marked.
+ */
+// no-refresh: no server-rendered page shows notification state; the bell updates its own
+export async function readNotifications(upTo?: string): Promise<ActionResponse> {
   try {
     const { userId } = await viewer();
-    await markNotificationsRead(userId, z.array(IdSchema).max(100).optional().parse(ids));
-    refresh();
+    await markNotificationsRead(userId, { upTo: IdSchema.optional().parse(upTo) });
     return { success: true, message: "Marked as read" };
   } catch (error) {
     return actionFailure(error, "Sorry, could not mark your notifications read.");
   }
 }
 
+// no-refresh: no server-rendered page shows notification state; the bell recounts on its own
 export async function readSubjectNotifications(
   subjectType: SubjectType,
   subjectId: string,
@@ -67,8 +70,6 @@ export async function readSubjectNotifications(
       SubjectTypeSchema.parse(subjectType),
       IdSchema.parse(subjectId),
     );
-    // Opening a subject usually has nothing to mark, and a refresh would re-render the page for nothing.
-    if (marked > 0) refresh();
     return { success: true, message: "Marked as read", data: marked };
   } catch (error) {
     return actionFailure(error, "Sorry, could not mark your notifications read.");

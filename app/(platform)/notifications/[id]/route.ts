@@ -2,8 +2,9 @@ import { and, eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 
 import { db } from "#/db/client";
-import { implementerMember, notifications } from "#/db/schema";
+import { notifications } from "#/db/schema";
 import { getCachedSession } from "#/lib/auth";
+import { activateMembership } from "#/lib/auth/activate-membership";
 import { roleHome } from "#/lib/auth/role-home";
 import { markNotificationsRead } from "#/lib/notifications/inbox";
 import { canViewSubject, subjects, type SubjectType } from "#/lib/notifications/registry";
@@ -30,22 +31,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       and(eq(notifications.id, id), eq(notifications.recipientId, user.id), canViewSubject(viewer)),
     );
   if (!notification?.subjectId) notFound();
-
-  // memberships holds only the roles the user can use now, in the active project, so a role they
-  // lost or one in another project opens the subject in their current role instead.
-  const target = user.memberships?.find((m) => m.id === notification.recipientMembershipId);
-  const role = (target ?? user.activeMembership)?.role;
-  if (!role) redirect("/");
-  if (target && target.id !== user.activeMembership?.id) {
-    // The session treats the most recently updated membership as the active one.
-    await db
-      .update(implementerMember)
-      .set({ updatedAt: new Date() })
-      .where(eq(implementerMember.id, target.id));
-  }
-
-  await markNotificationsRead(user.id, [id]);
   // canViewSubject only matches registered subject types, so the cast holds.
-  const path = subjects[notification.subjectType as SubjectType].path(notification.subjectId);
-  redirect(`${roleHome[role]}/${path}`);
+  const subject = subjects[notification.subjectType as SubjectType];
+
+  // memberships holds only the roles the user can use now, in the active project, most recently
+  // used first. The role the notification was for wins; otherwise the active role, unless it has
+  // no page for the subject (a teacher has no tickets), when the latest role that has one does.
+  const memberships = user.memberships ?? [];
+  const opensSubject = (m: (typeof memberships)[number]) =>
+    subject.roles.some((role) => role === m.role);
+  const target =
+    memberships.find((m) => m.id === notification.recipientMembershipId && opensSubject(m)) ??
+    (user.activeMembership && opensSubject(user.activeMembership)
+      ? user.activeMembership
+      : memberships.find(opensSubject));
+  if (!target) notFound();
+  if (target.id !== user.activeMembership?.id) await activateMembership(user.id, target.id);
+
+  await markNotificationsRead(user.id, { ids: [id] });
+  redirect(`${roleHome[target.role]}/${subject.path(notification.subjectId)}`);
 }

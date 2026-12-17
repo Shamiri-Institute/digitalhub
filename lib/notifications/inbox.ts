@@ -47,8 +47,6 @@ export async function listNotifications(viewer: Viewer, after?: string) {
     .select({ createdAt: notifications.createdAt, id: notifications.id })
     .from(notifications)
     .where(and(eq(notifications.id, after ?? ""), eq(notifications.recipientId, viewer.userId)));
-  // An unknown cursor would match no rows and look like the end of the list.
-  if (after && (await cursor).length === 0) throw new NotFoundError("Notification");
   const rows = await db
     .select()
     .from(notifications)
@@ -60,6 +58,11 @@ export async function listNotifications(viewer: Viewer, after?: string) {
     )
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
     .limit(NOTIFICATION_PAGE_SIZE + 1);
+  // An unknown cursor matches no rows and would look like the end of the list. Checked only on an
+  // empty page, so paging costs one query.
+  if (after && rows.length === 0 && (await cursor).length === 0) {
+    throw new NotFoundError("Notification");
+  }
   const page = rows.slice(0, NOTIFICATION_PAGE_SIZE);
 
   const idsByType = new Map<SubjectType, string[]>();
@@ -117,8 +120,24 @@ export async function countUnreadNotifications(viewer: Viewer) {
   return row?.count ?? 0;
 }
 
-/** Marks the user's notifications read: the ones given, or all of them. */
-export async function markNotificationsRead(userId: string, ids?: string[]) {
+/**
+ * Marks the user's notifications read: the ones given by `ids`, or every one up to and including
+ * `upTo`, so a notification that arrived after the list was shown stays unread, or, with neither,
+ * all of them.
+ */
+export async function markNotificationsRead(
+  userId: string,
+  scope: { ids: string[] } | { upTo?: string },
+) {
+  const newest = db
+    .select({ createdAt: notifications.createdAt, id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.id, "upTo" in scope ? (scope.upTo ?? "") : ""),
+        eq(notifications.recipientId, userId),
+      ),
+    );
   await db
     .update(notifications)
     .set({ readAt: new Date() })
@@ -126,7 +145,11 @@ export async function markNotificationsRead(userId: string, ids?: string[]) {
       and(
         eq(notifications.recipientId, userId),
         isNull(notifications.readAt),
-        ids ? inArray(notifications.id, ids) : undefined,
+        "ids" in scope
+          ? inArray(notifications.id, scope.ids)
+          : scope.upTo
+            ? sql`(${notifications.createdAt}, ${notifications.id}) <= (${newest})`
+            : undefined,
       ),
     );
 }

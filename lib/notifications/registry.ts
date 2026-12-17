@@ -4,18 +4,15 @@ import { and, eq, exists, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import { notifications, tickets } from "#/db/schema";
+import type { ImplementerRole } from "#/db/enums";
+import { TICKET_ROLES } from "#/lib/actions/ticket/types";
 import { canViewTicket } from "#/lib/ticket-access";
 
 export type Channel = "inApp";
 
 export type Viewer = { userId: string; membershipId: number | null };
 
-export type SubjectSummary = {
-  ref: string;
-  title: string;
-  /** Below the home of the role the notification was for, such as "tickets/<id>". */
-  path: string;
-};
+export type SubjectSummary = { ref: string; title: string };
 
 /** The bell maps each name to an icon, so this module stays free of client code. */
 export type NotificationIcon =
@@ -45,11 +42,11 @@ type SubjectDefinition = {
   canView: (viewer: Viewer) => SQL;
   /** Below the home of the role the notification was for. */
   path: (id: string) => string;
+  /** The roles with a page for this subject, so a link never opens it in a role without one. */
+  roles: readonly ImplementerRole[];
   describe: (ids: string[]) => Promise<Map<string, SubjectSummary>>;
   events: Record<string, EventDefinition>;
 };
-
-const ticketPath = (id: string) => `tickets/${id}`;
 
 export const subjects = {
   TICKET: {
@@ -60,18 +57,14 @@ export const subjects = {
           .from(tickets)
           .where(and(eq(tickets.id, notifications.subjectId), canViewTicket(userId))),
       ),
-    path: ticketPath,
+    path: (id) => `tickets/${id}`,
+    roles: TICKET_ROLES,
     describe: async (ids) => {
       const rows = await db
         .select({ id: tickets.id, visibleId: tickets.visibleId, subject: tickets.subject })
         .from(tickets)
         .where(inArray(tickets.id, ids));
-      return new Map(
-        rows.map((row) => [
-          row.id,
-          { ref: `#${row.visibleId}`, title: row.subject, path: ticketPath(row.id) },
-        ]),
-      );
+      return new Map(rows.map((row) => [row.id, { ref: `#${row.visibleId}`, title: row.subject }]));
     },
     events: {
       ASSIGNED: {

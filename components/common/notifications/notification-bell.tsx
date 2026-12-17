@@ -106,11 +106,12 @@ export function NotificationBell({ className }: { className?: string }) {
   };
 
   const markAllRead = async () => {
-    const response = await readNotifications();
+    // Only up to the newest shown: one that arrived after the panel loaded stays unread.
+    const response = await readNotifications(items?.[0]?.id);
     if (!response.success) return failed(response.message);
     const now = new Date();
     setItems((loaded) => loaded?.map((item) => ({ ...item, readAt: item.readAt ?? now })) ?? null);
-    setCount(0);
+    void refreshCount();
     // The button disappears with nothing left to mark, so focus moves somewhere that stays.
     closeButton.current?.focus();
   };
