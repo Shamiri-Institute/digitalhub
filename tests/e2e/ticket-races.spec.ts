@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { ticketEvents, tickets } from "#/db/schema";
+import { notifications, ticketEvents, tickets } from "#/db/schema";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import {
   raceOnRow,
@@ -58,6 +58,8 @@ async function createEscalatedTicket(fixture: Fixture, undo: Undo, subject: stri
         .from(tickets)
         .where(eq(tickets.id, ticket.id))
         .for("update");
+      // Notifications point at a ticket by id alone, so nothing else removes them.
+      await tx.delete(notifications).where(eq(notifications.subjectId, ticket.id));
       await tx.delete(ticketEvents).where(eq(ticketEvents.ticketId, ticket.id));
       await tx.delete(tickets).where(eq(tickets.id, ticket.id));
     }),
