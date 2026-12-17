@@ -252,7 +252,7 @@ export function LayoutClient({
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="bg-background-secondary border-b">
+      <header className="bg-background-secondary border-b print:hidden">
         <div className="container space-y-4 px-4 pt-2 lg:px-8">
           <div className="flex flex-col items-center justify-between lg:flex-row">
             <div className="flex w-full flex-row items-center justify-between px-3 py-2 lg:py-0">

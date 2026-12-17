@@ -40,6 +40,9 @@ export function Combobox({
     else groups.set(item.group, [item]);
   }
 
+  // cmdk calls the filter once per item on every keystroke, so finding the label is a lookup.
+  const labelById = new Map(items.map((item) => [item.id.toLowerCase(), item.label.toLowerCase()]));
+
   return (
     <div className={cn("rounded-md border border-input bg-white px-1.5 py-0", className)}>
       <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
@@ -66,15 +69,9 @@ export function Combobox({
           align="start"
         >
           <Command
-            filter={(value: string, search: string) => {
-              const item = items.find((item) => item.id.toLowerCase() === value.toLowerCase());
-              if (!item) return 0;
-
-              if (item.label.toLowerCase().includes(search.toLowerCase())) {
-                return 1;
-              }
-              return 0;
-            }}
+            filter={(value: string, search: string) =>
+              labelById.get(value.toLowerCase())?.includes(search.toLowerCase()) ? 1 : 0
+            }
           >
             <CommandInput
               placeholder={inputPlaceholder || "Type to filter results"}
