@@ -7,6 +7,7 @@ import DataTable from "#/components/data-table";
 import { Badge } from "#/components/ui/badge";
 import { REFERRAL_SERVICE_LABELS } from "#/db/enums";
 import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
+import { notYetSeen } from "#/lib/teacher-referrals/queue";
 import { cn } from "#/lib/utils";
 import type { QueueReferral } from "../queries";
 import { StatusBadge, UrgencyBadge } from "./badges";
@@ -68,7 +69,7 @@ function columns(timeZone: string | null): ColumnDef<QueueRow>[] {
       header: "Deadline",
       accessorFn: (r) => r.dueAt?.toISOString() ?? "",
       cell: ({ row: { original: r } }) =>
-        r.dueAt && timeZone && !r.firstSeenAt ? (
+        r.dueAt && timeZone && notYetSeen(r) ? (
           <span className={cn("tabular-nums", r.overdue && "font-semibold text-shamiri-light-red")}>
             {formatDateTimeIn(r.dueAt, timeZone)}
             {r.overdue && <span className="block">Past the deadline</span>}

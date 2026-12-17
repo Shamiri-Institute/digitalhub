@@ -325,6 +325,14 @@ test("the queue sorts, counts, filters and calls out open emergencies", async ({
     urgency: "EMERGENCY",
     submittedAt: new Date(Date.now() - 3 * 3600_000),
   });
+  // Closed before a first visit, long past its deadline: no deadline and no count.
+  const declined = await sendReferral(setup, {
+    submittedAt: new Date(Date.now() - 10 * 24 * 3600_000),
+  });
+  await db
+    .update(teacherReferral)
+    .set({ status: "CLOSED", closedAt: new Date(), closureOutcome: "FAMILY_DECLINED" })
+    .where(eq(teacherReferral.id, declined.id));
 
   await openQueue(page, context, setup);
   const banner = page.getByRole("alert").filter({ hasText: /open emergenc/ });
@@ -347,7 +355,9 @@ test("the queue sorts, counts, filters and calls out open emergencies", async ({
 
   await page.getByRole("link", { name: /^Completed/ }).click();
   await expect(page).toHaveURL(/tab=completed/);
-  await expect(page.getByRole("row").getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("row").getByRole("link")).toHaveText([declined.reference]);
+  const deadline = page.getByRole("row").filter({ hasText: declined.reference }).getByRole("cell");
+  await expect(deadline.nth(5)).toHaveText("");
 });
 
 test("a clinical lead cannot open the clinical team's referral queue", async ({
