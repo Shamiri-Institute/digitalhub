@@ -122,6 +122,7 @@ function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
         clinicalTab,
         triageTab,
         { segment: "teachers", label: "Teachers", icon: Presentation },
+        { segment: "referrals", label: "Referrals", icon: ClipboardList },
         ticketsTab,
       ];
     case "ct":

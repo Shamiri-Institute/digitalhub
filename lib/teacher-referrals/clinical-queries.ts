@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
-import { currentClinicalTeam } from "#/app/auth";
+import { currentClinicalLead, currentClinicalTeam } from "#/app/auth";
 import { db } from "#/db/client";
 import {
   hub,
@@ -18,26 +18,43 @@ import {
 import { getActiveProjectId } from "#/lib/active-project-id";
 import { queueTrack, seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
-import { referralTimeline } from "#/lib/teacher-referrals/timeline";
+import { payloadText, referralTimeline, supportReason } from "#/lib/teacher-referrals/timeline";
 
-async function clinicalTeamScope() {
+/**
+ * Who reads referrals here. The clinical team works the referrals of its implementer's hubs in the
+ * active project. A clinical lead follows every referral in the hub they are assigned, read-only.
+ */
+export type ClinicalViewer = "CLINICAL_TEAM" | "CLINICAL_LEAD";
+
+type Scope = { hubs: SQL | undefined; referrals: SQL | undefined };
+
+async function scopeOf(viewer: ClinicalViewer): Promise<Scope> {
+  if (viewer === "CLINICAL_LEAD") {
+    const clinicalLead = await currentClinicalLead();
+    if (!clinicalLead) throw new Error("Unauthorized");
+    const hubId = clinicalLead.profile.assignedHubId;
+    return { hubs: hubId ? eq(hub.id, hubId) : sql`false`, referrals: undefined };
+  }
   const clinicalTeam = await currentClinicalTeam();
   if (!clinicalTeam) throw new Error("Unauthorized");
   const projectId = await getActiveProjectId();
-  return and(
-    eq(hub.implementerId, clinicalTeam.profile.implementerId),
-    eq(hub.projectId, projectId),
-    isNull(hub.archivedAt),
-  );
+  return {
+    hubs: and(
+      eq(hub.implementerId, clinicalTeam.profile.implementerId),
+      eq(hub.projectId, projectId),
+      isNull(hub.archivedAt),
+    ),
+    referrals: seenByClinicalTeam,
+  };
 }
 
 const TEACHER_UPDATES = sql.raw(
   "'TEACHER_REPLIED', 'REBOOK_REQUESTED', 'CONCERN_RAISED', 'SUPPORT_REQUESTED'",
 );
 
-/** Every referral the clinical team sees from the active project's hubs. */
-export async function fetchReferralQueue() {
-  const scope = await clinicalTeamScope();
+/** Every referral the viewer sees. */
+export async function fetchReferralQueue(viewer: ClinicalViewer) {
+  const scope = await scopeOf(viewer);
   const e = teacherReferralEvent;
   return db
     .select({
@@ -69,14 +86,57 @@ export async function fetchReferralQueue() {
     .innerJoin(school, eq(school.id, teacherReferral.schoolId))
     .innerJoin(hub, eq(hub.id, school.hubId))
     .innerJoin(student, eq(student.id, teacherReferral.studentId))
-    .where(and(seenByClinicalTeam, scope));
+    .where(and(scope.referrals, scope.hubs));
 }
+
+/** Teachers' requests for Shamiri's support on referrals still open, newest first. */
+export async function fetchOpenSupportRequests(viewer: ClinicalViewer) {
+  const scope = await scopeOf(viewer);
+  const e = teacherReferralEvent;
+  const rows = await db
+    .select({
+      id: e.id,
+      requestedAt: e.occurredAt,
+      payload: e.payload,
+      teacherName: teacher.teacherName,
+      referralId: teacherReferral.id,
+      reference: teacherReferral.reference,
+      status: teacherReferral.status,
+      studentName: student.studentName,
+      schoolId: school.id,
+      schoolName: school.schoolName,
+      hubId: hub.id,
+      hubName: hub.hubName,
+    })
+    .from(e)
+    .innerJoin(teacherReferral, eq(teacherReferral.id, e.referralId))
+    .innerJoin(school, eq(school.id, teacherReferral.schoolId))
+    .innerJoin(hub, eq(hub.id, school.hubId))
+    .innerJoin(student, eq(student.id, teacherReferral.studentId))
+    .leftJoin(teacher, eq(teacher.id, e.actorId))
+    .where(
+      and(
+        eq(e.type, "SUPPORT_REQUESTED"),
+        ne(teacherReferral.status, "CLOSED"),
+        scope.referrals,
+        scope.hubs,
+      ),
+    )
+    .orderBy(desc(e.occurredAt));
+  return rows.map(({ payload, ...row }) => ({
+    ...row,
+    reason: supportReason(payload),
+    note: payloadText(payload, "note"),
+  }));
+}
+
+export type SupportRequest = Awaited<ReturnType<typeof fetchOpenSupportRequests>>[number];
 
 export type QueueReferral = Awaited<ReturnType<typeof fetchReferralQueue>>[number];
 
-/** One referral with everything the clinical team needs to work it. */
-export async function fetchReferral(referralId: string) {
-  const scope = await clinicalTeamScope();
+/** One referral with everything the clinical team needs to work it, or a clinical lead to follow it. */
+export async function fetchReferral(referralId: string, viewer: ClinicalViewer) {
+  const scope = await scopeOf(viewer);
   const [row] = await db
     .select({
       referral: teacherReferral,
@@ -105,7 +165,7 @@ export async function fetchReferral(referralId: string) {
       teacherReferralClinicalNote,
       eq(teacherReferralClinicalNote.referralId, teacherReferral.id),
     )
-    .where(and(eq(teacherReferral.id, referralId), seenByClinicalTeam, scope));
+    .where(and(eq(teacherReferral.id, referralId), scope.referrals, scope.hubs));
   if (!row) notFound();
 
   const [schoolTeacher, facilities, timeline, followUps] = await Promise.all([
@@ -134,7 +194,7 @@ export async function fetchReferral(referralId: string) {
       })
       .from(referralFacility)
       .innerJoin(hub, eq(hub.id, referralFacility.hubId))
-      .where(and(isNull(referralFacility.archivedAt), scope))
+      .where(and(isNull(referralFacility.archivedAt), scope.hubs))
       .orderBy(sql`${hub.id} <> ${row.hub.id}`, asc(hub.hubName), asc(referralFacility.name)),
     referralTimeline(referralId, "CLINICAL"),
     referralFollowUps(referralId),
