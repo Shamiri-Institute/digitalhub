@@ -338,9 +338,10 @@ test("a student who went alone is followed by the teacher, then closed as seen",
 
   await signInWithEmail(context, setup.email);
   await openReferral(page, referral.id);
+  // Nobody at the clinical team follows it, so there is no one to alert or ask for support.
+  await expect(page.getByRole("button", { name: "Request Shamiri support" })).toHaveCount(0);
   await page.getByRole("button", { name: "Log a follow-up" }).click();
   const log = dialog(page, "Log a follow-up");
-  // Nobody at the clinical team follows it, so there is no one to alert.
   await expect(log.getByLabel(/I am worried/)).toHaveCount(0);
   await expect(log.getByText("Still attending care?")).toHaveCount(0);
   // The planned date is kept, and cannot be dropped while the teacher alone follows the student.
@@ -381,12 +382,18 @@ test("a student who went alone is followed by the teacher, then closed as seen",
   });
 });
 
-test("the teacher asks Shamiri for support on an open referral", async ({
+test("the teacher asks Shamiri for support, and the clinical team sees it flagged", async ({
   page,
   context,
   undo,
 }) => {
-  const setup = await teacherWithSchool(undo);
+  const member = await pickUser("CLINICAL_TEAM");
+  const profile = await db.query.clinicalTeam.findFirst({
+    where: (ct, { eq }) => eq(ct.id, member.identifier ?? ""),
+    columns: { assignedHubId: true },
+  });
+  required(profile?.assignedHubId, "the clinical team member's hub");
+  const setup = await teacherWithSchool(undo, { hubId: profile.assignedHubId });
   const referral = await seedReferral(setup, setup.students.amina.id, {});
 
   await signInWithEmail(context, setup.email);
@@ -397,6 +404,7 @@ test("the teacher asks Shamiri for support on an open referral", async ({
   await support.getByLabel(/What is happening/).fill("No reply from the clinical team in a week.");
   await support.getByRole("button", { name: "Send request" }).click();
   await expect(support).toBeHidden();
+  await expect(page.getByText("Support request sent to the clinical team").first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Timeline" })).toContainText(
     "Asked Shamiri for support: The referral is stuck after two attempts with the clinical team",
   );
@@ -409,4 +417,8 @@ test("the teacher asks Shamiri for support on an open referral", async ({
     },
   ]);
   expect((await referralRow(referral.id)).status).toBe("SUBMITTED");
+
+  await signInWithEmail(context, member.email);
+  await page.goto(getUrl("/ct/referrals"));
+  await expect(await searchRows(page, referral.reference)).toContainText("Updated by the teacher");
 });

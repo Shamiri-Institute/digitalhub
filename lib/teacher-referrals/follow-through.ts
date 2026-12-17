@@ -32,6 +32,9 @@ export function closingOutcomes(status: Status): ReferralClosureOutcome[] {
   return canTransition(status, "CLOSED", "TEACHER") ? (CLOSING_OUTCOMES[status] ?? []) : [];
 }
 
+// Statuses a referral holds before, or instead of, going to the clinical team.
+const NEVER_SENT: Status[] = ["BRIEF_SENT", "CONSENT_PENDING", "SELF_NAVIGATING"];
+
 /** The teacher's actions on a referral, the one to do next first. */
 export function teacherActions(status: Status): TeacherAction[] {
   if (status === "CLOSED") return [];
@@ -43,7 +46,8 @@ export function teacherActions(status: Status): TeacherAction[] {
   if (status === "CARE_COMPLETED") actions.push("close");
   if (FOLLOWING_UP.includes(status)) actions.push("followUp");
   if (status !== "CARE_COMPLETED" && closingOutcomes(status).length > 0) actions.push("close");
-  actions.push("support");
+  // A support request reaches the clinical team on the referral, so only once it has been sent.
+  if (!NEVER_SENT.includes(status)) actions.push("support");
   return actions;
 }
 

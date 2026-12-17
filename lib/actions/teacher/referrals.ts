@@ -364,7 +364,7 @@ export async function logFollowUp(referralId: string, data: LogFollowUp) {
       }
       if (values.worried && !referral.submittedAt) {
         throw new ActionError(
-          "The clinical team does not follow this referral. Request Shamiri support instead.",
+          "The clinical team does not follow this referral. If the student is in danger, act on the emergency steps on your home page.",
         );
       }
       await tx.insert(teacherReferralFollowUp).values({
@@ -450,7 +450,7 @@ export async function requestShamiriSupport(referralId: string, data: RequestSup
       await recordEvent(tx, referral, actor, "SUPPORT_REQUESTED", {
         payload: { reason: values.reason, note: values.note },
       });
-      return "Support request recorded for Shamiri's clinical lead";
+      return "Support request sent to the clinical team";
     },
   );
   if (response.success) refresh();

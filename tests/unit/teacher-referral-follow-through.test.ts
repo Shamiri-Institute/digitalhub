@@ -16,13 +16,15 @@ const issues = (result: { success: boolean; error?: { issues: { message: string 
 
 describe("what a teacher can do on a referral", () => {
   it("offers the next step first, then the rest, and nothing once closed", () => {
-    expect(teacherActions("CONSENT_PENDING")).toEqual(["consent", "close", "support"]);
+    expect(teacherActions("CONSENT_PENDING")).toEqual(["consent", "close"]);
     expect(teacherActions("INFO_NEEDED")).toEqual(["reply", "close", "support"]);
     expect(teacherActions("DID_NOT_ATTEND")).toEqual(["rebook", "close", "support"]);
     expect(teacherActions("APPOINTMENT_SET")).toEqual(["followUp", "support"]);
     expect(teacherActions("SEEN")).toEqual(["followUp", "support"]);
     expect(teacherActions("CARE_COMPLETED")).toEqual(["close", "followUp", "support"]);
-    expect(teacherActions("SELF_NAVIGATING")).toEqual(["followUp", "close", "support"]);
+    expect(teacherActions("SELF_NAVIGATING")).toEqual(["followUp", "close"]);
+    // Never sent to the clinical team, so a support request would reach nobody.
+    expect(teacherActions("BRIEF_SENT")).toEqual([]);
     expect(teacherActions("SUBMITTED")).toEqual(["support"]);
     expect(teacherActions("ACCEPTED")).toEqual(["support"]);
     expect(teacherActions("CLOSED")).toEqual([]);
