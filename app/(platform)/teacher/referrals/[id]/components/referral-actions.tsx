@@ -1,0 +1,609 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { type Control, type FieldPath, type FieldValues, useForm, useWatch } from "react-hook-form";
+
+import { DialogFormFooter, optionClass, useSubmit } from "#/components/referrals/dialog-form";
+import { Alert } from "#/components/ui/alert";
+import { Button } from "#/components/ui/button";
+import { buttonVariants } from "#/components/ui/button-variants";
+import { Checkbox } from "#/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "#/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "#/components/ui/form";
+import { Input } from "#/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group";
+import { Textarea } from "#/components/ui/textarea";
+import { toastOnError } from "#/components/ui/use-toast";
+import {
+  PARENT_CONSENT_LABELS,
+  REFERRAL_CLOSURE_OUTCOME_LABELS,
+  REFERRAL_FOLLOW_UP_TYPE_LABELS,
+  SCHOOL_ATTENDANCE_LABELS,
+  SHA_STATUS_LABELS,
+  type ShaStatus,
+  type TeacherReferralStatus,
+} from "#/db/enums";
+import {
+  askToRebook,
+  closeReferral,
+  logFollowUp,
+  recordConsent,
+  replyToClinicalTeam,
+  requestShamiriSupport,
+} from "#/lib/actions/teacher/referrals";
+import {
+  type CloseReferral,
+  CloseReferralSchema,
+  CONSENT_GIVEN,
+  FOLLOW_UP_TYPES,
+  type LogFollowUp,
+  LogFollowUpSchema,
+  NEXT_DATE_NEEDED,
+  RATINGS,
+  type Rebook,
+  RebookSchema,
+  type RecordConsent,
+  RecordConsentSchema,
+  type Reply,
+  ReplySchema,
+  type RequestSupport,
+  RequestSupportSchema,
+} from "#/lib/actions/teacher/referral-schemas";
+import {
+  closingOutcomes,
+  SUPPORT_REASONS,
+  type TeacherAction,
+  teacherActions,
+} from "#/lib/teacher-referrals/follow-through";
+import { kenyaDate } from "#/lib/teacher-referrals/form";
+import { cn } from "#/lib/utils";
+import { zodResolver } from "#/lib/zod-resolver";
+
+type Referral = {
+  id: string;
+  status: TeacherReferralStatus;
+  shaStatus: ShaStatus | null;
+  infoRequest: string | null;
+  /** The follow-up date as yyyy-MM-dd, if one is set. */
+  followUpDate: string | null;
+  /** The clinical team receives the referral, so a concern can go to them. */
+  sentToClinicalTeam: boolean;
+};
+
+type Option = { value: string; label: string };
+const options = <K extends string>(values: readonly K[], labels: Record<K, string>): Option[] =>
+  values.map((value) => ({ value, label: labels[value] }));
+
+const ATTENDANCE = options(["YES", "PARTLY", "NO"] as const, SCHOOL_ATTENDANCE_LABELS);
+const RATING_OPTIONS = RATINGS.map((value) => ({ value, label: value }));
+
+type FieldProps<T extends FieldValues> = {
+  control: Control<T>;
+  name: FieldPath<T>;
+  label: string;
+  required?: boolean;
+};
+
+function RadioField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  required,
+  choices,
+  className,
+}: FieldProps<T> & { choices: Option[]; className?: string }) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem required={required}>
+          <FormLabel>{label}</FormLabel>
+          <RadioGroup
+            aria-label={label}
+            value={field.value ?? ""}
+            onValueChange={field.onChange}
+            className={cn("grid gap-2", className)}
+          >
+            {choices.map((choice) => (
+              <label key={choice.value} htmlFor={`${name}-${choice.value}`} className={optionClass}>
+                <RadioGroupItem id={`${name}-${choice.value}`} value={choice.value} />
+                {choice.label}
+              </label>
+            ))}
+          </RadioGroup>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function CheckField<T extends FieldValues>({ control, name, label }: FieldProps<T>) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <div className="flex items-start gap-2">
+            <FormControl>
+              <Checkbox
+                checked={field.value === true}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+              />
+            </FormControl>
+            <FormLabel className="leading-5 font-normal">{label}</FormLabel>
+          </div>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function TextField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  required,
+  placeholder,
+}: FieldProps<T> & { placeholder?: string }) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem required={required}>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Textarea
+              {...field}
+              value={field.value ?? ""}
+              onChange={(event) => field.onChange(event.target.value || null)}
+              rows={3}
+              placeholder={placeholder}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function DateField<T extends FieldValues>({ control, name, label, required }: FieldProps<T>) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem required={required}>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input
+              {...field}
+              type="date"
+              value={field.value ?? ""}
+              onChange={(event) => field.onChange(event.target.value || null)}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/** The teacher's notes on the student at school, asked again when closing. */
+function SchoolCheck<T extends FieldValues>({ control }: { control: Control<T> }) {
+  return (
+    <>
+      <RadioField
+        control={control}
+        name={"schoolAttendance" as FieldPath<T>}
+        label="Attending school normally?"
+        choices={ATTENDANCE}
+        className="grid-cols-3"
+      />
+      <RadioField
+        control={control}
+        name={"studentRating" as FieldPath<T>}
+        label="The student's own rating: how are you doing? (1 very hard, 5 very well)"
+        choices={RATING_OPTIONS}
+        className="grid-cols-5"
+      />
+      <TextField
+        control={control}
+        name={"note" as FieldPath<T>}
+        label="Note (what you see at school, no clinical detail)"
+        placeholder="e.g. More settled in class; asked for a quiet space during exams"
+      />
+    </>
+  );
+}
+
+type FormProps = { referral: Referral; onDone: () => void };
+
+function ConsentForm({ referral, onDone }: FormProps) {
+  const { isSaving, submit } = useSubmit(onDone);
+  const form = useForm<RecordConsent>({
+    resolver: zodResolver(RecordConsentSchema),
+    defaultValues: {
+      consentWitness: null,
+      studentAssent: false,
+      reportedToPrincipal: false,
+      shaStatus: referral.shaStatus ?? undefined,
+    },
+  });
+  const consent = useWatch({ control: form.control, name: "parentConsent" });
+  return (
+    <Form {...form}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={toastOnError(
+          form.handleSubmit((values) => submit(() => recordConsent(referral.id, values))),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl">Record consent</DialogTitle>
+        </DialogHeader>
+        <RadioField
+          control={form.control}
+          name="parentConsent"
+          label="Parent or guardian consent"
+          required
+          choices={options(CONSENT_GIVEN, PARENT_CONSENT_LABELS)}
+        />
+        {consent === "PHONE_WITNESSED" && (
+          <FormField
+            control={form.control}
+            name="consentWitness"
+            render={({ field }) => (
+              <FormItem required>
+                <FormLabel>Witness to the phone consent</FormLabel>
+                <FormControl>
+                  <Input {...field} value={field.value ?? ""} placeholder="e.g. Deputy principal" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+        {consent === "PARENT_MAY_HARM" && (
+          <CheckField
+            control={form.control}
+            name="reportedToPrincipal"
+            label="I have told the principal, or the Children's Officer if the principal is the concern."
+          />
+        )}
+        <CheckField
+          control={form.control}
+          name="studentAssent"
+          label="I explained the referral to the student and they agree."
+        />
+        <RadioField
+          control={form.control}
+          name="shaStatus"
+          label="SHA registration"
+          required
+          choices={options(["REGISTERED", "NOT_REGISTERED", "UNKNOWN"] as const, SHA_STATUS_LABELS)}
+        />
+        <DialogFormFooter isSaving={isSaving} label="Record consent and send" />
+      </form>
+    </Form>
+  );
+}
+
+function ReplyForm({ referral, onDone }: FormProps) {
+  const { isSaving, submit } = useSubmit(onDone);
+  const form = useForm<Reply>({ resolver: zodResolver(ReplySchema), defaultValues: { reply: "" } });
+  return (
+    <Form {...form}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={toastOnError(
+          form.handleSubmit((values) => submit(() => replyToClinicalTeam(referral.id, values))),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl">Reply to the clinical team</DialogTitle>
+        </DialogHeader>
+        {referral.infoRequest && (
+          <p className="rounded-lg bg-grey-bg p-3 text-sm whitespace-pre-line">
+            {referral.infoRequest}
+          </p>
+        )}
+        <TextField control={form.control} name="reply" label="Your reply" required />
+        <DialogFormFooter isSaving={isSaving} label="Send reply" />
+      </form>
+    </Form>
+  );
+}
+
+function RebookForm({ referral, onDone }: FormProps) {
+  const { isSaving, submit } = useSubmit(onDone);
+  const form = useForm<Rebook>({
+    resolver: zodResolver(RebookSchema),
+    defaultValues: { reason: "" },
+  });
+  return (
+    <Form {...form}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={toastOnError(
+          form.handleSubmit((values) => submit(() => askToRebook(referral.id, values))),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl">Ask the clinical team to rebook</DialogTitle>
+        </DialogHeader>
+        <TextField
+          control={form.control}
+          name="reason"
+          label="Why was the visit missed, and what has been solved?"
+          required
+          placeholder="e.g. No fare. The bursar will cover it and the matron will go with her."
+        />
+        <DialogFormFooter isSaving={isSaving} label="Send request" />
+      </form>
+    </Form>
+  );
+}
+
+function FollowUpForm({ referral, onDone }: FormProps) {
+  const { isSaving, submit } = useSubmit(onDone);
+  const alone = referral.status === "SELF_NAVIGATING";
+  const form = useForm<LogFollowUp>({
+    resolver: zodResolver(LogFollowUpSchema),
+    defaultValues: {
+      type: "CHECK_IN",
+      date: kenyaDate(new Date()),
+      stillInCare: null,
+      seenAtFacility: null,
+      schoolAttendance: null,
+      studentRating: null,
+      note: null,
+      worried: false,
+      // The date already planned stays unless the teacher changes it.
+      nextFollowUpDate:
+        referral.followUpDate && referral.followUpDate > kenyaDate(new Date())
+          ? referral.followUpDate
+          : null,
+    },
+  });
+  return (
+    <Form {...form}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={toastOnError(
+          form.handleSubmit((values) => {
+            if (alone && !values.nextFollowUpDate) {
+              form.setError("nextFollowUpDate", { message: NEXT_DATE_NEEDED });
+              return;
+            }
+            return submit(() => logFollowUp(referral.id, values));
+          }),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl">Log a follow-up</DialogTitle>
+        </DialogHeader>
+        <RadioField
+          control={form.control}
+          name="type"
+          label="Kind of follow-up"
+          required
+          choices={options(FOLLOW_UP_TYPES, REFERRAL_FOLLOW_UP_TYPE_LABELS)}
+          className="sm:grid-cols-2"
+        />
+        <DateField control={form.control} name="date" label="Date" required />
+        {alone ? (
+          <RadioField
+            control={form.control}
+            name="seenAtFacility"
+            label="Has the student been seen at a facility?"
+            choices={[
+              { value: "YES", label: "Yes" },
+              { value: "NOT_YET", label: "Not yet" },
+            ]}
+            className="grid-cols-2"
+          />
+        ) : (
+          <RadioField
+            control={form.control}
+            name="stillInCare"
+            label="Still attending care?"
+            choices={[
+              { value: "YES", label: "Yes" },
+              { value: "NO", label: "No" },
+              { value: "NOT_SURE", label: "Not sure" },
+            ]}
+            className="grid-cols-3"
+          />
+        )}
+        <SchoolCheck control={form.control} />
+        <DateField
+          control={form.control}
+          name="nextFollowUpDate"
+          label="Next follow-up date"
+          required={alone}
+        />
+        {referral.sentToClinicalTeam && (
+          <CheckField
+            control={form.control}
+            name="worried"
+            label="I am worried: alert the clinical team now. For a danger sign, act on the emergency steps first."
+          />
+        )}
+        <DialogFormFooter isSaving={isSaving} label="Save follow-up" />
+      </form>
+    </Form>
+  );
+}
+
+function CloseForm({ referral, onDone }: FormProps) {
+  const { isSaving, submit } = useSubmit(onDone);
+  const form = useForm<CloseReferral>({
+    resolver: zodResolver(CloseReferralSchema),
+    defaultValues: { schoolAttendance: null, studentRating: null, note: null, confirmed: false },
+  });
+  return (
+    <Form {...form}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={toastOnError(
+          form.handleSubmit((values) => submit(() => closeReferral(referral.id, values))),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl">Close the referral</DialogTitle>
+        </DialogHeader>
+        <RadioField
+          control={form.control}
+          name="outcome"
+          label="Outcome"
+          required
+          choices={options(closingOutcomes(referral.status), REFERRAL_CLOSURE_OUTCOME_LABELS)}
+        />
+        <SchoolCheck control={form.control} />
+        <CheckField
+          control={form.control}
+          name="confirmed"
+          label="The outcome is recorded and the student knows they can come back at any time."
+        />
+        <DialogFormFooter isSaving={isSaving} label="Close referral" />
+      </form>
+    </Form>
+  );
+}
+
+function SupportForm({ referral, onDone }: FormProps) {
+  const { isSaving, submit } = useSubmit(onDone);
+  const form = useForm<RequestSupport>({
+    resolver: zodResolver(RequestSupportSchema),
+    defaultValues: { note: "" },
+  });
+  const reason = useWatch({ control: form.control, name: "reason" });
+  return (
+    <Form {...form}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={toastOnError(
+          form.handleSubmit((values) => submit(() => requestShamiriSupport(referral.id, values))),
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl">Request Shamiri support</DialogTitle>
+        </DialogHeader>
+        <RadioField
+          control={form.control}
+          name="reason"
+          label="Why the school needs Shamiri"
+          required
+          choices={Object.entries(SUPPORT_REASONS).map(([value, label]) => ({ value, label }))}
+        />
+        <TextField
+          control={form.control}
+          name="note"
+          label="What is happening? (no clinical detail)"
+          required
+        />
+        {reason === "EMERGENCY" && (
+          <Alert variant="destructive" className="font-normal">
+            Also phone your clinical lead now. Act on the emergency steps first.
+          </Alert>
+        )}
+        <DialogFormFooter isSaving={isSaving} label="Send request" />
+      </form>
+    </Form>
+  );
+}
+
+const ACTION_LABELS: Record<TeacherAction, string> = {
+  consent: "Record consent and send",
+  reply: "Reply to the clinical team",
+  rebook: "Ask the clinical team to rebook",
+  followUp: "Log a follow-up",
+  close: "Close the referral",
+  support: "Request Shamiri support",
+};
+
+const FORMS: Record<TeacherAction, (props: FormProps) => React.ReactNode> = {
+  consent: ConsentForm,
+  reply: ReplyForm,
+  rebook: RebookForm,
+  followUp: FollowUpForm,
+  close: CloseForm,
+  support: SupportForm,
+};
+
+export function TeacherReferralActions({
+  referral,
+  followUpDue,
+  slipHref,
+}: {
+  referral: Referral;
+  followUpDue: boolean;
+  slipHref: string | null;
+}) {
+  const [open, setOpen] = useState<TeacherAction | null>(null);
+  const close = () => setOpen(null);
+  const actions = teacherActions(referral.status);
+  if (actions.length === 0 && !slipHref) return null;
+  const [first] = actions;
+  // The next step stands out, unless it is a follow-up that is not due yet.
+  const primary = first !== "support" && (first !== "followUp" || followUpDue) ? first : null;
+  const OpenForm = open ? FORMS[open] : null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {actions
+        .filter((action) => action !== "support")
+        .map((action) => (
+          <Button
+            key={action}
+            type="button"
+            variant={action === primary ? "brand" : "outline"}
+            onClick={() => setOpen(action)}
+          >
+            {ACTION_LABELS[action]}
+          </Button>
+        ))}
+      {slipHref && (
+        <Link href={slipHref} className={buttonVariants({ variant: "outline" })}>
+          Print the slip
+        </Link>
+      )}
+      {actions.includes("support") && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="text-shamiri-text-dark-grey sm:ml-auto"
+          onClick={() => setOpen("support")}
+        >
+          {ACTION_LABELS.support}
+        </Button>
+      )}
+      <Dialog open={open !== null} onOpenChange={(next) => !next && close()}>
+        <DialogContent className="lg:max-w-lg" aria-describedby={undefined}>
+          {OpenForm && <OpenForm referral={referral} onDone={close} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -71,7 +71,7 @@ describe("the clinical team's queue", () => {
     expect(isOverdue(referral({ dueAt: hoursFromNow(1) }), now)).toBe(false);
   });
 
-  it("counts new, unseen emergency or urgent, late, and this week's appointments", () => {
+  it("counts new, unseen emergency or urgent, late, teacher updates and this week's appointments", () => {
     const rows = [
       referral({ urgency: "EMERGENCY", dueAt: hoursFromNow(-2) }),
       referral({ urgency: "URGENT", status: "ACCEPTED" }),
@@ -80,11 +80,21 @@ describe("the clinical team's queue", () => {
       referral({ status: "APPOINTMENT_SET", appointmentAt: hoursFromNow(24 * 8) }),
       referral({ status: "APPOINTMENT_SET", appointmentAt: hoursFromNow(-3) }),
       referral({ urgency: "EMERGENCY", status: "CLOSED", dueAt: hoursFromNow(-9) }),
+      // The teacher raised a concern on a completed referral; an older update was answered.
+      referral({ status: "CARE_COMPLETED", lastTeacherUpdateAt: hoursFromNow(-1) }),
+      referral({
+        status: "IN_CARE",
+        firstSeenAt: hoursFromNow(-50),
+        lastTeacherUpdateAt: hoursFromNow(-3),
+        lastClinicalTeamAt: hoursFromNow(-2),
+      }),
+      referral({ status: "CLOSED", lastTeacherUpdateAt: hoursFromNow(-1) }),
     ];
     expect(queueCounts(rows, now)).toEqual({
       new: 1,
       emergencyOrUrgent: 2,
       overdue: 1,
+      teacherUpdates: 1,
       appointmentsThisWeek: 1,
     });
     expect(rows.filter(isOpenEmergency)).toHaveLength(1);

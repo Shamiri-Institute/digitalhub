@@ -9,6 +9,7 @@ import {
   type TeacherReferralStatus,
 } from "#/db/enums";
 import { clinicalLead, clinicalTeam, teacher, teacherReferralEvent } from "#/db/schema";
+import { SUPPORT_REASONS } from "./follow-through";
 
 // A teacher never sees the clinical team's coordination notes or any other CLINICAL event.
 export type ReferralViewer = "TEACHER" | "CLINICAL";
@@ -69,6 +70,7 @@ export function describeEvent(
   const describe: Partial<Record<TeacherReferralEventType, () => string>> = {
     CREATED: () => (e.toStatus === "SUBMITTED" ? "Sent to the clinical team" : "Referral recorded"),
     SUBMITTED: () => "Sent to the clinical team",
+    CONSENT_RECORDED: () => "Consent recorded and sent to the clinical team",
     SELF_NAVIGATION: () => "The student is going to a facility on their own",
     ACCEPTED: () => "Accepted by the clinical team",
     INFO_REQUESTED: () => withDetail("Asked the school", field(p, "request")),
@@ -85,7 +87,7 @@ export function describeEvent(
             : "Appointment set",
         at && formatDate(at),
       ),
-    REBOOK_REQUESTED: () => "The school asked for a rebooking",
+    REBOOK_REQUESTED: () => withDetail("The school asked for a rebooking", field(p, "reason")),
     CONCERN_RAISED: () => withDetail("The school raised a concern", field(p, "concern")),
     STAGE_UPDATED: () =>
       withDetail(
@@ -93,6 +95,15 @@ export function describeEvent(
         field(p, "referredOnwardTo"),
       ),
     NOTE_ADDED: () => field(p, "text") ?? "Note added",
+    SUPPORT_REQUESTED: () => {
+      const reason = field(p, "reason");
+      const label =
+        reason && Object.hasOwn(SUPPORT_REASONS, reason)
+          ? SUPPORT_REASONS[reason as keyof typeof SUPPORT_REASONS]
+          : null;
+      const detail = [label, field(p, "note")].filter(Boolean).join(". ");
+      return withDetail("Asked Shamiri for support", detail || null);
+    },
     CLOSED: () => {
       const outcome = field(p, "outcome") as ReferralClosureOutcome | null;
       return withDetail("Closed", outcome && REFERRAL_CLOSURE_OUTCOME_LABELS[outcome]);

@@ -7,15 +7,8 @@ import { z } from "zod";
 
 import { Alert } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialogSave,
-} from "#/components/ui/dialog";
+import { DialogFormFooter, optionClass, useSubmit } from "#/components/referrals/dialog-form";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "#/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -65,7 +58,6 @@ import {
 import { canTransition } from "#/lib/teacher-referrals/transitions";
 import { cn } from "#/lib/utils";
 import { zodResolver } from "#/lib/zod-resolver";
-import type { ActionResponse } from "#/types/actions.types";
 import type { FacilityOption } from "../../queries";
 
 type Referral = {
@@ -82,35 +74,6 @@ type DialogKind = "ask" | "facility" | "appointment" | "stage" | null;
 
 const can = (status: TeacherReferralStatus, to: TeacherReferralStatus) =>
   status === to || canTransition(status, to, "CLINICAL_TEAM");
-
-const optionClass =
-  "flex cursor-pointer items-center gap-3 rounded-lg border border-grey-border p-3 text-sm transition-colors hover:bg-grey-bg has-[[data-checked]]:border-blue-base has-[[data-checked]]:bg-blue-bg";
-
-function useSubmit(onDone: () => void) {
-  const { isSaving, save } = useDialogSave();
-  const submit = (work: () => Promise<ActionResponse>) =>
-    save(async () => {
-      const response = await work();
-      if (!response.success) {
-        toast({ variant: "destructive", description: response.message });
-        return;
-      }
-      toast({ description: response.message });
-      onDone();
-    });
-  return { isSaving, submit };
-}
-
-function Footer({ isSaving, label }: { isSaving: boolean; label: string }) {
-  return (
-    <DialogFooter className="flex justify-end gap-2 pt-2">
-      <DialogClose render={<Button variant="ghost" type="button" />}>Cancel</DialogClose>
-      <Button variant="brand" type="submit" disabled={isSaving} loading={isSaving}>
-        {label}
-      </Button>
-    </DialogFooter>
-  );
-}
 
 function AskForm({ referral, onDone }: { referral: Referral; onDone: () => void }) {
   const { isSaving, submit } = useSubmit(onDone);
@@ -147,7 +110,7 @@ function AskForm({ referral, onDone }: { referral: Referral; onDone: () => void 
             </FormItem>
           )}
         />
-        <Footer isSaving={isSaving} label="Send to the school" />
+        <DialogFormFooter isSaving={isSaving} label="Send to the school" />
       </form>
     </Form>
   );
@@ -311,7 +274,7 @@ function FacilityForm({
             )}
           />
         )}
-        <Footer isSaving={isSaving} label="Save facility" />
+        <DialogFormFooter isSaving={isSaving} label="Save facility" />
       </form>
     </Form>
   );
@@ -411,7 +374,7 @@ function AppointmentFormContent({ referral, onDone }: { referral: Referral; onDo
             </FormItem>
           )}
         />
-        <Footer isSaving={isSaving} label="Save appointment" />
+        <DialogFormFooter isSaving={isSaving} label="Save appointment" />
       </form>
     </Form>
   );
@@ -510,7 +473,7 @@ function StageForm({ referral, onDone }: { referral: Referral; onDone: () => voi
             )}
           </>
         )}
-        <Footer isSaving={isSaving} label="Save stage" />
+        <DialogFormFooter isSaving={isSaving} label="Save stage" />
       </form>
     </Form>
   );

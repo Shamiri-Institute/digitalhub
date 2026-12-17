@@ -2,20 +2,19 @@ import { addDays } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 
 import { db } from "#/db/client";
-import {
-  clinicalTeam,
-  teacherReferral,
-  teacherReferralClinicalNote,
-  teacherReferralEvent,
-  teacherReferralFollowUp,
-} from "#/db/schema";
+import { teacherReferral, teacherReferralClinicalNote, teacherReferralEvent } from "#/db/schema";
 import { SCHOOL_TIME_ZONE } from "#/lib/schedule-view";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "#/tests/fixtures";
 import { required, signInWithEmail } from "#/tests/helpers";
 import { getUrl } from "#/tests/pages/helpers";
-import { teacherWithSchool } from "#/tests/teacher-referral-setup";
+import {
+  clinicalTeamMember,
+  hoursAgo,
+  seedReferral,
+  teacherWithSchool,
+} from "#/tests/teacher-referral-setup";
 
 /** React reports invalid nesting and hydration mismatches as console errors. */
 function renderErrors(page: Page) {
@@ -28,51 +27,7 @@ function renderErrors(page: Page) {
   return errors;
 }
 
-type Setup = Awaited<ReturnType<typeof teacherWithSchool>>;
-type Values = Partial<typeof teacherReferral.$inferInsert>;
-
-const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000);
 const kenyaDay = (date: Date) => formatInTimeZone(date, SCHOOL_TIME_ZONE, "yyyy-MM-dd");
-
-async function clinicalTeamMember() {
-  const [member] = await db.select({ id: clinicalTeam.id }).from(clinicalTeam).limit(1);
-  required(member, "a clinical team member");
-  return member.id;
-}
-
-/** A referral the clinical team is working on, with its history. */
-async function referral(setup: Setup, studentId: string, values: Values) {
-  const [row] = await db
-    .insert(teacherReferral)
-    .values({
-      origin: "TEACHER",
-      schoolId: setup.schoolId,
-      studentId,
-      urgency: "URGENT",
-      service: "COUNSELLING",
-      status: "SUBMITTED",
-      signs: ["WITHDRAWING"],
-      concernNote: "Sits alone at lunch since mid-term.",
-      parentConsent: "WRITTEN",
-      studentAssent: true,
-      shaStatus: "REGISTERED",
-      escort: "Mother",
-      submittedAt: hoursAgo(30),
-      ...values,
-    })
-    .returning({ id: teacherReferral.id, reference: teacherReferral.reference });
-  required(row, "the referral");
-  await db.insert(teacherReferralEvent).values({
-    referralId: row.id,
-    occurredAt: hoursAgo(30),
-    actorRole: "TEACHER",
-    actorId: setup.teacherId,
-    type: "CREATED",
-    audience: "ALL",
-    toStatus: "SUBMITTED",
-  });
-  return row;
-}
 
 test("the teacher's home and lists show what needs their action", async ({
   page,
@@ -81,19 +36,19 @@ test("the teacher's home and lists show what needs their action", async ({
 }) => {
   const setup = await teacherWithSchool(undo);
   const { amina, brian, other } = setup.students;
-  await referral(setup, amina.id, {
+  await seedReferral(setup, amina.id, {
     status: "INFO_NEEDED",
     infoRequest: "Please confirm the escort's phone number.",
     infoRequestedAt: hoursAgo(2),
   });
-  await referral(setup, amina.id, {
+  await seedReferral(setup, amina.id, {
     status: "CLOSED",
     closedAt: hoursAgo(400),
     closureOutcome: "CARE_COMPLETED",
     submittedAt: hoursAgo(500),
     firstSeenAt: hoursAgo(450),
   });
-  await referral(setup, brian.id, {
+  await seedReferral(setup, brian.id, {
     urgency: "PRIORITY",
     status: "APPOINTMENT_SET",
     facilityId: setup.facility.id,
@@ -162,7 +117,7 @@ test("the referral page shows progress and feedback, never the clinical notes", 
 }) => {
   const setup = await teacherWithSchool(undo);
   const member = await clinicalTeamMember();
-  const row = await referral(setup, setup.students.brian.id, {
+  const row = await seedReferral(setup, setup.students.brian.id, {
     status: "CARE_COMPLETED",
     facilityId: setup.facility.id,
     facilityContactPerson: setup.facility.contact,
@@ -239,7 +194,7 @@ test("a student going on their own has a slip, and another school's referral is 
   undo,
 }) => {
   const setup = await teacherWithSchool(undo);
-  const own = await referral(setup, setup.students.amina.id, {
+  const own = await seedReferral(setup, setup.students.amina.id, {
     status: "SELF_NAVIGATING",
     submittedAt: null,
     selfNavReason: "Prefers to go with her aunt",
@@ -271,24 +226,12 @@ test("a student going on their own has a slip, and another school's referral is 
   expect(response?.status()).toBe(404);
 });
 
-test("a referral closed before a visit says so, and a logged follow-up is no longer due", async ({
-  page,
-  context,
-  undo,
-}) => {
+test("a referral closed before a visit says so", async ({ page, context, undo }) => {
   const setup = await teacherWithSchool(undo);
-  const { amina, brian } = setup.students;
-  const declined = await referral(setup, amina.id, {
+  const declined = await seedReferral(setup, setup.students.amina.id, {
     status: "CLOSED",
     closedAt: hoursAgo(5),
     closureOutcome: "FAMILY_DECLINED",
-  });
-  const followUpDate = new Date(`${kenyaDay(new Date())}T00:00:00.000Z`);
-  const seen = await referral(setup, brian.id, {
-    status: "SEEN",
-    facilityId: setup.facility.id,
-    firstSeenAt: hoursAgo(20),
-    followUpDate,
   });
 
   await signInWithEmail(context, setup.email);
@@ -298,17 +241,4 @@ test("a referral closed before a visit says so, and a logged follow-up is no lon
   await expect(page.getByRole("region", { name: "Progress" })).toContainText(
     "Closed before a visit",
   );
-
-  await page.goto(getUrl("/teacher"));
-  const action = page.getByRole("region", { name: "Needs your action" });
-  await expect(action.getByRole("link")).toHaveText([new RegExp(`${brian.name}.*Follow-up due`)]);
-  await db.insert(teacherReferralFollowUp).values({
-    referralId: seen.id,
-    loggedByTeacherId: setup.teacherId,
-    type: "CHECK_IN",
-    followUpDate,
-  });
-  await page.reload();
-  await expect(action.getByRole("link")).toHaveCount(0);
-  await expect(action).toContainText("Nothing to do right now.");
 });

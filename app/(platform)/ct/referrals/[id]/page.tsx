@@ -3,6 +3,7 @@ import Link from "next/link";
 import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-number";
 import { ViewerTimeZoneCookie } from "#/components/common/viewer-time-zone";
 import { StatusBadge, UrgencyBadge } from "#/components/referrals/badges";
+import { FollowUpList } from "#/components/referrals/follow-up-list";
 import {
   type Detail,
   Details,
@@ -233,6 +234,12 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
           {(detail.facility || r.closureOutcome) && (
             <Section title="Coordination">
               <Details items={coordination} />
+            </Section>
+          )}
+
+          {detail.followUps.length > 0 && (
+            <Section title="Follow-ups from the school">
+              <FollowUpList followUps={detail.followUps} />
             </Section>
           )}
 

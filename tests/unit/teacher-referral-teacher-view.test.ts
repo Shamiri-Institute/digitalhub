@@ -24,7 +24,6 @@ function referral(values: Partial<TeacherFacts> = {}): TeacherFacts {
     dueAt: hoursFromNow(48),
     firstSeenAt: null,
     followUpDate: null,
-    lastFollowUpDate: null,
     createdAt: hoursFromNow(-24),
     ...values,
   };
@@ -59,16 +58,6 @@ describe("what needs the teacher's action", () => {
         new Date("2026-03-10T21:30:00.000Z"),
       ),
     ).toBe(true);
-    // A follow-up logged once the reminder shows, two days before the date, clears it; an older
-    // one does not.
-    const logged = (on: string) =>
-      followUpDue(
-        referral({ ...seen, followUpDate: date("2026-03-09"), lastFollowUpDate: date(on) }),
-        now,
-      );
-    expect(logged("2026-03-09")).toBe(false);
-    expect(logged("2026-03-07")).toBe(false);
-    expect(logged("2026-03-06")).toBe(true);
     // Nothing to follow up before a visit is booked.
     expect(followUpDue(referral({ followUpDate: date("2026-03-11") }), now)).toBe(false);
     expect(

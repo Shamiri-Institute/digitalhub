@@ -16,6 +16,7 @@ import {
   teacherReferralEvent,
 } from "#/db/schema";
 import { getActiveProjectId } from "#/lib/active-project-id";
+import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { referralTimeline } from "#/lib/teacher-referrals/timeline";
 
 async function clinicalTeamScope() {
@@ -29,7 +30,9 @@ async function clinicalTeamScope() {
   );
 }
 
-const TEACHER_UPDATES = sql.raw("'TEACHER_REPLIED', 'REBOOK_REQUESTED', 'CONCERN_RAISED'");
+const TEACHER_UPDATES = sql.raw(
+  "'TEACHER_REPLIED', 'REBOOK_REQUESTED', 'CONCERN_RAISED', 'SUPPORT_REQUESTED'",
+);
 
 /** Every referral sent to the clinical team from the active project's hubs. */
 export async function fetchReferralQueue() {
@@ -103,7 +106,7 @@ export async function fetchReferral(referralId: string) {
     .where(and(eq(teacherReferral.id, referralId), isNotNull(teacherReferral.submittedAt), scope));
   if (!row) notFound();
 
-  const [schoolTeacher, facilities, timeline] = await Promise.all([
+  const [schoolTeacher, facilities, timeline, followUps] = await Promise.all([
     db
       .select({
         name: teacher.teacherName,
@@ -132,9 +135,10 @@ export async function fetchReferral(referralId: string) {
       .where(and(isNull(referralFacility.archivedAt), scope))
       .orderBy(sql`${hub.id} <> ${row.hub.id}`, asc(hub.hubName), asc(referralFacility.name)),
     referralTimeline(referralId, "CLINICAL"),
+    referralFollowUps(referralId),
   ]);
 
-  return { ...row, teacher: schoolTeacher[0] ?? null, facilities, timeline };
+  return { ...row, teacher: schoolTeacher[0] ?? null, facilities, timeline, followUps };
 }
 
 export type ReferralDetail = Awaited<ReturnType<typeof fetchReferral>>;

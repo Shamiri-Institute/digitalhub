@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { enumValues, TeacherReferralStatus } from "#/db/enums";
+import {
+  CloseReferralSchema,
+  LogFollowUpSchema,
+  RecordConsentSchema,
+  RequestSupportSchema,
+} from "#/lib/actions/teacher/referral-schemas";
+import { closingOutcomes, teacherActions } from "#/lib/teacher-referrals/follow-through";
+import { describeEvent } from "#/lib/teacher-referrals/timeline";
+import { canTransition } from "#/lib/teacher-referrals/transitions";
+
+const issues = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
+  result.error?.issues.map((issue) => issue.message) ?? [];
+
+describe("what a teacher can do on a referral", () => {
+  it("offers the next step first, then the rest, and nothing once closed", () => {
+    expect(teacherActions("CONSENT_PENDING")).toEqual(["consent", "close", "support"]);
+    expect(teacherActions("INFO_NEEDED")).toEqual(["reply", "close", "support"]);
+    expect(teacherActions("DID_NOT_ATTEND")).toEqual(["rebook", "close", "support"]);
+    expect(teacherActions("APPOINTMENT_SET")).toEqual(["followUp", "support"]);
+    expect(teacherActions("SEEN")).toEqual(["followUp", "support"]);
+    expect(teacherActions("CARE_COMPLETED")).toEqual(["close", "followUp", "support"]);
+    expect(teacherActions("SELF_NAVIGATING")).toEqual(["followUp", "close", "support"]);
+    expect(teacherActions("SUBMITTED")).toEqual(["support"]);
+    expect(teacherActions("ACCEPTED")).toEqual(["support"]);
+    expect(teacherActions("CLOSED")).toEqual([]);
+  });
+
+  it("closes only where the transition table lets the teacher close", () => {
+    for (const status of enumValues(TeacherReferralStatus)) {
+      if (closingOutcomes(status).length > 0) {
+        expect(canTransition(status, "CLOSED", "TEACHER"), status).toBe(true);
+      }
+    }
+    // A brief is the clinical lead's until the teacher confirms it (ticket 7).
+    expect(closingOutcomes("BRIEF_SENT")).toEqual([]);
+    expect(closingOutcomes("SUBMITTED")).toEqual([]);
+  });
+
+  it("closes a stalled referral only as declined or left, and a completed one in care", () => {
+    expect(closingOutcomes("CONSENT_PENDING")).toEqual(["FAMILY_DECLINED", "STUDENT_LEFT_SCHOOL"]);
+    expect(closingOutcomes("DID_NOT_ATTEND")).toEqual(["FAMILY_DECLINED", "STUDENT_LEFT_SCHOOL"]);
+    expect(closingOutcomes("CARE_COMPLETED")).toEqual([
+      "CARE_COMPLETED",
+      "CONTINUING_CARE_PRIVATELY",
+      "REFERRED_ONWARD_ATTENDING",
+      "STUDENT_LEFT_SCHOOL",
+    ]);
+    expect(closingOutcomes("SELF_NAVIGATING")).toContain("SEEN_SELF_NAVIGATING");
+  });
+});
+
+describe("recording consent", () => {
+  const consent = {
+    parentConsent: "WRITTEN",
+    consentWitness: null,
+    studentAssent: true,
+    reportedToPrincipal: false,
+    shaStatus: "REGISTERED",
+  } as const;
+
+  it("needs a witness by phone, the student's agreement, and a report when the parent may harm", () => {
+    expect(
+      issues(RecordConsentSchema.safeParse({ ...consent, parentConsent: "PHONE_WITNESSED" })),
+    ).toEqual(["Add the name of the witness to the phone consent."]);
+    expect(issues(RecordConsentSchema.safeParse({ ...consent, studentAssent: false }))).toEqual([
+      "Explain the referral to the student and record their agreement.",
+    ]);
+    expect(
+      issues(RecordConsentSchema.safeParse({ ...consent, parentConsent: "PARENT_MAY_HARM" })),
+    ).toEqual(["Tell the principal or the Children's Officer today, then tick this."]);
+  });
+
+  it("does not take a refusal as consent", () => {
+    expect(RecordConsentSchema.safeParse({ ...consent, parentConsent: "NOT_YET" }).success).toBe(
+      false,
+    );
+  });
+
+  it("drops answers that no longer apply, and parses its own output again", () => {
+    const parsed = RecordConsentSchema.parse({
+      ...consent,
+      consentWitness: "Deputy principal",
+      reportedToPrincipal: true,
+    });
+    expect(parsed).toEqual({ ...consent, consentWitness: null, reportedToPrincipal: false });
+    expect(RecordConsentSchema.parse(parsed)).toEqual(parsed);
+  });
+});
+
+describe("logging a follow-up", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // 01:00 on 10 March in Nairobi, still 9 March in UTC.
+    vi.setSystemTime(new Date("2026-03-09T22:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const followUp = {
+    type: "CHECK_IN",
+    date: "2026-03-10",
+    stillInCare: "YES",
+    seenAtFacility: null,
+    schoolAttendance: "PARTLY",
+    studentRating: "3",
+    note: null,
+    worried: false,
+    nextFollowUpDate: "2026-03-24",
+  } as const;
+
+  it("takes today in Kenya, and parses its own output again", () => {
+    const parsed = LogFollowUpSchema.parse(followUp);
+    expect(parsed).toEqual(followUp);
+    expect(LogFollowUpSchema.parse(parsed)).toEqual(parsed);
+  });
+
+  it("refuses a future date and a next date that is not after today", () => {
+    expect(issues(LogFollowUpSchema.safeParse({ ...followUp, date: "2026-03-11" }))).toEqual([
+      "The follow-up date is in the future.",
+    ]);
+    expect(
+      issues(LogFollowUpSchema.safeParse({ ...followUp, nextFollowUpDate: "2026-03-10" })),
+    ).toEqual(["Choose a date after today, or leave it empty."]);
+    expect(LogFollowUpSchema.safeParse({ ...followUp, nextFollowUpDate: null }).success).toBe(true);
+  });
+
+  it("asks what worries the teacher before alerting the clinical team", () => {
+    expect(issues(LogFollowUpSchema.safeParse({ ...followUp, worried: true }))).toEqual([
+      "Say what worries you, so the clinical team can act.",
+    ]);
+    expect(
+      LogFollowUpSchema.safeParse({ ...followUp, worried: true, note: "Stopped eating again." })
+        .success,
+    ).toBe(true);
+  });
+});
+
+describe("closing and asking for support", () => {
+  it("needs the teacher to confirm the outcome is recorded", () => {
+    const close = {
+      outcome: "CARE_COMPLETED",
+      schoolAttendance: null,
+      studentRating: null,
+      note: null,
+    } as const;
+    expect(issues(CloseReferralSchema.safeParse({ ...close, confirmed: false }))).toEqual([
+      "Confirm the outcome is recorded and the student knows they can come back.",
+    ]);
+    expect(CloseReferralSchema.safeParse({ ...close, confirmed: true }).success).toBe(true);
+  });
+
+  it("needs a reason from the list and a note", () => {
+    expect(issues(RequestSupportSchema.safeParse({ reason: "toString", note: "Help" }))).toEqual([
+      "Choose why you need Shamiri's help.",
+    ]);
+    expect(issues(RequestSupportSchema.safeParse({ reason: "STUCK", note: " " }))).toEqual([
+      "Say what is happening.",
+    ]);
+  });
+});
+
+describe("the timeline", () => {
+  const line = (type: "REBOOK_REQUESTED" | "SUPPORT_REQUESTED", payload: Record<string, string>) =>
+    describeEvent({ type, toStatus: null, payload }, (iso) => iso);
+
+  it("says why a rebooking or support was asked for", () => {
+    expect(line("REBOOK_REQUESTED", { reason: "No fare; the bursar will cover it." })).toBe(
+      "The school asked for a rebooking: No fare; the bursar will cover it.",
+    );
+    expect(line("SUPPORT_REQUESTED", { reason: "STUCK", note: "No reply in a week." })).toBe(
+      "Asked Shamiri for support: The referral is stuck after two attempts with the clinical team. No reply in a week.",
+    );
+    expect(line("SUPPORT_REQUESTED", { reason: "__proto__" })).toBe("Asked Shamiri for support");
+    expect(line("SUPPORT_REQUESTED", { reason: "__proto__", note: "Ran away." })).toBe(
+      "Asked Shamiri for support: Ran away.",
+    );
+  });
+});

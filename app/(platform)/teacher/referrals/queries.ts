@@ -1,16 +1,10 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import {
-  hub,
-  referralFacility,
-  student,
-  teacherReferral,
-  teacherReferralBrief,
-  teacherReferralFollowUp,
-} from "#/db/schema";
+import { hub, referralFacility, student, teacherReferral, teacherReferralBrief } from "#/db/schema";
+import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { referralTimeline } from "#/lib/teacher-referrals/timeline";
 
 // Teachers read these. Every column is named, so a clinical column added later is not sent to a
@@ -36,11 +30,6 @@ export function fetchSchoolReferrals(schoolId: string) {
       dueAt: teacherReferral.dueAt,
       firstSeenAt: teacherReferral.firstSeenAt,
       followUpDate: teacherReferral.followUpDate,
-      lastFollowUpDate: sql<Date | null>`(
-        SELECT max(${teacherReferralFollowUp.followUpDate}) FROM ${teacherReferralFollowUp}
-        WHERE ${teacherReferralFollowUp.referralId} = ${teacherReferral.id})`.mapWith(
-        teacherReferral.followUpDate,
-      ),
       appointmentAt: teacherReferral.appointmentAt,
       studentName: student.studentName,
       form: student.form,
@@ -124,7 +113,11 @@ export async function fetchTeacherReferral(schoolId: string, referralId: string)
     .leftJoin(teacherReferralBrief, eq(teacherReferralBrief.referralId, r.id))
     .where(and(eq(r.id, referralId), eq(r.schoolId, schoolId)));
   if (!row) return null;
-  return { ...row, timeline: await referralTimeline(row.referral.id, "TEACHER") };
+  const [timeline, followUps] = await Promise.all([
+    referralTimeline(row.referral.id, "TEACHER"),
+    referralFollowUps(row.referral.id),
+  ]);
+  return { ...row, timeline, followUps };
 }
 
 export type TeacherReferral = NonNullable<Awaited<ReturnType<typeof fetchTeacherReferral>>>;
