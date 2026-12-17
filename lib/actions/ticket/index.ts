@@ -19,6 +19,7 @@ import { actionFailure, ActionError } from "#/lib/actions/action-error";
 import { NotFoundError, requireAuthRole } from "#/lib/auth/require-auth-role";
 import { notify } from "#/lib/notifications/notify";
 import { canViewTicket } from "#/lib/ticket-access";
+import { getUserNamesAndRolesById, type UserRoleNameMap } from "#/lib/user-names";
 import { ticketTakesComments } from "#/lib/ticket-comments";
 import { mayReopenTicket, REOPEN_WINDOW_DAYS, REOPEN_WINDOW_MS } from "#/lib/ticket-reopen-window";
 import type { ActionResponse } from "#/types/actions.types";
@@ -47,11 +48,9 @@ import {
   type TicketPerson,
   isEscalationInitiatorRole,
   REASSIGNMENT_INITIATOR_ROLES,
-  ROLE_NAME_CONFIG,
   type TicketFilters,
   TicketReasonSchema,
   TICKET_ROLES,
-  type UserRoleNameMap,
 } from "./types";
 
 export async function createTicket(payload: CreateTicketInput): Promise<ActionResponse> {
@@ -1154,49 +1153,4 @@ async function isTopTier(role: ImplementerRole, identifier: string | null) {
     columns: { team: true },
   });
   return admin?.team === "TECH";
-}
-
-async function getUserNamesAndRolesById(
-  userIds: string[],
-  implementerId: string,
-): Promise<UserRoleNameMap> {
-  const result: UserRoleNameMap = new Map();
-  if (userIds.length === 0) return result;
-
-  const coalesceSql = ROLE_NAME_CONFIG.map((c) => `${c.table}.${c.column}`).join(", ");
-  const hubSql = ROLE_NAME_CONFIG.flatMap((c) =>
-    c.hubColumn ? [`${c.table}.${c.hubColumn}`] : [],
-  ).join(", ");
-  const joinsSql = ROLE_NAME_CONFIG.map(
-    (c) =>
-      `LEFT JOIN ${c.table} ON ${c.table}.id = im.identifier AND im.role = '${c.role}'::implementer_roles`,
-  ).join("\n");
-
-  const { rows } = await db.execute<{
-    user_id: string;
-    role: ImplementerRole;
-    name: string | null;
-    team: AdminTeam | null;
-    hub: string | null;
-  }>(sql`
-    SELECT
-      im.user_id,
-      im.role::text AS role,
-      COALESCE(${sql.raw(coalesceSql)}) AS name,
-      admin_users.team::text AS team,
-      hubs.hub_name AS hub
-    FROM implementer_members im
-    ${sql.raw(joinsSql)}
-    LEFT JOIN hubs ON hubs.id = COALESCE(${sql.raw(hubSql)})
-    WHERE ${inArray(sql`im.user_id`, userIds)}
-      AND im.implementer_id = ${implementerId}
-  `);
-
-  for (const row of rows) {
-    // Another membership's row has no team, so it must not hide the admin one's.
-    const team = row.team ?? result.get(row.user_id)?.team ?? null;
-    result.set(`${row.user_id}`, { role: row.role, name: row.name, team, hub: row.hub });
-  }
-
-  return result;
 }
