@@ -327,7 +327,8 @@ test("child protection keeps no hidden answers and is never left to the student"
   await page.getByRole("button", { name: "Record emergency referral" }).click();
 
   await expect(page.getByText("Emergency referral recorded.").first()).toBeVisible();
-  expect(await referralOf(setup.students.brian.id)).toMatchObject({
+  const referral = await referralOf(setup.students.brian.id);
+  expect(referral).toMatchObject({
     status: "SUBMITTED",
     urgency: "EMERGENCY",
     signs: ["FALLING_MARKS", "UNSAFE_AT_HOME"],
@@ -335,6 +336,9 @@ test("child protection keeps no hidden answers and is never left to the student"
     sexualAssault72h: false,
     reportedToPrincipal: false,
   });
+  // Its URL never gives the student a go-on-your-own slip.
+  const slip = await page.goto(getUrl(`/teacher/referrals/${referral.id}/slip`));
+  expect(slip?.status()).toBe(404);
 });
 
 test("a paper child protection referral without consent goes to the clinical team, due from today", async ({
