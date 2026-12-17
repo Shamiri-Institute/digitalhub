@@ -130,6 +130,7 @@ function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
         fellowsTab,
         studentsTab,
         clinicalTab,
+        { segment: "referrals", label: "Referrals", icon: ClipboardList },
         { segment: "facilities", label: "Facilities", icon: Hospital },
         ticketsTab,
       ];
