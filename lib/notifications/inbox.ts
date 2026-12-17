@@ -8,6 +8,8 @@ import { NotFoundError } from "#/lib/auth/require-auth-role";
 import {
   canViewSubject,
   eventDefinition,
+  type NotificationIcon,
+  type NotificationTone,
   type SubjectSummary,
   subjects,
   type SubjectType,
@@ -24,6 +26,8 @@ export type NotificationItem = SubjectSummary & {
   id: string;
   actorName: string | null;
   line: string;
+  icon: NotificationIcon;
+  tone: NotificationTone;
   readAt: Date | null;
   createdAt: Date;
 };
@@ -90,6 +94,8 @@ export async function listNotifications(viewer: Viewer, after?: string) {
         ...summary,
         actorName: row.actorId ? (people.get(row.actorId)?.name ?? null) : null,
         line: event.line,
+        icon: event.icon,
+        tone: event.tone,
         readAt: row.readAt,
         createdAt: row.createdAt,
       },

@@ -1,12 +1,26 @@
 "use client";
 
 import { Drawer } from "@base-ui/react/drawer";
-import { formatDistanceToNowStrict } from "date-fns";
-import { Bell, X } from "lucide-react";
+import { format } from "date-fns";
+import {
+  ArrowLeftRight,
+  ArrowUp,
+  Ban,
+  Bell,
+  Check,
+  Flag,
+  type LucideIcon,
+  MessageSquare,
+  Play,
+  RotateCcw,
+  UserPlus,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { NOTIFICATIONS_CHANGED } from "#/components/common/notifications/mark-subject-read";
 import { Button } from "#/components/ui/button";
+import { Skeleton } from "#/components/ui/skeleton";
 import { toast, toastOnError } from "#/components/ui/use-toast";
 import {
   getNotifications,
@@ -14,6 +28,8 @@ import {
   readNotifications,
 } from "#/lib/actions/notifications";
 import type { NotificationItem } from "#/lib/notifications/inbox";
+import type { NotificationIcon, NotificationTone } from "#/lib/notifications/registry";
+import { timeAgo } from "#/lib/notifications/time-ago";
 import { cn } from "#/lib/utils";
 
 const COUNT_INTERVAL_MS = 60_000;
@@ -30,6 +46,7 @@ export function NotificationBell({ className }: { className?: string }) {
   const [loadFailed, setLoadFailed] = useState(false);
   // Bumped each time the panel opens, so a page requested before then is dropped, not appended.
   const opening = useRef(0);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   const refreshCount = async () => {
     try {
@@ -94,13 +111,15 @@ export function NotificationBell({ className }: { className?: string }) {
     const now = new Date();
     setItems((loaded) => loaded?.map((item) => ({ ...item, readAt: item.readAt ?? now })) ?? null);
     setCount(0);
+    // The button disappears with nothing left to mark, so focus moves somewhere that stays.
+    closeButton.current?.focus();
   };
 
   const unread = items?.filter((item) => !item.readAt) ?? [];
   const read = items?.filter((item) => item.readAt) ?? [];
   const label = count > 99 ? "99+" : String(count);
   const message = (text: string) => (
-    <p className="px-4 py-8 text-center text-sm text-muted-foreground">{text}</p>
+    <p className="text-center text-sm text-muted-foreground">{text}</p>
   );
 
   return (
@@ -116,13 +135,13 @@ export function NotificationBell({ className }: { className?: string }) {
             variant="ghost"
             size="icon"
             aria-label={count > 0 ? `Notifications, ${label} unread` : "Notifications"}
-            className={cn("relative", className)}
+            className={cn("relative text-shamiri-text-grey hover:text-shamiri-new-blue", className)}
           />
         }
       >
         <Bell className="size-5" />
         {count > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-shamiri-light-red px-1 text-[0.625rem] leading-none font-semibold text-white">
+          <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-shamiri-light-red px-1 text-[0.625rem] leading-none font-semibold tabular-nums text-white ring-2 ring-background-secondary">
             {label}
           </span>
         )}
@@ -130,17 +149,22 @@ export function NotificationBell({ className }: { className?: string }) {
       <Drawer.Portal>
         <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Drawer.Viewport className="fixed inset-0 z-50 flex justify-end">
-          <Drawer.Popup className="flex h-full w-full max-w-md flex-col bg-background shadow-xl outline-none [transform:translateX(var(--drawer-swipe-movement-x))] transition-transform duration-300 data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)] sm:border-l">
+          <Drawer.Popup
+            // Not "Mark all as read": a second Enter from the bell would clear everything.
+            initialFocus={closeButton}
+            className="flex h-full w-full max-w-md flex-col bg-background shadow-xl outline-none [transform:translateX(var(--drawer-swipe-movement-x))] transition-transform duration-300 data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)] sm:border-l"
+          >
             <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
               <Drawer.Title className="text-base font-semibold">Notifications</Drawer.Title>
               <div className="flex items-center gap-1">
                 {/* The count, not the loaded rows: unread ones can sit past the pages loaded. */}
                 {(count > 0 || unread.length > 0) && (
-                  <Button variant="ghost" size="sm" onClick={toastOnError(markAllRead)}>
+                  <Button variant="ghost" size="sm" onClick={() => toastOnError(markAllRead)()}>
                     Mark all as read
                   </Button>
                 )}
                 <Drawer.Close
+                  ref={closeButton}
                   render={<Button variant="ghost" size="icon" aria-label="Close notifications" />}
                 >
                   <X className="size-4" />
@@ -149,17 +173,33 @@ export function NotificationBell({ className }: { className?: string }) {
             </div>
             <Drawer.Content className="flex-1 overflow-y-auto overscroll-contain">
               {items === null && loadFailed ? (
-                <div className="space-y-3 px-4 py-8 text-center">
+                <div className="space-y-3 px-4 py-10 text-center">
                   {message("Your notifications couldn't be loaded.")}
                   <Button variant="outline" size="sm" onClick={() => void load()}>
                     Try again
                   </Button>
                 </div>
               ) : items === null ? (
-                message("Loading…")
+                <div aria-busy="true" className="pt-9">
+                  <span className="sr-only">Loading notifications</span>
+                  {[0, 1, 2].map((row) => (
+                    <div key={row} aria-hidden className="flex gap-3 px-4 py-3">
+                      <Skeleton className="size-8 shrink-0 rounded-full" />
+                      <div className="flex-1 space-y-2 py-0.5">
+                        <Skeleton className="h-3.5 w-3/4" />
+                        <Skeleton className="h-3.5 w-1/2" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <>
-                  {items.length === 0 && !next && message("No notifications yet.")}
+                  {items.length === 0 && !next && (
+                    <div className="flex flex-col items-center gap-3 px-4 py-10">
+                      <Bell aria-hidden className="size-8 text-shamiri-text-grey/60" />
+                      {message("No notifications yet.")}
+                    </div>
+                  )}
                   <Section title="New" items={unread} />
                   <Section title="Earlier" items={read} />
                   {/* A page can come back empty when its subjects are gone, so keep going while
@@ -188,6 +228,25 @@ export function NotificationBell({ className }: { className?: string }) {
   );
 }
 
+const ICONS: Record<NotificationIcon, LucideIcon> = {
+  assigned: UserPlus,
+  escalated: ArrowUp,
+  reassigned: ArrowLeftRight,
+  reopened: RotateCcw,
+  resolved: Check,
+  started: Play,
+  priority: Flag,
+  cancelled: Ban,
+  comment: MessageSquare,
+};
+
+const TONES: Record<NotificationTone, string> = {
+  blue: "bg-shamiri-new-light-blue text-shamiri-new-blue",
+  orange: "bg-shamiri-light-orange/10 text-shamiri-dark-orange",
+  green: "bg-shamiri-light-green text-shamiri-green",
+  grey: "bg-secondary text-shamiri-text-dark-grey",
+};
+
 function Section({ title, items }: { title: string; items: NotificationItem[] }) {
   if (items.length === 0) return null;
   return (
@@ -195,34 +254,63 @@ function Section({ title, items }: { title: string; items: NotificationItem[] })
       <h3 className="px-4 pt-4 pb-1 text-xs font-medium text-muted-foreground uppercase">
         {title}
       </h3>
-      <ul>
-        {items.map((item) => (
-          <li key={item.id}>
-            {/* A plain link: the route marks the notification read and may switch role, so it
-                must not be prefetched, and a full load picks up the new role. */}
-            <a
-              href={`/notifications/${item.id}`}
-              className="flex gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "mt-1.5 size-2 shrink-0 rounded-full",
-                  item.readAt ? "bg-transparent" : "bg-shamiri-new-blue",
-                )}
-              />
-              <span className="min-w-0 flex-1 space-y-0.5 text-sm">
-                <strong className="font-medium">{item.actorName ?? "Someone"}</strong> {item.line}
-                <span className="block truncate text-muted-foreground">
-                  {item.ref} · {item.title}
+      <ul className="divide-y border-y">
+        {items.map((item) => {
+          const Icon = ICONS[item.icon];
+          const unread = !item.readAt;
+          const when = timeAgo(item.createdAt);
+          const textId = `notification-${item.id}`;
+          return (
+            <li key={item.id}>
+              {/* A plain link: the route marks the notification read and may switch role, so it
+                  must not be prefetched, and a full load picks up the new role. */}
+              <a
+                href={`/notifications/${item.id}`}
+                // Named from its own text, so a screen reader hears what is shown, in the same order.
+                aria-labelledby={textId}
+                className="flex gap-3 px-4 py-3 transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none focus-visible:ring-inset"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "relative flex size-8 shrink-0 items-center justify-center rounded-full",
+                    TONES[item.tone],
+                  )}
+                >
+                  <Icon className="size-4" />
+                  {unread && (
+                    <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-shamiri-new-blue ring-2 ring-background" />
+                  )}
                 </span>
-                <span className="block text-xs text-muted-foreground">
-                  {formatDistanceToNowStrict(item.createdAt, { addSuffix: true })}
+                <span id={textId} className="min-w-0 flex-1 text-sm leading-5">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className={unread ? "font-medium" : "text-foreground/80"}>
+                      <strong className="font-semibold text-foreground">
+                        {item.actorName ?? "Someone"}
+                      </strong>{" "}
+                      {item.line}
+                    </span>
+                    <time
+                      dateTime={item.createdAt.toISOString()}
+                      title={format(item.createdAt, "d MMM yyyy, HH:mm")}
+                      className={cn(
+                        "shrink-0 text-xs tabular-nums",
+                        unread ? "font-semibold text-shamiri-new-blue" : "text-muted-foreground",
+                      )}
+                    >
+                      <span aria-hidden>{when.short}</span>
+                      <span className="sr-only">, {when.long}</span>
+                    </time>
+                  </span>
+                  <span className="mt-0.5 block truncate text-muted-foreground">
+                    <span className="tabular-nums">{item.ref}</span> · {item.title}
+                    {unread && <span className="sr-only">, unread</span>}
+                  </span>
                 </span>
-              </span>
-            </a>
-          </li>
-        ))}
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

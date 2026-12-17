@@ -17,10 +17,27 @@ export type SubjectSummary = {
   path: string;
 };
 
+/** The bell maps each name to an icon, so this module stays free of client code. */
+export type NotificationIcon =
+  | "assigned"
+  | "escalated"
+  | "reassigned"
+  | "reopened"
+  | "resolved"
+  | "started"
+  | "priority"
+  | "cancelled"
+  | "comment";
+
+/** Blue for routine updates, orange for ones that raise urgency, green for done, grey for closed. */
+export type NotificationTone = "blue" | "orange" | "green" | "grey";
+
 type EventDefinition = {
   channels: readonly Channel[];
   /** Follows the actor's name in the bell, as in "Jane escalated a ticket to you". */
   line: string;
+  icon: NotificationIcon;
+  tone: NotificationTone;
 };
 
 type SubjectDefinition = {
@@ -57,15 +74,60 @@ export const subjects = {
       );
     },
     events: {
-      ASSIGNED: { channels: ["inApp"], line: "assigned you a ticket" },
-      ESCALATED: { channels: ["inApp"], line: "escalated a ticket to you" },
-      REASSIGNED: { channels: ["inApp"], line: "reassigned a ticket to you" },
-      REOPENED: { channels: ["inApp"], line: "reopened a ticket" },
-      RESOLVED: { channels: ["inApp"], line: "resolved your ticket" },
-      STARTED: { channels: ["inApp"], line: "started work on your ticket" },
-      PRIORITY_CHANGED: { channels: ["inApp"], line: "changed the priority of your ticket" },
-      CANCELLED: { channels: ["inApp"], line: "cancelled a ticket" },
-      COMMENTED: { channels: ["inApp"], line: "commented on a ticket" },
+      ASSIGNED: {
+        channels: ["inApp"],
+        line: "assigned you a ticket",
+        icon: "assigned",
+        tone: "blue",
+      },
+      ESCALATED: {
+        channels: ["inApp"],
+        line: "escalated a ticket to you",
+        icon: "escalated",
+        tone: "orange",
+      },
+      REASSIGNED: {
+        channels: ["inApp"],
+        line: "reassigned a ticket to you",
+        icon: "reassigned",
+        tone: "blue",
+      },
+      REOPENED: {
+        channels: ["inApp"],
+        line: "reopened a ticket",
+        icon: "reopened",
+        tone: "orange",
+      },
+      RESOLVED: {
+        channels: ["inApp"],
+        line: "resolved your ticket",
+        icon: "resolved",
+        tone: "green",
+      },
+      STARTED: {
+        channels: ["inApp"],
+        line: "started work on your ticket",
+        icon: "started",
+        tone: "blue",
+      },
+      PRIORITY_CHANGED: {
+        channels: ["inApp"],
+        line: "changed the priority of your ticket",
+        icon: "priority",
+        tone: "orange",
+      },
+      CANCELLED: {
+        channels: ["inApp"],
+        line: "cancelled a ticket",
+        icon: "cancelled",
+        tone: "grey",
+      },
+      COMMENTED: {
+        channels: ["inApp"],
+        line: "commented on a ticket",
+        icon: "comment",
+        tone: "blue",
+      },
     },
   },
 } as const satisfies Record<string, SubjectDefinition>;
