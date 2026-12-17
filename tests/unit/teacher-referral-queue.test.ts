@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   byUrgencyThenDeadline,
@@ -8,6 +8,7 @@ import {
   type QueueFacts,
   queueCounts,
   queueTab,
+  suggestedAppointment,
   updatedByTeacher,
 } from "#/lib/teacher-referrals/queue";
 
@@ -113,5 +114,22 @@ describe("the clinical team's queue", () => {
       ),
     ).toBe(false);
     expect(updatedByTeacher(referral())).toBe(false);
+  });
+});
+
+describe("suggestedAppointment", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("suggests 10:00 on the day the urgency allows, never a time already past", () => {
+    vi.stubEnv("TZ", "Africa/Nairobi");
+    const morning = new Date("2026-03-10T05:00:00.000Z"); // 08:00 in Nairobi
+    const afternoon = new Date("2026-03-10T11:20:00.000Z"); // 14:20
+    const lateNight = new Date("2026-03-10T20:30:00.000Z"); // 23:30
+    expect(suggestedAppointment("EMERGENCY", morning)).toBe("2026-03-10T10:00");
+    expect(suggestedAppointment("EMERGENCY", afternoon)).toBe("2026-03-10T15:00");
+    expect(suggestedAppointment("EMERGENCY", lateNight)).toBe("2026-03-11T00:00");
+    expect(suggestedAppointment("URGENT", afternoon)).toBe("2026-03-11T10:00");
+    expect(suggestedAppointment("PRIORITY", afternoon)).toBe("2026-03-13T10:00");
+    expect(suggestedAppointment("ROUTINE", afternoon)).toBe("2026-03-17T10:00");
   });
 });

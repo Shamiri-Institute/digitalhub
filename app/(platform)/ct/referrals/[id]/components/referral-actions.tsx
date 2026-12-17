@@ -1,6 +1,5 @@
 "use client";
 
-import { addDays, format } from "date-fns";
 import { useState, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -55,6 +54,7 @@ import {
   type Stage,
   StageSchema,
 } from "#/lib/actions/clinical-team/referral-schemas";
+import { suggestedAppointment } from "#/lib/teacher-referrals/queue";
 import { canTransition } from "#/lib/teacher-referrals/transitions";
 import { cn } from "#/lib/utils";
 import { zodResolver } from "#/lib/zod-resolver";
@@ -297,19 +297,12 @@ const APPOINTMENT_ACTIONS: Partial<Record<TeacherReferralStatus, string>> = {
 const appointmentAction = (status: TeacherReferralStatus) =>
   APPOINTMENT_ACTIONS[status] ?? "Record the appointment";
 
-const LEAD_DAYS: Record<ReferralUrgency, number> = {
-  EMERGENCY: 0,
-  URGENT: 1,
-  PRIORITY: 3,
-  ROUTINE: 7,
-};
-
 function AppointmentFormContent({ referral, onDone }: { referral: Referral; onDone: () => void }) {
   const { isSaving, submit } = useSubmit(onDone);
   const form = useForm<AppointmentForm>({
     resolver: zodResolver(AppointmentFormSchema),
     defaultValues: {
-      at: `${format(addDays(new Date(), LEAD_DAYS[referral.urgency]), "yyyy-MM-dd")}T10:00`,
+      at: suggestedAppointment(referral.urgency, new Date()),
       with: referral.appointmentWith ?? "",
       bring:
         referral.appointmentBring ??

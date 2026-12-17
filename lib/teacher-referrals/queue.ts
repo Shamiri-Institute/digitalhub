@@ -1,3 +1,5 @@
+import { addDays, addHours, format, isAfter, setHours, startOfDay, startOfHour } from "date-fns";
+
 import type { ReferralUrgency, TeacherReferralStatus as Status } from "#/db/enums";
 
 // The clinical team's queue, by where each referral is in its journey. A referral appears once it
@@ -92,4 +94,21 @@ export function queueCounts(rows: QueueFacts[], now: Date) {
         r.appointmentAt.getTime() < now.getTime() + WEEK_MS,
     ).length,
   };
+}
+
+const LEAD_DAYS: Record<ReferralUrgency, number> = {
+  EMERGENCY: 0,
+  URGENT: 1,
+  PRIORITY: 3,
+  ROUTINE: 7,
+};
+
+/**
+ * The appointment the dialog suggests, as a datetime-local value in the browser's time zone: 10:00
+ * on the day the urgency allows, or the next whole hour when that is already past.
+ */
+export function suggestedAppointment(urgency: ReferralUrgency, now: Date) {
+  const tenAm = setHours(startOfDay(addDays(now, LEAD_DAYS[urgency])), 10);
+  const at = isAfter(tenAm, now) ? tenAm : startOfHour(addHours(now, 1));
+  return format(at, "yyyy-MM-dd'T'HH:mm");
 }
