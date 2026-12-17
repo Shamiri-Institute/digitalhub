@@ -26,9 +26,13 @@ type EventDefinition = {
 type SubjectDefinition = {
   /** Whether the viewer can still see the subject of the notifications row in the query. */
   canView: (viewer: Viewer) => SQL;
+  /** Below the home of the role the notification was for. */
+  path: (id: string) => string;
   describe: (ids: string[]) => Promise<Map<string, SubjectSummary>>;
   events: Record<string, EventDefinition>;
 };
+
+const ticketPath = (id: string) => `tickets/${id}`;
 
 export const subjects = {
   TICKET: {
@@ -39,6 +43,7 @@ export const subjects = {
           .from(tickets)
           .where(and(eq(tickets.id, notifications.subjectId), canViewTicket(userId))),
       ),
+    path: ticketPath,
     describe: async (ids) => {
       const rows = await db
         .select({ id: tickets.id, visibleId: tickets.visibleId, subject: tickets.subject })
@@ -47,7 +52,7 @@ export const subjects = {
       return new Map(
         rows.map((row) => [
           row.id,
-          { ref: `#${row.visibleId}`, title: row.subject, path: `tickets/${row.id}` },
+          { ref: `#${row.visibleId}`, title: row.subject, path: ticketPath(row.id) },
         ]),
       );
     },
