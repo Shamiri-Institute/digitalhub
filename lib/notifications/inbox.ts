@@ -122,19 +122,18 @@ export async function countUnreadNotifications(viewer: Viewer) {
 
 /**
  * Marks the user's notifications read: the ones given by `ids`, or every one up to and including
- * `upTo`, so a notification that arrived after the list was shown stays unread, or, with neither,
- * all of them.
+ * `upTo`, so a notification that arrived after the list was shown stays unread.
  */
 export async function markNotificationsRead(
   userId: string,
-  scope: { ids: string[] } | { upTo?: string },
+  scope: { ids: string[] } | { upTo: string },
 ) {
   const newest = db
     .select({ createdAt: notifications.createdAt, id: notifications.id })
     .from(notifications)
     .where(
       and(
-        eq(notifications.id, "upTo" in scope ? (scope.upTo ?? "") : ""),
+        eq(notifications.id, "upTo" in scope ? scope.upTo : ""),
         eq(notifications.recipientId, userId),
       ),
     );
@@ -147,9 +146,7 @@ export async function markNotificationsRead(
         isNull(notifications.readAt),
         "ids" in scope
           ? inArray(notifications.id, scope.ids)
-          : scope.upTo
-            ? sql`(${notifications.createdAt}, ${notifications.id}) <= (${newest})`
-            : undefined,
+          : sql`(${notifications.createdAt}, ${notifications.id}) <= (${newest})`,
       ),
     );
 }

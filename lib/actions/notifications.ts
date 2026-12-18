@@ -45,13 +45,13 @@ export async function getUnreadNotificationCount(): Promise<ActionResponse<numbe
 
 /**
  * Marks read every notification up to `upTo`, the newest one the panel shows, so one that arrived
- * after it loaded stays unread. With no `upTo`, the panel showed none and all are marked.
+ * after it loaded stays unread.
  */
 // no-refresh: no server-rendered page shows notification state; the bell updates its own
-export async function readNotifications(upTo?: string): Promise<ActionResponse> {
+export async function readNotifications(upTo: string): Promise<ActionResponse> {
   try {
     const { userId } = await viewer();
-    await markNotificationsRead(userId, { upTo: IdSchema.optional().parse(upTo) });
+    await markNotificationsRead(userId, { upTo: IdSchema.parse(upTo) });
     return { success: true, message: "Marked as read" };
   } catch (error) {
     return actionFailure(error, "Sorry, could not mark your notifications read.");

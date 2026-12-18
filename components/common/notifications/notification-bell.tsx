@@ -105,9 +105,9 @@ export function NotificationBell({ className }: { className?: string }) {
     void refreshCount();
   };
 
-  const markAllRead = async () => {
+  const markAllRead = async (newest: string) => {
     // Only up to the newest shown: one that arrived after the panel loaded stays unread.
-    const response = await readNotifications(items?.[0]?.id);
+    const response = await readNotifications(newest);
     if (!response.success) return failed(response.message);
     const now = new Date();
     setItems((loaded) => loaded?.map((item) => ({ ...item, readAt: item.readAt ?? now })) ?? null);
@@ -116,6 +116,7 @@ export function NotificationBell({ className }: { className?: string }) {
     closeButton.current?.focus();
   };
 
+  const newest = items?.[0]?.id;
   const unread = items?.filter((item) => !item.readAt) ?? [];
   const read = items?.filter((item) => item.readAt) ?? [];
   const label = count > 99 ? "99+" : String(count);
@@ -158,9 +159,14 @@ export function NotificationBell({ className }: { className?: string }) {
             <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
               <Drawer.Title className="text-base font-semibold">Notifications</Drawer.Title>
               <div className="flex items-center gap-1">
-                {/* The count, not the loaded rows: unread ones can sit past the pages loaded. */}
-                {(count > 0 || unread.length > 0) && (
-                  <Button variant="ghost" size="sm" onClick={() => toastOnError(markAllRead)()}>
+                {/* The count, not the loaded rows: unread ones can sit past the pages loaded. Needs a
+                    row shown, as the cutoff: while loading, any unread would be newer than it. */}
+                {newest && (count > 0 || unread.length > 0) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => toastOnError(() => markAllRead(newest))()}
+                  >
                     Mark all as read
                   </Button>
                 )}
