@@ -45,7 +45,7 @@ const STATUS_NOTE: Partial<Record<TeacherReferralStatus, string>> = {
   BRIEF_SENT:
     "Shamiri's clinical lead sent this brief. Read it, then confirm it with the principal's approval and the parent's consent.",
   CONSENT_PENDING:
-    "Not sent yet: the parent or guardian's consent is still needed. Explain again and invite the parent to school. If the student is at risk of harm, report it through the child protection steps.",
+    "Waiting for the parent or guardian's consent. The clinical team can see the referral, and starts work once consent is in. Explain again and invite the parent to school. If the student is at risk of harm, report it through the child protection steps.",
   SELF_NAVIGATING:
     "The student is going to a facility on their own. Keep following up, and close the referral once you know they were seen.",
   SUBMITTED: "With the clinical team, waiting to be picked up.",
@@ -152,7 +152,9 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   ]);
   if (!detail) notFound();
   const { referral: r, student, facility } = detail;
-  const emergency = r.urgency === "EMERGENCY" && notYetSeen(r);
+  // The emergency steps stay up until a clinician has seen the student, whether or not the
+  // referral has reached the clinical team yet (a clinical lead's emergency brief has not).
+  const emergency = r.urgency === "EMERGENCY" && r.firstSeenAt === null && r.status !== "CLOSED";
   const facilities = emergency && school.hubId ? await hubFacilities(school.hubId) : [];
   const at = (date: Date) => (timeZone ? formatDateTimeIn(date, timeZone) : null);
   // A referral closed before a visit stopped part way: its closing note says why.

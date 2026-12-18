@@ -2,22 +2,51 @@ import { addDays, addHours, format, isAfter, setHours, startOfDay, startOfHour }
 
 import type { ReferralUrgency, TeacherReferralStatus as Status } from "#/db/enums";
 
-// The clinical team's queue, by where each referral is in its journey. A referral appears once it
-// has been sent to the team (submitted_at is set), so consent pending and self-navigating ones
-// never do.
+/**
+ * Where a referral sits for the clinical team. SENT referrals are the team's to work. CONSENT ones
+ * wait on the parent before the teacher sends them, and SELF ones go to a facility without the team.
+ * Neither has a deadline, and neither asks the team to act.
+ */
+export type QueueTrack = "SENT" | "CONSENT" | "SELF";
+
+type Tab = { label: string; statuses: Status[] | null; tracks: QueueTrack[]; counted: boolean };
+
+// The clinical team's queue, by where each referral is in its journey. All holds every tab before
+// it; referrals going on their own sit apart after it, so they never call for the team's attention.
 export const QUEUE_TABS = {
-  new: { label: "New", statuses: ["SUBMITTED"] },
+  new: { label: "New", statuses: ["SUBMITTED"], tracks: ["SENT"], counted: true },
   coordinating: {
     label: "Coordinating",
     statuses: ["ACCEPTED", "INFO_NEEDED", "FACILITY_ASSIGNED"],
+    tracks: ["SENT"],
+    counted: true,
   },
   care: {
     label: "Appointment and care",
     statuses: ["APPOINTMENT_SET", "DID_NOT_ATTEND", "SEEN", "IN_CARE", "REFERRED_ONWARD"],
+    tracks: ["SENT"],
+    counted: true,
   },
-  completed: { label: "Completed", statuses: ["CARE_COMPLETED", "CLOSED"] },
-  all: { label: "All", statuses: null },
-} satisfies Record<string, { label: string; statuses: Status[] | null }>;
+  completed: {
+    label: "Completed",
+    statuses: ["CARE_COMPLETED", "CLOSED"],
+    tracks: ["SENT", "CONSENT"],
+    counted: true,
+  },
+  consent: {
+    label: "Waiting for consent",
+    statuses: ["CONSENT_PENDING"],
+    tracks: ["CONSENT"],
+    counted: true,
+  },
+  all: { label: "All", statuses: null, tracks: ["SENT", "CONSENT"], counted: false },
+  selfNavigating: {
+    label: "Going on their own",
+    statuses: null,
+    tracks: ["SELF"],
+    counted: false,
+  },
+} satisfies Record<string, Tab>;
 
 export type QueueTab = keyof typeof QUEUE_TABS;
 
@@ -25,9 +54,9 @@ export function queueTab(value: string | undefined): QueueTab {
   return value !== undefined && Object.hasOwn(QUEUE_TABS, value) ? (value as QueueTab) : "new";
 }
 
-export function inTab(tab: QueueTab, status: Status) {
-  const { statuses } = QUEUE_TABS[tab];
-  return statuses === null || (statuses as Status[]).includes(status);
+export function inTab(tab: QueueTab, r: { status: Status; track: QueueTrack }) {
+  const { statuses, tracks }: Tab = QUEUE_TABS[tab];
+  return tracks.includes(r.track) && (statuses === null || statuses.includes(r.status));
 }
 
 export const URGENCY_RANK: Record<ReferralUrgency, number> = {
@@ -57,8 +86,12 @@ export function byUrgencyThenDeadline(a: QueueFacts, b: QueueFacts) {
 
 type DeadlineFacts = Pick<QueueFacts, "status" | "firstSeenAt" | "dueAt">;
 
+// Statuses a referral holds before, or instead of, going to the clinical team.
+export const NOT_SENT: Status[] = ["BRIEF_SENT", "CONSENT_PENDING", "SELF_NAVIGATING"];
+
+/** Sent to the clinical team, still open, and the student not yet seen. */
 export const notYetSeen = (r: Pick<QueueFacts, "status" | "firstSeenAt">) =>
-  r.firstSeenAt === null && r.status !== "CLOSED";
+  r.firstSeenAt === null && r.status !== "CLOSED" && !NOT_SENT.includes(r.status);
 
 // The deadline is for the first visit, and its clock stops while the school is asked for
 // information.

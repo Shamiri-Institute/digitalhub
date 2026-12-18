@@ -5,7 +5,11 @@ import {
   inTab,
   isOpenEmergency,
   isOverdue,
+  notYetSeen,
+  QUEUE_TABS,
   type QueueFacts,
+  type QueueTab,
+  type QueueTrack,
   queueCounts,
   queueTab,
   suggestedAppointment,
@@ -29,13 +33,17 @@ function referral(values: Partial<QueueFacts> = {}): QueueFacts {
 }
 
 describe("the clinical team's queue", () => {
-  it("puts each status in one stage tab, and every status in All", () => {
-    expect(inTab("new", "SUBMITTED")).toBe(true);
-    expect(inTab("coordinating", "INFO_NEEDED")).toBe(true);
-    expect(inTab("care", "DID_NOT_ATTEND")).toBe(true);
-    expect(inTab("completed", "CLOSED")).toBe(true);
-    expect(inTab("new", "ACCEPTED")).toBe(false);
-    expect(inTab("all", "CLOSED")).toBe(true);
+  it("puts each referral in one stage tab, and all but those going on their own in All", () => {
+    const tabsOf = (status: QueueFacts["status"], track: QueueTrack) =>
+      (Object.keys(QUEUE_TABS) as QueueTab[]).filter((tab) => inTab(tab, { status, track }));
+    expect(tabsOf("SUBMITTED", "SENT")).toEqual(["new", "all"]);
+    expect(tabsOf("INFO_NEEDED", "SENT")).toEqual(["coordinating", "all"]);
+    expect(tabsOf("DID_NOT_ATTEND", "SENT")).toEqual(["care", "all"]);
+    expect(tabsOf("CLOSED", "SENT")).toEqual(["completed", "all"]);
+    expect(tabsOf("CONSENT_PENDING", "CONSENT")).toEqual(["consent", "all"]);
+    expect(tabsOf("CLOSED", "CONSENT")).toEqual(["completed", "all"]);
+    expect(tabsOf("SELF_NAVIGATING", "SELF")).toEqual(["selfNavigating"]);
+    expect(tabsOf("CLOSED", "SELF")).toEqual(["selfNavigating"]);
     expect(queueTab("nonsense")).toBe("new");
     expect(queueTab("__proto__")).toBe("new");
     expect(queueTab("toString")).toBe("new");
@@ -72,6 +80,13 @@ describe("the clinical team's queue", () => {
     expect(isOverdue(referral({ dueAt: hoursFromNow(1) }), now)).toBe(false);
   });
 
+  it("waits on the clinical team only for a referral it was sent", () => {
+    expect(notYetSeen(referral())).toBe(true);
+    expect(notYetSeen(referral({ status: "CONSENT_PENDING", dueAt: null }))).toBe(false);
+    expect(notYetSeen(referral({ status: "SELF_NAVIGATING", dueAt: null }))).toBe(false);
+    expect(notYetSeen(referral({ status: "BRIEF_SENT", dueAt: null }))).toBe(false);
+  });
+
   it("counts new, unseen emergency or urgent, late, teacher updates and this week's appointments", () => {
     const rows = [
       referral({ urgency: "EMERGENCY", dueAt: hoursFromNow(-2) }),
@@ -90,6 +105,8 @@ describe("the clinical team's queue", () => {
         lastClinicalTeamAt: hoursFromNow(-2),
       }),
       referral({ status: "CLOSED", lastTeacherUpdateAt: hoursFromNow(-1) }),
+      // Waiting on consent: not new, not waiting on the team, no deadline.
+      referral({ urgency: "URGENT", status: "CONSENT_PENDING", dueAt: null }),
     ];
     expect(queueCounts(rows, now)).toEqual({
       new: 1,

@@ -41,6 +41,29 @@ describe("what a teacher can do on a referral", () => {
     expect(closingOutcomes("SUBMITTED")).toEqual([]);
   });
 
+  it("lets the clinical team close only a referral it was never sent", () => {
+    expect(closingOutcomes("CONSENT_PENDING", "CLINICAL_TEAM")).toEqual([
+      "FAMILY_DECLINED",
+      "STUDENT_LEFT_SCHOOL",
+    ]);
+    expect(closingOutcomes("SELF_NAVIGATING", "CLINICAL_TEAM")).toEqual([
+      "SEEN_SELF_NAVIGATING",
+      "CONTINUING_CARE_PRIVATELY",
+      "FAMILY_DECLINED",
+      "STUDENT_LEFT_SCHOOL",
+    ]);
+    // A referral it works ends through its stages and the school's follow-up.
+    for (const status of [
+      "SUBMITTED",
+      "INFO_NEEDED",
+      "DID_NOT_ATTEND",
+      "CARE_COMPLETED",
+    ] as const) {
+      expect(closingOutcomes(status, "CLINICAL_TEAM"), status).toEqual([]);
+    }
+    expect(closingOutcomes("BRIEF_SENT", "CLINICAL_TEAM")).toEqual([]);
+  });
+
   it("closes a stalled referral only as declined or left, and a completed one in care", () => {
     expect(closingOutcomes("CONSENT_PENDING")).toEqual(["FAMILY_DECLINED", "STUDENT_LEFT_SCHOOL"]);
     expect(closingOutcomes("DID_NOT_ATTEND")).toEqual(["FAMILY_DECLINED", "STUDENT_LEFT_SCHOOL"]);

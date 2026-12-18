@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { enumValues, ReferralClosureOutcome } from "#/db/enums";
+
 const text = (error: string) => z.string({ error }).trim().min(1, { error });
 const optionalText = z
   .string()
@@ -80,3 +82,9 @@ export type AssignFacility = z.infer<typeof AssignFacilitySchema>;
 export type Appointment = z.infer<typeof AppointmentSchema>;
 export type Stage = z.infer<typeof StageSchema>;
 export type CoordinationNote = z.infer<typeof CoordinationNoteSchema>;
+
+export const CloseReferralSchema = z.object({
+  outcome: z.enum(enumValues(ReferralClosureOutcome), { error: "Choose the outcome." }),
+});
+
+export type CloseReferral = z.infer<typeof CloseReferralSchema>;

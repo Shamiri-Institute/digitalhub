@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
 import { currentClinicalTeam } from "#/app/auth";
@@ -16,6 +16,7 @@ import {
   teacherReferralEvent,
 } from "#/db/schema";
 import { getActiveProjectId } from "#/lib/active-project-id";
+import { queueTrack, seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { referralTimeline } from "#/lib/teacher-referrals/timeline";
 
@@ -34,7 +35,7 @@ const TEACHER_UPDATES = sql.raw(
   "'TEACHER_REPLIED', 'REBOOK_REQUESTED', 'CONCERN_RAISED', 'SUPPORT_REQUESTED'",
 );
 
-/** Every referral sent to the clinical team from the active project's hubs. */
+/** Every referral the clinical team sees from the active project's hubs. */
 export async function fetchReferralQueue() {
   const scope = await clinicalTeamScope();
   const e = teacherReferralEvent;
@@ -43,6 +44,7 @@ export async function fetchReferralQueue() {
       id: teacherReferral.id,
       reference: teacherReferral.reference,
       status: teacherReferral.status,
+      track: queueTrack,
       urgency: teacherReferral.urgency,
       service: teacherReferral.service,
       dueAt: teacherReferral.dueAt,
@@ -67,7 +69,7 @@ export async function fetchReferralQueue() {
     .innerJoin(school, eq(school.id, teacherReferral.schoolId))
     .innerJoin(hub, eq(hub.id, school.hubId))
     .innerJoin(student, eq(student.id, teacherReferral.studentId))
-    .where(and(isNotNull(teacherReferral.submittedAt), scope));
+    .where(and(seenByClinicalTeam, scope));
 }
 
 export type QueueReferral = Awaited<ReturnType<typeof fetchReferralQueue>>[number];
@@ -103,7 +105,7 @@ export async function fetchReferral(referralId: string) {
       teacherReferralClinicalNote,
       eq(teacherReferralClinicalNote.referralId, teacherReferral.id),
     )
-    .where(and(eq(teacherReferral.id, referralId), isNotNull(teacherReferral.submittedAt), scope));
+    .where(and(eq(teacherReferral.id, referralId), seenByClinicalTeam, scope));
   if (!row) notFound();
 
   const [schoolTeacher, facilities, timeline, followUps] = await Promise.all([

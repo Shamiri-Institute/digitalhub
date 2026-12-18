@@ -159,7 +159,8 @@ export async function createReferral(
         referral.urgency === "EMERGENCY"
           ? "Emergency referral recorded. Keep following the emergency steps."
           : "Referral sent to the clinical team",
-      CONSENT_PENDING: "Saved as consent pending. It goes to the clinical team once consent is in.",
+      CONSENT_PENDING:
+        "Saved as consent pending. The clinical team starts work once consent is in.",
       SELF_NAVIGATING: "Recorded. Give the student the referral details.",
     }[status];
     return { success: true, message, data: { id, status } };

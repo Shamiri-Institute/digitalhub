@@ -266,7 +266,7 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
 
           <section className="flex flex-col gap-3 rounded-xl border border-grey-border bg-white p-4">
             <h2 className="text-base font-semibold text-shamiri-black">Coordination notes</h2>
-            {r.status !== "CLOSED" && <CoordinationNoteForm referralId={r.id} />}
+            {r.status !== "CLOSED" && r.submittedAt && <CoordinationNoteForm referralId={r.id} />}
             {notes.length > 0 && (
               <ol className="flex flex-col divide-y divide-grey-border">
                 {notes.map((note) => (

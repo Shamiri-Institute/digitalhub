@@ -340,7 +340,7 @@ export function NewReferralForm({
       : status === "CONSENT_PENDING"
         ? {
             submit: "Save as consent pending",
-            next: "Saved, not sent. It goes to the clinical team once consent is in.",
+            next: "Saved. The clinical team can see it, and starts work once consent is in.",
           }
         : { submit: "Send to the clinical team", next: "Goes to the clinical team." };
 
@@ -703,7 +703,7 @@ export function NewReferralForm({
                   ? "In an emergency, consent is not needed to act. Keep trying to reach the family."
                   : abuseConcern
                     ? "Consent does not stop protection: the referral goes to the clinical team now. Keep trying to reach the family, unless they may be the cause of harm."
-                    : "The referral is saved as consent pending and is not sent yet. Explain again, invite the parent to school and answer their fears. If the student is at risk of harm, tick child protection: consent does not stop protection."}
+                    : "The referral waits as consent pending. The clinical team can see it, and starts work once consent is in. Explain again, invite the parent to school and answer their fears. If the student is at risk of harm, tick child protection: consent does not stop protection."}
               </Alert>
             )}
             {parentConsent === "PARENT_MAY_HARM" && (
