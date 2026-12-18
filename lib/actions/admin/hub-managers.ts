@@ -1,12 +1,12 @@
 "use server";
 
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import type { z } from "zod";
 
 import { db, isUniqueViolation, type Transaction } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
-import { hubCoordinator, implementerMember } from "#/db/schema";
+import { hubCoordinator, implementerMember, notifications, tickets } from "#/db/schema";
 import { getActiveProjectId } from "#/lib/active-project-id";
 import { requireSuperAdmin } from "#/lib/auth/admin-access";
 import { objectId } from "#/lib/crypto";
@@ -32,15 +32,29 @@ async function findCallerHub(tx: Transaction, hubId: string, implementerId: stri
 
 // Not checked for a deleted row: older hub managers may never have had a membership.
 async function removeHubAccess(tx: Transaction, implementerId: string, hubManagerId: string) {
+  const access = and(
+    eq(implementerMember.implementerId, implementerId),
+    eq(implementerMember.role, ImplementerRole.HUB_COORDINATOR),
+    eq(implementerMember.identifier, hubManagerId),
+  );
+  const removed = tx.select({ id: implementerMember.id }).from(implementerMember).where(access);
+  // Ticket actions lock the ticket, then the membership; clearing first keeps that order, where
+  // the delete's ON DELETE SET NULL would lock them the other way round and could deadlock.
+  // Not an edit of the ticket, so its updated time stays.
+  const unchanged = sql`${tickets.updatedAt}`;
   await tx
-    .delete(implementerMember)
-    .where(
-      and(
-        eq(implementerMember.implementerId, implementerId),
-        eq(implementerMember.role, ImplementerRole.HUB_COORDINATOR),
-        eq(implementerMember.identifier, hubManagerId),
-      ),
-    );
+    .update(tickets)
+    .set({ holderMembershipId: null, updatedAt: unchanged })
+    .where(inArray(tickets.holderMembershipId, removed));
+  await tx
+    .update(tickets)
+    .set({ createdByMembershipId: null, updatedAt: unchanged })
+    .where(inArray(tickets.createdByMembershipId, removed));
+  await tx
+    .update(notifications)
+    .set({ recipientMembershipId: null })
+    .where(inArray(notifications.recipientMembershipId, removed));
+  await tx.delete(implementerMember).where(access);
 }
 
 // coordinator_email is unique across implementers; this names the clash, the index catches races.

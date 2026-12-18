@@ -209,7 +209,12 @@ test("the clinical team's actions refuse a clinical lead", async ({ page, contex
     (resolve) => {
       void page.route("**/ct/referrals/**", async (route) => {
         const request = route.request();
-        if (request.method() !== "POST" || !request.headers()["next-action"]) {
+        // The notification bell's unread count is a server action too, posted with no arguments.
+        if (
+          request.method() !== "POST" ||
+          !request.headers()["next-action"] ||
+          request.postData() === "[]"
+        ) {
           return route.fallback();
         }
         const { cookie: _cookie, "content-length": _length, ...headers } = request.headers();

@@ -3,7 +3,7 @@
 // read them from the database.
 import { createHash } from "node:crypto";
 
-import { and, asc, eq, inArray, isNull, ne, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db, pool, type Transaction } from "#/db/client";
@@ -33,6 +33,7 @@ import { hexChecksum } from "#/lib/s3/utils/checksum";
 import type { FieldRead, PostedPage } from "#/lib/survey/scan-wire";
 import { createPublishedSurvey } from "#/tests/survey-fixtures";
 import { PRINT_FORM } from "./fixtures/survey-print-form";
+import { rolledBack } from "./fixtures/rolled-back";
 
 let scope: HubSurveyScope;
 let otherHubId: string;
@@ -217,19 +218,6 @@ function ingest(uploadId: string, pages: PostedPage[], attempt = 1) {
       pages,
     ),
   );
-}
-
-async function rolledBack<T>(work: (tx: Transaction) => Promise<T>) {
-  let result: T | undefined;
-  try {
-    await db.transaction(async (tx) => {
-      result = await work(tx);
-      tx.rollback();
-    });
-  } catch (error) {
-    if (!(error instanceof TransactionRollbackError)) throw error;
-  }
-  return result as T;
 }
 
 async function copyStatus(questionnaireId: string) {

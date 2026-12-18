@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { ticketEvents, tickets } from "#/db/schema";
+import { notifications, ticketEvents, tickets } from "#/db/schema";
 import { REOPEN_WINDOW_MS } from "#/lib/ticket-reopen-window";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import { required, signableMember, signInWithEmail, uniqueSuffix } from "#/tests/helpers";
@@ -58,6 +58,7 @@ async function insertHeldTicket(fellowAndSupervisor: FellowAndSupervisor, undo: 
     .returning({ id: tickets.id });
   required(ticket, "the spec's ticket");
   undo(async () => {
+    await db.delete(notifications).where(eq(notifications.subjectId, ticket.id));
     await db.delete(ticketEvents).where(eq(ticketEvents.ticketId, ticket.id));
     await db.delete(tickets).where(eq(tickets.id, ticket.id));
   });

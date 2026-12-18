@@ -31,6 +31,8 @@ export interface AuthRoleContext extends AuthOnlyContext {
   role: ImplementerRole;
   implementerId: string;
   identifier: string | null;
+  /** The active membership's id. */
+  membershipId: number;
 }
 
 export async function requireAuthRole(): Promise<AuthOnlyContext>;
@@ -64,5 +66,6 @@ export async function requireAuthRole(
     role: membership.role,
     implementerId: membership.implementerId,
     identifier: membership.identifier,
+    membershipId: membership.id,
   };
 }

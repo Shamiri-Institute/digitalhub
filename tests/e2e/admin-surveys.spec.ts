@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { and, eq, inArray } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
@@ -681,10 +681,11 @@ test("a save whose reply was lost is not taken for a change made elsewhere", asy
   const url = getUrl(`/admin/surveys/${draft.id}/versions/1`);
   await page.goto(url);
 
-  // The first save reaches the server and is stored, but its reply never arrives.
+  // The first save reaches the server and is stored, but its reply never arrives. Matched by its
+  // body, since the notification bell posts to the page's URL too.
   let dropReply = true;
   await page.route(url, async (route) => {
-    if (dropReply && route.request().method() === "POST") {
+    if (dropReply && route.request().postData()?.includes("Anything else to tell us?")) {
       dropReply = false;
       await route.fetch();
       await route.abort();
@@ -712,10 +713,13 @@ test("saves whose replies were lost in a row, stored or not, are not taken for a
   const url = getUrl(`/admin/surveys/${draft.id}/versions/1`);
   await page.goto(url);
 
-  // Two saves are stored but their replies never arrive; the third never reaches the server.
+  // Two saves are stored but their replies never arrive; the third never reaches the server. A save
+  // is told apart by the form in its body, since the notification bell posts to the page's URL too.
+  const isSave = (request: Request) =>
+    request.method() === "POST" && (request.postData() ?? "").includes("try?");
   const lostSaves = ["stored", "stored", "unsent"];
   await page.route(url, async (route) => {
-    const lost = route.request().method() === "POST" ? lostSaves.shift() : undefined;
+    const lost = isSave(route.request()) ? lostSaves.shift() : undefined;
     if (!lost) {
       await route.fallback();
       return;
@@ -728,7 +732,7 @@ test("saves whose replies were lost in a row, stored or not, are not taken for a
   await page.getByRole("button", { name: /Anything else/ }).click();
   for (const prompt of ["First try?", "Second try?", "Third try?"]) {
     await page.getByLabel("Prompt").fill(prompt);
-    const failed = page.waitForEvent("requestfailed", (request) => request.method() === "POST");
+    const failed = page.waitForEvent("requestfailed", isSave);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await failed;
     await expect(page.getByText("Unsaved changes")).toBeVisible();

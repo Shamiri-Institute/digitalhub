@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import type { ImplementerRole } from "#/db/enums";
 import { Note, StatCell } from "#/components/common/stats";
+import { MarkSubjectRead } from "#/components/common/notifications/mark-subject-read";
 import { ViewerTimeZoneCookie } from "#/components/common/viewer-time-zone";
 import { Badge } from "#/components/ui/badge";
 import PageFooter from "#/components/ui/page-footer";
@@ -155,6 +156,7 @@ export default async function TicketPage({
         contained={!bare}
       />
       <ViewerTimeZoneCookie serverTimeZone={timeZone} />
+      <MarkSubjectRead subjectType="TICKET" subjectId={ticket.id} version={events.length} />
     </main>
   );
   return bare ? (

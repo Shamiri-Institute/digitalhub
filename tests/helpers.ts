@@ -16,6 +16,7 @@ import {
   clinicalScreeningInfo,
   clinicalSessionAttendance,
   implementerMember,
+  notifications,
   session,
   student,
   ticketEvents,
@@ -171,6 +172,8 @@ export async function deleteTickets(subject: string) {
     .select({ id: tickets.id })
     .from(tickets)
     .where(like(tickets.subject, `${subject}%`));
+  // Notifications point at a ticket by id alone, so nothing else removes them.
+  await db.delete(notifications).where(inArray(notifications.subjectId, created));
   await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, created));
   await db.delete(tickets).where(like(tickets.subject, `${subject}%`));
 }

@@ -15,6 +15,7 @@ import { objectId } from "#/lib/crypto";
 import { getPresignedUploadUrl, getPresignedUrl } from "#/lib/s3/s3.service";
 import { PRESIGNED_UPLOAD_TTL_SECONDS } from "#/lib/s3/s3.types";
 import { verifyUploadedObject } from "#/lib/s3/utils/verify-upload";
+import { notify } from "#/lib/notifications/notify";
 import { canViewTicket } from "#/lib/ticket-access";
 import {
   MAX_TICKET_ATTACHMENTS,
@@ -46,7 +47,13 @@ export function ticketTakesComments(status: TicketStatus) {
 
 async function commentableTicket(tx: Transaction | typeof db, userId: string, ticketId: string) {
   const [ticket] = await tx
-    .select({ status: tickets.status })
+    .select({
+      status: tickets.status,
+      createdById: tickets.createdById,
+      createdByMembershipId: tickets.createdByMembershipId,
+      holderId: tickets.holderId,
+      holderMembershipId: tickets.holderMembershipId,
+    })
     .from(tickets)
     .where(and(eq(tickets.id, ticketId), canViewTicket(userId)))
     .for("update");
@@ -131,7 +138,7 @@ export async function addTicketComment(
   );
 
   await db.transaction(async (tx) => {
-    await commentableTicket(tx, userId, ticketId);
+    const ticket = await commentableTicket(tx, userId, ticketId);
     const [event] = await tx
       .insert(ticketEvents)
       .values({ ticketId, kind: "COMMENTED", actorId: userId, reason: body || null })
@@ -147,6 +154,16 @@ export async function addTicketComment(
         })),
       );
     }
+    await notify(tx, {
+      subjectType: "TICKET",
+      subjectId: ticketId,
+      event: "COMMENTED",
+      actorId: userId,
+      recipients: [
+        { userId: ticket.createdById, membershipId: ticket.createdByMembershipId },
+        { userId: ticket.holderId, membershipId: ticket.holderMembershipId },
+      ],
+    });
   });
 }
 

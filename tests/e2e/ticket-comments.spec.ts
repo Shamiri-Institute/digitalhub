@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { ticketAttachments, ticketEvents, tickets } from "#/db/schema";
+import { notifications, ticketAttachments, ticketEvents, tickets } from "#/db/schema";
 import { deleteObject } from "#/lib/s3/s3.service";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import { required, signableMember, signIn, uniqueSuffix } from "#/tests/helpers";
@@ -54,6 +54,7 @@ async function createTicket(fixture: Fixture, undo: Undo, subject: string) {
       .where(eq(ticketAttachments.ticketId, ticket.id));
     await Promise.all(files.map(({ s3Key }) => deleteObject({ Key: s3Key }, "ticket-attachments")));
     await db.delete(ticketAttachments).where(eq(ticketAttachments.ticketId, ticket.id));
+    await db.delete(notifications).where(eq(notifications.subjectId, ticket.id));
     await db.delete(ticketEvents).where(eq(ticketEvents.ticketId, ticket.id));
     await db.delete(tickets).where(eq(tickets.id, ticket.id));
   });

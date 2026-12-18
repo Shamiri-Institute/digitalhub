@@ -94,7 +94,10 @@ export type ListEscalationRecipientsHandler = (
     recipientTeam: AdminTeam;
   },
   q?: Transaction | typeof db,
-) => Promise<string[]>;
+) => Promise<RoutedMember[]>;
+
+/** A user the routing reached, and the membership it reached them through. */
+export type RoutedMember = { userId: string; membershipId: number };
 
 export const ADMIN_TEAM_FROM_CATEGORY: Record<TicketCategory, AdminTeam> = {
   TECH: "TECH",
@@ -229,36 +232,6 @@ export interface TicketDetails {
   /** The hub the creator raised it from; null for an admin, who works across hubs. */
   creatorHub: string | null;
 }
-
-export type UserRoleNameMap = Map<
-  string,
-  { role: ImplementerRole; name: string | null; team: AdminTeam | null; hub: string | null } | null
->;
-
-// `hubColumn` is the membership's hub; admins work across hubs, so have none.
-export const ROLE_NAME_CONFIG: {
-  role: ImplementerRole;
-  table: string;
-  column: string;
-  hubColumn: string | null;
-}[] = [
-  { role: "FELLOW", table: "fellows", column: "fellow_name", hubColumn: "hub_id" },
-  { role: "SUPERVISOR", table: "supervisors", column: "supervisor_name", hubColumn: "hub_id" },
-  {
-    role: "HUB_COORDINATOR",
-    table: "hub_coordinators",
-    column: "coordinator_name",
-    hubColumn: "assigned_hub_id",
-  },
-  {
-    role: "CLINICAL_LEAD",
-    table: "clinical_leads",
-    column: "clinical_lead_name",
-    hubColumn: "assigned_hub_id",
-  },
-  { role: "CLINICAL_TEAM", table: "clinical_teams", column: "name", hubColumn: "assigned_hub_id" },
-  { role: "ADMIN", table: "admin_users", column: "name", hubColumn: null },
-];
 
 export const REASSIGNMENT_REASON_MAX_LENGTH = 1000;
 
