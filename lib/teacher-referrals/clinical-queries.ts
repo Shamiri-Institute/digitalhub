@@ -22,18 +22,19 @@ import { payloadText, referralTimeline, supportReason } from "#/lib/teacher-refe
 
 /**
  * Who reads referrals here. The clinical team works the referrals of its implementer's hubs in the
- * active project. A clinical lead follows every referral in the hub they are assigned, read-only.
+ * active project. A clinical lead follows the same referrals in the hub they are assigned,
+ * read-only. Both see the referrals in seenByClinicalTeam, so a brief not yet sent stays out.
  */
 export type ClinicalViewer = "CLINICAL_TEAM" | "CLINICAL_LEAD";
 
-type Scope = { hubs: SQL | undefined; referrals: SQL | undefined };
+type Scope = { hubs: SQL | undefined };
 
 async function scopeOf(viewer: ClinicalViewer): Promise<Scope> {
   if (viewer === "CLINICAL_LEAD") {
     const clinicalLead = await currentClinicalLead();
     if (!clinicalLead) throw new Error("Unauthorized");
     const hubId = clinicalLead.profile.assignedHubId;
-    return { hubs: hubId ? eq(hub.id, hubId) : sql`false`, referrals: undefined };
+    return { hubs: hubId ? eq(hub.id, hubId) : sql`false` };
   }
   const clinicalTeam = await currentClinicalTeam();
   if (!clinicalTeam) throw new Error("Unauthorized");
@@ -44,7 +45,6 @@ async function scopeOf(viewer: ClinicalViewer): Promise<Scope> {
       eq(hub.projectId, projectId),
       isNull(hub.archivedAt),
     ),
-    referrals: seenByClinicalTeam,
   };
 }
 
@@ -86,7 +86,7 @@ export async function fetchReferralQueue(viewer: ClinicalViewer) {
     .innerJoin(school, eq(school.id, teacherReferral.schoolId))
     .innerJoin(hub, eq(hub.id, school.hubId))
     .innerJoin(student, eq(student.id, teacherReferral.studentId))
-    .where(and(scope.referrals, scope.hubs));
+    .where(and(seenByClinicalTeam, scope.hubs));
 }
 
 /** Teachers' requests for Shamiri's support on referrals still open, newest first. */
@@ -118,7 +118,7 @@ export async function fetchOpenSupportRequests(viewer: ClinicalViewer) {
       and(
         eq(e.type, "SUPPORT_REQUESTED"),
         ne(teacherReferral.status, "CLOSED"),
-        scope.referrals,
+        seenByClinicalTeam,
         scope.hubs,
       ),
     )
@@ -165,7 +165,7 @@ export async function fetchReferral(referralId: string, viewer: ClinicalViewer) 
       teacherReferralClinicalNote,
       eq(teacherReferralClinicalNote.referralId, teacherReferral.id),
     )
-    .where(and(eq(teacherReferral.id, referralId), scope.referrals, scope.hubs));
+    .where(and(eq(teacherReferral.id, referralId), seenByClinicalTeam, scope.hubs));
   if (!row) notFound();
 
   const [schoolTeacher, facilities, timeline, followUps] = await Promise.all([

@@ -11,14 +11,14 @@ import { pickUser } from "#/tests/platform-routes";
 
 type Setup = { schoolId: string; schoolName: string; teacherId: string; studentIds: string[] };
 
-/** A school in the hub, with two students and a teacher. */
+/** A school in the hub, with three students and a teacher. */
 async function schoolInHub(undo: Undo, hub: { id: string; implementerId: string }) {
   const suffix = uniqueSuffix();
   const setup: Setup = {
     schoolId: objectId("sch"),
     schoolName: `E2E Lead School ${suffix}`,
     teacherId: objectId("tch"),
-    studentIds: [objectId("stu"), objectId("stu")],
+    studentIds: [objectId("stu"), objectId("stu"), objectId("stu")],
   };
   undo(async () => {
     await db.delete(teacherReferral).where(eq(teacherReferral.schoolId, setup.schoolId));
@@ -80,6 +80,33 @@ async function referral(setup: Setup, student: number, status: TeacherReferralSt
   return row;
 }
 
+/** A brief the teacher has not sent, open or closed. */
+async function brief(setup: Setup, student: number, closed: boolean) {
+  const [row] = await db
+    .insert(teacherReferral)
+    .values({
+      origin: "TEACHER",
+      schoolId: setup.schoolId,
+      studentId: setup.studentIds[student] ?? "",
+      urgency: "URGENT",
+      service: "COUNSELLING",
+      status: closed ? "CLOSED" : "BRIEF_SENT",
+      closedAt: closed ? new Date() : null,
+      closureOutcome: closed ? "FAMILY_DECLINED" : null,
+    })
+    .returning({ id: teacherReferral.id, reference: teacherReferral.reference });
+  required(row, "the brief");
+  await db.insert(teacherReferralEvent).values({
+    referralId: row.id,
+    actorRole: "CLINICAL_LEAD",
+    actorId: "e2e-clinical-lead",
+    type: "CREATED",
+    audience: "ALL",
+    toStatus: "BRIEF_SENT",
+  });
+  return row;
+}
+
 async function askForSupport(setup: Setup, referralId: string, note: string) {
   await db.insert(teacherReferralEvent).values({
     referralId,
@@ -110,8 +137,13 @@ test("a clinical lead follows every referral in their hub, read-only", async ({
   const setup = await schoolInHub(undo, lead.hub);
   const sent = await referral(setup, 0, "SUBMITTED");
   const consent = await referral(setup, 1, "CONSENT_PENDING");
+  // Briefs the teacher has not sent are not in the queue, open or closed.
+  await brief(setup, 2, false);
+  await brief(setup, 0, true);
 
   await signIn(context, lead.email);
+  await page.goto(getUrl(`/cl/referrals?tab=completed&school=${setup.schoolId}`));
+  await expect(page.getByText("No referrals here")).toBeVisible();
   await page.goto(getUrl(`/cl/referrals?tab=all&school=${setup.schoolId}`));
   const references = page.getByRole("row").getByRole("link");
   await expect(references).toHaveText([sent.reference, consent.reference]);
