@@ -5,7 +5,7 @@ export function PhoneLink({ phone }: { phone: string }) {
   return (
     <a
       href={`tel:${phone.replace(/\s/g, "")}`}
-      className="tabular-nums underline underline-offset-2"
+      className="whitespace-nowrap tabular-nums underline underline-offset-2"
     >
       {RenderParsedPhoneNumber(phone)}
     </a>

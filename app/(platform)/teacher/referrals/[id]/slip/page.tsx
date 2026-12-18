@@ -13,7 +13,7 @@ import { db } from "#/db/client";
 import { REFERRAL_SERVICE_LABELS, TeacherReferralStatus } from "#/db/enums";
 import { teacherReferral } from "#/db/schema";
 import { facilitiesOffering, hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
-import { PrintButton } from "./print-button";
+import { PrintButton } from "#/components/referrals/print-button";
 
 // What a student who goes on their own takes away. No clinical detail.
 export default async function ReferralSlipPage({ params }: { params: Promise<{ id: string }> }) {
