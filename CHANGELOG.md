@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.21.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.20.0...v2.21.0) (2026-12-18)
+
+### Features
+
+- add the TEACHER role and an empty /teacher area ([#1174](https://github.com/Shamiri-Institute/digitalhub/issues/1174)) ([2464511](https://github.com/Shamiri-Institute/digitalhub/commit/2464511041d72a1e78d6f4bc2434adb434d09bba))
+- let clinical leads add, edit and replace school teachers ([#1177](https://github.com/Shamiri-Institute/digitalhub/issues/1177)) ([3e284e6](https://github.com/Shamiri-Institute/digitalhub/commit/3e284e6caac632273411b58bd0b4389f7bffd979))
+- let the clinical team manage referral facilities ([#1176](https://github.com/Shamiri-Institute/digitalhub/issues/1176)) ([ec2294b](https://github.com/Shamiri-Institute/digitalhub/commit/ec2294b6eb984cfa3dc8517662b742947ce69c12))
+- **notifications:** in-app notifications with a header bell, starting with ticket events ([#1185](https://github.com/Shamiri-Institute/digitalhub/issues/1185)) ([2da887a](https://github.com/Shamiri-Institute/digitalhub/commit/2da887a368b3f55804a919a70eb6eb67dcc17ddf))
+- **teacher-referrals:** clinical lead referral overview and support requests ([#1187](https://github.com/Shamiri-Institute/digitalhub/issues/1187)) ([846c8e2](https://github.com/Shamiri-Institute/digitalhub/commit/846c8e238e973df5d908360d5a9f1ddbc62dce2c))
+- **teacher-referrals:** clinical team referral queue and actions ([#1180](https://github.com/Shamiri-Institute/digitalhub/issues/1180)) ([4484e96](https://github.com/Shamiri-Institute/digitalhub/commit/4484e96de12c00c4b4de2ebb657a7b6bf1d410ca))
+- **teacher-referrals:** clinical team sees referrals waiting on consent or going on their own ([#1186](https://github.com/Shamiri-Institute/digitalhub/issues/1186)) ([9724abb](https://github.com/Shamiri-Institute/digitalhub/commit/9724abbf17e288574d5149b3cf583867e7d2d890))
+- **teacher-referrals:** referral data model and status transitions ([#1178](https://github.com/Shamiri-Institute/digitalhub/issues/1178)) ([bcced7a](https://github.com/Shamiri-Institute/digitalhub/commit/bcced7a089c7f5195920f1d559c5960f7050ccd6))
+- **teacher-referrals:** report an emergency on a student's open referral ([#1189](https://github.com/Shamiri-Institute/digitalhub/issues/1189)) ([31dc920](https://github.com/Shamiri-Institute/digitalhub/commit/31dc9205b9da5d611a151cccb2675613c72551aa))
+- **teacher-referrals:** teacher follow-through (reply, rebook, follow-ups, close, support) ([#1184](https://github.com/Shamiri-Institute/digitalhub/issues/1184)) ([54cec70](https://github.com/Shamiri-Institute/digitalhub/commit/54cec70812c1e63232e1de50d5dad909cb919f3f))
+- **teacher-referrals:** teacher home, referral list and detail ([#1181](https://github.com/Shamiri-Institute/digitalhub/issues/1181)) ([b68ef05](https://github.com/Shamiri-Institute/digitalhub/commit/b68ef0584c605a95de1e0b7a42331e6150864f0e))
+- **teacher-referrals:** teacher starts a referral ([#1179](https://github.com/Shamiri-Institute/digitalhub/issues/1179)) ([fcf5899](https://github.com/Shamiri-Institute/digitalhub/commit/fcf589996ff3e92eb29e43195348c011b36f26d7))
+
+### Bug Fixes
+
+- **survey:** keep builder work safe across switches, lost saves and refused saves ([#1143](https://github.com/Shamiri-Institute/digitalhub/issues/1143)) ([fd18b74](https://github.com/Shamiri-Institute/digitalhub/commit/fd18b7453d4145071989ad3be55636b443131c20))
+
 ## [2.20.0](https://github.com/Shamiri-Institute/digitalhub/compare/v2.19.3...v2.20.0) (2026-12-15)
 
 ### Features
