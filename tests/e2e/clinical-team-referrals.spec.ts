@@ -404,7 +404,7 @@ test("the clinical team sees referrals waiting on consent or going on their own,
   await expect(references).toHaveText([sent.reference]);
   const stats = page.locator("dl").first();
   await expect(stats).toContainText("New1");
-  await expect(stats).toContainText("Emergency or urgent, not yet seen1");
+  await expect(stats).toContainText("Open emergencies, or urgent not yet seen1");
   await expect(stats).toContainText("Past the deadline0");
 
   await page.getByRole("link", { name: /^Waiting for consent\s*1$/ }).click();

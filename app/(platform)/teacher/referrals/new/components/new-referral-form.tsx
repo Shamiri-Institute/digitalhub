@@ -82,9 +82,18 @@ export type Escalating = {
   referralId: string;
   reference: string;
   values: Omit<DefaultValues<NewReferral>, "followUpDate">;
-  // Child protection the referral records: never undone, so the form shows it locked.
+  // The follow-up date the referral has, as yyyy-MM-dd.
+  followUpDate: string | null;
+  // What the referral already records: child protection, consent, approval and SHA status. It is
+  // never undone or replaced here, so the form shows it locked.
   locked: Record<
-    "abuseConcern" | "reportedToPrincipal" | "sexualAssault72h" | "parentMayHarm",
+    | "abuseConcern"
+    | "reportedToPrincipal"
+    | "sexualAssault72h"
+    | "principalApproved"
+    | "studentAssent"
+    | "parentConsent"
+    | "shaStatus",
     boolean
   >;
   // The clinical team's question, if it asked the school one.
@@ -196,7 +205,14 @@ export function NewReferralForm({
   const form = useForm<NewReferral>({
     resolver: zodResolver(NewReferralSchema),
     defaultValues: escalating
-      ? { ...escalating.values, followUpDate: followUpFor("EMERGENCY") }
+      ? {
+          ...escalating.values,
+          // Kept, unless it has passed: the form takes a date from today on.
+          followUpDate:
+            escalating.followUpDate && escalating.followUpDate >= today()
+              ? escalating.followUpDate
+              : followUpFor("EMERGENCY"),
+        }
       : {
           studentId: "",
           boarding: schoolBoarding(boardingDay),
@@ -642,11 +658,13 @@ export function NewReferralForm({
             <CheckboxField
               control={control}
               name="principalApproved"
+              disabled={escalating?.locked.principalApproved}
               label="The principal has approved this referral (or I will tell them today, sharing only what they need)."
             />
             <CheckboxField
               control={control}
               name="studentAssent"
+              disabled={escalating?.locked.studentAssent}
               label="I explained the referral to the student in simple words and they agree."
             />
             <FormField
@@ -657,7 +675,7 @@ export function NewReferralForm({
                   <FormLabel>Parent or guardian consent</FormLabel>
                   <RadioGroup
                     value={field.value ?? ""}
-                    disabled={escalating?.locked.parentMayHarm}
+                    disabled={escalating?.locked.parentConsent}
                     onValueChange={(value) => {
                       field.onChange(value);
                       if (value === "PARENT_MAY_HARM") setAbuseConcern(true);
@@ -691,6 +709,7 @@ export function NewReferralForm({
                       <Input
                         {...field}
                         value={field.value ?? ""}
+                        disabled={escalating?.locked.parentConsent}
                         placeholder="e.g. Deputy principal"
                       />
                     </FormControl>
@@ -723,6 +742,7 @@ export function NewReferralForm({
                   <FormLabel>SHA registration</FormLabel>
                   <RadioGroup
                     value={field.value ?? ""}
+                    disabled={escalating?.locked.shaStatus}
                     onValueChange={field.onChange}
                     className="grid gap-2 sm:grid-cols-3"
                   >

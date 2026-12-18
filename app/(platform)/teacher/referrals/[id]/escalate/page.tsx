@@ -53,8 +53,12 @@ export default async function ReportEmergencyPage(props: { params: Promise<{ id:
               abuseConcern: r.abuseConcern === true,
               reportedToPrincipal: r.reportedToPrincipal === true,
               sexualAssault72h: r.sexualAssault72h === true,
-              parentMayHarm: r.parentMayHarm === true,
+              principalApproved: r.principalApproved === true,
+              studentAssent: r.studentAssent === true,
+              parentConsent: r.parentMayHarm === true || r.parentConsent !== null,
+              shaStatus: r.shaStatus !== null,
             },
+            followUpDate: r.followUpDate?.toISOString().slice(0, 10) ?? null,
             infoRequest: r.status === "INFO_NEEDED" ? r.infoRequest : null,
             values: {
               studentId: student.id,

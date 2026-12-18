@@ -6,7 +6,7 @@ import { db } from "#/db/client";
 import { hub, referralFacility, student, teacherReferral, teacherReferralBrief } from "#/db/schema";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { referralTimeline } from "#/lib/teacher-referrals/timeline";
-import { lastClinicalTeamAt, lastEmergencyReportAt } from "#/lib/teacher-referrals/activity";
+import { lastClinicalTeamStepAt, lastEmergencyReportAt } from "#/lib/teacher-referrals/activity";
 
 // Teachers read these. Every column is named, so a clinical column added later is not sent to a
 // teacher by default: the clinical note and the coordination notes are never selected here.
@@ -86,7 +86,7 @@ export async function fetchTeacherReferral(schoolId: string, referralId: string)
         submittedAt: r.submittedAt,
         dueAt: r.dueAt,
         firstSeenAt: r.firstSeenAt,
-        lastClinicalTeamAt,
+        lastClinicalTeamStepAt,
         lastEmergencyReportAt,
         closedAt: r.closedAt,
       },

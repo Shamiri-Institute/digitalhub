@@ -104,12 +104,19 @@ test("an emergency while the clinical team waits on the school brings the deadli
     status: "INFO_NEEDED",
     infoRequest: "Please confirm the escort's phone number.",
     infoRequestedAt: hoursAgo(5),
+    followUpDate: new Date(Date.UTC(2099, 0, 15)),
   });
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
   await page.getByRole("link", { name: "Report an emergency" }).click();
   await expect(page.getByText("Please confirm the escort's phone number.")).toBeVisible();
+  // Consent, assent and SHA status already recorded stay as recorded, and so does the follow-up.
+  await expect(page.getByLabel("Written (consent form)")).toBeChecked();
+  await expect(page.getByLabel("Written (consent form)")).toBeDisabled();
+  await expect(page.getByLabel(/explained the referral to the student/)).toBeDisabled();
+  await expect(page.getByLabel("Registered", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Follow-up date")).toHaveValue("2099-01-15");
   const send = page.getByRole("button", { name: "Send as an emergency" });
   await waitForHydration(send);
   await send.click();
@@ -125,6 +132,10 @@ test("an emergency while the clinical team waits on the school brings the deadli
     urgency: "EMERGENCY",
     infoRequest: null,
     infoRequestedAt: null,
+    parentConsent: "WRITTEN",
+    studentAssent: true,
+    shaStatus: "REGISTERED",
+    followUpDate: new Date(Date.UTC(2099, 0, 15)),
   });
   // Still sent when it was; the deadline it resumes is brought forward to within the hour.
   expect(row.submittedAt.getTime()).toBe(referral.submittedAt?.getTime());
@@ -227,9 +238,18 @@ test("an emergency after the first visit keeps the deadline that visit was measu
     referral.reference,
   );
   await page.goto(getUrl(`/ct/referrals/${referral.id}`));
-  await expect(
-    page.getByRole("alert").filter({ hasText: "The school reported an emergency" }),
-  ).toContainText("He ran away from the clinic.");
+  const report = page.getByRole("alert").filter({ hasText: "The school reported an emergency" });
+  await expect(report).toContainText("He ran away from the clinic.");
+  // A note only the clinical team reads tells the school nothing: the emergency stays open.
+  await page.getByLabel("New coordination note").fill("Trying to reach the facility.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByText("Trying to reach the facility.")).toBeVisible();
+  await page.reload();
+  await expect(report).toBeVisible();
+  await page.goto(getUrl("/ct/referrals"));
+  await expect(page.getByRole("alert").filter({ hasText: /open emergenc/ })).toContainText(
+    referral.reference,
+  );
 });
 
 test("an emergency on a referral already past its deadline does not push the deadline back", async ({
@@ -311,16 +331,20 @@ test("an emergency note still reaches the team after it asks a question or close
   await tell.click();
   await expect(page).toHaveURL(new RegExp(`/teacher/referrals/${referral.id}$`));
   await expect(page.getByRole("alert").filter({ hasText: "Emergency." })).toBeVisible();
-  // Back with the clinical team, its clock running, due within the hour.
+  // The team's question stays open for the school, and the clock stays stopped until the reply:
+  // the emergency's hour counts from the question, and the reply adds the wait.
   const [row] = await openReferralsOf(setup.students.amina.id);
-  required(row?.dueAt, "due_at");
-  expect(row).toMatchObject({ status: "SUBMITTED", urgency: "EMERGENCY", infoRequestedAt: null });
-  expect(row.dueAt.getTime() - Date.now()).toBeGreaterThan(0.9 * HOUR);
-  expect(row.dueAt.getTime() - Date.now()).toBeLessThanOrEqual(HOUR);
+  required(row?.infoRequestedAt, "info_requested_at");
+  expect(row).toMatchObject({
+    status: "INFO_NEEDED",
+    urgency: "EMERGENCY",
+    infoRequest: "Who is the escort?",
+  });
+  expect(row.dueAt?.getTime()).toBe(row.infoRequestedAt.getTime() + HOUR);
   expect(await eventsOf(referral.id, "CONCERN_RAISED")).toEqual([
     {
-      fromStatus: "INFO_NEEDED",
-      toStatus: "SUBMITTED",
+      fromStatus: null,
+      toStatus: null,
       payload: { concern: "She collapsed in class.", escalatedFrom: "URGENT" },
     },
   ]);

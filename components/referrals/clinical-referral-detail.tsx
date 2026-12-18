@@ -57,8 +57,9 @@ export function ClinicalReferralDetail({
     r.status !== "CLOSED" &&
     emergencyUnanswered({
       lastEmergencyReportAt: report.occurredAt,
-      lastClinicalTeamAt:
-        detail.timeline.find((e) => e.actorRole === "CLINICAL_TEAM")?.occurredAt ?? null,
+      lastClinicalTeamStepAt:
+        detail.timeline.find((e) => e.actorRole === "CLINICAL_TEAM" && e.audience === "ALL")
+          ?.occurredAt ?? null,
     })
       ? report
       : null;

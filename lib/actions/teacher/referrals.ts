@@ -490,22 +490,28 @@ const afterLock = sql`clock_timestamp()`;
 
 const r = teacherReferral;
 // due_at is generated as submitted_at plus the urgency's window (an hour for an emergency) plus
-// paused_for, so the pause sets an emergency's deadline. A referral sent now starts its hour now.
-// A student not yet seen must be seen within the hour, or sooner if already due, after adding the
-// wait for the school's reply as a reply does. A first visit already made keeps the deadline it
-// was measured against. The deadline never moves later, so the pause is never negative.
-const emergencyPause = sql`CASE
+// paused_for, so the pause sets an emergency's deadline, which never moves later. A referral sent
+// now starts its hour now. A first visit already made keeps the deadline it was measured against.
+// A student not yet seen must be seen within the hour, or sooner if already due. Sending ends a
+// wait for the school's reply, so the wait is added first, as a reply does. Flagged while the team
+// waits on the school, the clock stays stopped and the hour counts from the team's question: the
+// reply adds the wait.
+const emergencyPause = (send: boolean) => sql`CASE
   WHEN ${r.submittedAt} IS NULL THEN interval '0'
   WHEN ${r.firstSeenAt} IS NOT NULL THEN ${r.dueAt} - ${r.submittedAt} - interval '1 hour'
-  ELSE least(
+  ELSE ${
+    send
+      ? sql`least(
     ${r.dueAt} + greatest(now() - coalesce(${r.infoRequestedAt}, now()), interval '0'),
-    now() + interval '1 hour'
-  ) - ${r.submittedAt} - interval '1 hour'
+    now() + interval '1 hour')`
+      : sql`least(${r.dueAt}, coalesce(${r.infoRequestedAt}, now()) + interval '1 hour')`
+  } - ${r.submittedAt} - interval '1 hour'
 END`;
 
 /**
- * The form's answers, keeping the child protection the referral already records: it is never
- * undone here, as when consent is recorded. The form locks those answers, so it checks the same.
+ * The form's answers, keeping what the referral already records: child protection is never undone,
+ * as when consent is recorded, and consent, approval and SHA status already given stay as given.
+ * The form locks those answers, so it checks the same.
  */
 async function escalatedAnswers(tx: Transaction, referralId: string, data: NewReferralInput) {
   const [stored] = await tx
@@ -514,6 +520,11 @@ async function escalatedAnswers(tx: Transaction, referralId: string, data: NewRe
       reportedToPrincipal: r.reportedToPrincipal,
       sexualAssault72h: r.sexualAssault72h,
       parentMayHarm: r.parentMayHarm,
+      principalApproved: r.principalApproved,
+      studentAssent: r.studentAssent,
+      parentConsent: r.parentConsent,
+      consentWitness: r.consentWitness,
+      shaStatus: r.shaStatus,
     })
     .from(r)
     .where(eq(r.id, referralId));
@@ -522,7 +533,13 @@ async function escalatedAnswers(tx: Transaction, referralId: string, data: NewRe
     abuseConcern: data.abuseConcern || stored?.abuseConcern === true,
     reportedToPrincipal: data.reportedToPrincipal || stored?.reportedToPrincipal === true,
     sexualAssault72h: data.sexualAssault72h || stored?.sexualAssault72h === true,
-    parentConsent: stored?.parentMayHarm ? "PARENT_MAY_HARM" : data.parentConsent,
+    principalApproved: data.principalApproved || stored?.principalApproved === true,
+    studentAssent: data.studentAssent || stored?.studentAssent === true,
+    parentConsent: stored?.parentMayHarm
+      ? "PARENT_MAY_HARM"
+      : (stored?.parentConsent ?? data.parentConsent),
+    consentWitness: stored?.parentConsent ? stored.consentWitness : data.consentWitness,
+    shaStatus: stored?.shaStatus ?? data.shaStatus,
   });
   if (values.urgency !== "EMERGENCY" || values.enteredFromPaper) {
     throw new ActionError("Report the emergency as it happens now.");
@@ -534,11 +551,11 @@ async function escalatedAnswers(tx: Transaction, referralId: string, data: NewRe
  * An emergency for a student whose referral is open, on that one referral. What happens depends
  * on the referral as it is now, not as the teacher's page showed it: the clinical team may have
  * acted while the teacher wrote.
- * - Waiting on the teacher, it goes to the clinical team as an emergency: with the teacher's
- *   updated answers from the full form, or with the note, if the team had asked the school a
- *   question meanwhile.
- * - With the clinical team, it becomes an emergency and keeps its stage, with the note, or with
- *   the teacher's own words from the full form, if the referral was sent meanwhile.
+ * - From the full form, a referral waiting on the teacher goes to the clinical team as an
+ *   emergency, with the teacher's updated answers.
+ * - Otherwise it becomes an emergency and keeps its stage, with the note, or with the teacher's
+ *   own words from the full form if the referral was sent meanwhile. A question the team asked
+ *   meanwhile stays open for the school to answer.
  */
 async function reportEmergency(
   tx: Transaction,
@@ -550,26 +567,25 @@ async function reportEmergency(
   const values =
     "answers" in report ? await escalatedAnswers(tx, referral.id, report.answers) : null;
   const note = "note" in report ? EscalateNoteSchema.parse(report).note : values?.concernNote;
-  const send = escalation(referral.status) === "SEND";
-  // Only a referral never sent needs the full form: the note form is shown once it was sent.
-  if (send && !values && referral.submittedAt === null) throw stale();
+  // A referral never sent needs the full form: the note form is shown once it was sent.
+  if (!values && referral.submittedAt === null) throw stale();
+  const send = values !== null && escalation(referral.status) === "SEND";
   if (send) assertTransition(referral.status, "SUBMITTED", "TEACHER");
-  const withAnswers = send && values !== null;
   await tx
     .update(r)
     .set({
-      ...(withAnswers && answers(values)),
+      ...(send && answers(values)),
       // Sent meanwhile: the answers are the clinical team's now, but child protection the
       // teacher has just recorded is never lost (the answers already keep what was stored).
       ...(values &&
-        !withAnswers && {
+        !send && {
           abuseConcern: values.abuseConcern,
           reportedToPrincipal: values.reportedToPrincipal,
           sexualAssault72h: values.sexualAssault72h,
           parentMayHarm: values.parentConsent === "PARENT_MAY_HARM",
         }),
       urgency: "EMERGENCY",
-      pausedFor: emergencyPause,
+      pausedFor: emergencyPause(send),
       ...(send && {
         status: "SUBMITTED",
         submittedAt: sql`coalesce(${r.submittedAt}, now())`,
@@ -578,9 +594,9 @@ async function reportEmergency(
       }),
     })
     .where(eq(r.id, referral.id));
-  await recordEvent(tx, referral, actor, withAnswers ? "SUBMITTED" : "CONCERN_RAISED", {
+  await recordEvent(tx, referral, actor, send ? "SUBMITTED" : "CONCERN_RAISED", {
     toStatus: send ? "SUBMITTED" : undefined,
-    payload: withAnswers
+    payload: send
       ? { escalatedFrom: referral.urgency }
       : { concern: note ?? null, escalatedFrom: referral.urgency },
     occurredAt: afterLock,

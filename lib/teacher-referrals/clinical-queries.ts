@@ -19,7 +19,7 @@ import { getActiveProjectId } from "#/lib/active-project-id";
 import { queueTrack, seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { payloadText, referralTimeline, supportReason } from "#/lib/teacher-referrals/timeline";
-import { lastClinicalTeamAt, lastEmergencyReportAt } from "./activity";
+import { lastClinicalTeamAt, lastClinicalTeamStepAt, lastEmergencyReportAt } from "./activity";
 
 /**
  * Who reads referrals here. The clinical team works the referrals of its implementer's hubs in the
@@ -80,6 +80,7 @@ export async function fetchReferralQueue(viewer: ClinicalViewer) {
         teacherReferral.dueAt,
       ),
       lastClinicalTeamAt,
+      lastClinicalTeamStepAt,
       lastEmergencyReportAt,
     })
     .from(teacherReferral)

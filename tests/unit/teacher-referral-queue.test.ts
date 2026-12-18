@@ -28,6 +28,7 @@ function referral(values: Partial<QueueFacts> = {}): QueueFacts {
     appointmentAt: null,
     lastTeacherUpdateAt: null,
     lastClinicalTeamAt: null,
+    lastClinicalTeamStepAt: null,
     lastEmergencyReportAt: null,
     ...values,
   };
@@ -119,6 +120,21 @@ describe("the clinical team's queue", () => {
     expect(rows.filter(isOpenEmergency)).toHaveLength(1);
   });
 
+  it("counts an emergency reported after the first visit, as the banner lists it", () => {
+    const seenAgain = referral({
+      status: "IN_CARE",
+      urgency: "EMERGENCY",
+      firstSeenAt: hoursFromNow(-48),
+      lastEmergencyReportAt: hoursFromNow(-1),
+    });
+    const seenUrgent = referral({
+      status: "IN_CARE",
+      urgency: "URGENT",
+      firstSeenAt: hoursFromNow(-48),
+    });
+    expect(queueCounts([seenAgain, seenUrgent], now).emergencyOrUrgent).toBe(1);
+  });
+
   it("keeps an emergency reported after the first visit open until the clinical team acts", () => {
     const inCare = (values: Partial<QueueFacts>) =>
       referral({
@@ -131,9 +147,18 @@ describe("the clinical team's queue", () => {
     expect(isOpenEmergency(inCare({ lastEmergencyReportAt: hoursFromNow(-1) }))).toBe(true);
     expect(
       isOpenEmergency(
-        inCare({ lastEmergencyReportAt: hoursFromNow(-2), lastClinicalTeamAt: hoursFromNow(-1) }),
+        inCare({
+          lastEmergencyReportAt: hoursFromNow(-2),
+          lastClinicalTeamStepAt: hoursFromNow(-1),
+        }),
       ),
     ).toBe(false);
+    // A note only the clinical team reads tells the school nothing.
+    expect(
+      isOpenEmergency(
+        inCare({ lastEmergencyReportAt: hoursFromNow(-2), lastClinicalTeamAt: hoursFromNow(-1) }),
+      ),
+    ).toBe(true);
     expect(
       isOpenEmergency(inCare({ status: "CLOSED", lastEmergencyReportAt: hoursFromNow(-1) })),
     ).toBe(false);
