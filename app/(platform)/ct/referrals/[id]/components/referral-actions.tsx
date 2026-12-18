@@ -62,7 +62,7 @@ import { suggestedAppointment } from "#/lib/teacher-referrals/queue";
 import { canTransition } from "#/lib/teacher-referrals/transitions";
 import { cn } from "#/lib/utils";
 import { zodResolver } from "#/lib/zod-resolver";
-import type { FacilityOption } from "../../queries";
+import type { FacilityOption } from "#/lib/teacher-referrals/clinical-queries";
 
 type Referral = {
   id: string;

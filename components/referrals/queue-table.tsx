@@ -8,13 +8,13 @@ import { Badge } from "#/components/ui/badge";
 import { REFERRAL_SERVICE_LABELS } from "#/db/enums";
 import { formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
 import { notYetSeen } from "#/lib/teacher-referrals/queue";
+import type { QueueReferral } from "#/lib/teacher-referrals/clinical-queries";
 import { cn } from "#/lib/utils";
-import type { QueueReferral } from "../queries";
 import { StatusBadge, UrgencyBadge } from "#/components/referrals/badges";
 
 export type QueueRow = QueueReferral & { overdue: boolean; teacherUpdate: boolean };
 
-function columns(timeZone: string | null): ColumnDef<QueueRow>[] {
+function columns(timeZone: string | null, basePath: string): ColumnDef<QueueRow>[] {
   return [
     {
       id: "Referral",
@@ -23,7 +23,7 @@ function columns(timeZone: string | null): ColumnDef<QueueRow>[] {
       cell: ({ row: { original: r } }) => (
         <div className="flex flex-col items-start gap-1">
           <Link
-            href={`/ct/referrals/${r.id}`}
+            href={`${basePath}/${r.id}`}
             className="font-semibold text-shamiri-new-blue tabular-nums hover:underline"
           >
             {r.reference}
@@ -88,11 +88,19 @@ function columns(timeZone: string | null): ColumnDef<QueueRow>[] {
   ];
 }
 
-export function QueueTable({ rows, timeZone }: { rows: QueueRow[]; timeZone: string | null }) {
+export function QueueTable({
+  rows,
+  timeZone,
+  basePath,
+}: {
+  rows: QueueRow[];
+  timeZone: string | null;
+  basePath: string;
+}) {
   return (
     <DataTable
       data={rows}
-      columns={columns(timeZone)}
+      columns={columns(timeZone, basePath)}
       className="data-table bg-white"
       emptyStateMessage="No referrals here"
       getRowCanExpand={() => false}

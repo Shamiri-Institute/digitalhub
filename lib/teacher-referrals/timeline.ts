@@ -51,10 +51,19 @@ export function referralTimeline(referralId: string, viewer: ReferralViewer) {
 
 export type TimelineEvent = Awaited<ReturnType<typeof referralTimeline>>[number];
 
-function field(payload: unknown, key: string) {
+/** A text field of an event's payload, or null when it is missing or empty. */
+export function payloadText(payload: unknown, key: string) {
   if (typeof payload !== "object" || payload === null || !(key in payload)) return null;
   const value = (payload as Record<string, unknown>)[key];
   return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** Why the teacher asked Shamiri for support, as the teacher chose it. */
+export function supportReason(payload: unknown) {
+  const reason = payloadText(payload, "reason");
+  return reason && Object.hasOwn(SUPPORT_REASONS, reason)
+    ? SUPPORT_REASONS[reason as keyof typeof SUPPORT_REASONS]
+    : null;
 }
 
 const withDetail = (text: string, detail: string | null) => (detail ? `${text}: ${detail}` : text);
@@ -65,47 +74,46 @@ export function describeEvent(
   formatDate: (iso: string) => string,
 ): string {
   const p = e.payload;
-  const facility = field(p, "facilityName");
-  const at = field(p, "at");
+  const facility = payloadText(p, "facilityName");
+  const at = payloadText(p, "at");
   const describe: Partial<Record<TeacherReferralEventType, () => string>> = {
     CREATED: () => (e.toStatus === "SUBMITTED" ? "Sent to the clinical team" : "Referral recorded"),
     SUBMITTED: () => "Sent to the clinical team",
     CONSENT_RECORDED: () => "Consent recorded and sent to the clinical team",
     SELF_NAVIGATION: () => "The student is going to a facility on their own",
     ACCEPTED: () => "Accepted by the clinical team",
-    INFO_REQUESTED: () => withDetail("Asked the school", field(p, "request")),
-    TEACHER_REPLIED: () => withDetail("The school replied", field(p, "reply")),
+    INFO_REQUESTED: () => withDetail("Asked the school", payloadText(p, "request")),
+    TEACHER_REPLIED: () => withDetail("The school replied", payloadText(p, "reply")),
     FACILITY_ASSIGNED: () => withDetail("Facility assigned", facility),
     FACILITY_CHANGED: () =>
-      withDetail("Facility changed", [facility, field(p, "reason")].filter(Boolean).join(". ")),
+      withDetail(
+        "Facility changed",
+        [facility, payloadText(p, "reason")].filter(Boolean).join(". "),
+      ),
     APPOINTMENT_SET: () =>
       withDetail(
-        field(p, "kind") === "REBOOKED"
+        payloadText(p, "kind") === "REBOOKED"
           ? "Rebooked"
-          : field(p, "kind") === "CHANGED"
+          : payloadText(p, "kind") === "CHANGED"
             ? "Appointment changed"
             : "Appointment set",
         at && formatDate(at),
       ),
-    REBOOK_REQUESTED: () => withDetail("The school asked for a rebooking", field(p, "reason")),
-    CONCERN_RAISED: () => withDetail("The school raised a concern", field(p, "concern")),
+    REBOOK_REQUESTED: () =>
+      withDetail("The school asked for a rebooking", payloadText(p, "reason")),
+    CONCERN_RAISED: () => withDetail("The school raised a concern", payloadText(p, "concern")),
     STAGE_UPDATED: () =>
       withDetail(
         e.toStatus ? TEACHER_REFERRAL_STATUS_LABELS[e.toStatus] : "Stage updated",
-        field(p, "referredOnwardTo"),
+        payloadText(p, "referredOnwardTo"),
       ),
-    NOTE_ADDED: () => field(p, "text") ?? "Note added",
+    NOTE_ADDED: () => payloadText(p, "text") ?? "Note added",
     SUPPORT_REQUESTED: () => {
-      const reason = field(p, "reason");
-      const label =
-        reason && Object.hasOwn(SUPPORT_REASONS, reason)
-          ? SUPPORT_REASONS[reason as keyof typeof SUPPORT_REASONS]
-          : null;
-      const detail = [label, field(p, "note")].filter(Boolean).join(". ");
+      const detail = [supportReason(p), payloadText(p, "note")].filter(Boolean).join(". ");
       return withDetail("Asked Shamiri for support", detail || null);
     },
     CLOSED: () => {
-      const outcome = field(p, "outcome") as ReferralClosureOutcome | null;
+      const outcome = payloadText(p, "outcome") as ReferralClosureOutcome | null;
       return withDetail("Closed", outcome && REFERRAL_CLOSURE_OUTCOME_LABELS[outcome]);
     },
   };
