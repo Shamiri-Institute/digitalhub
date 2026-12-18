@@ -3025,7 +3025,8 @@ export const teacherReferral = pgTable(
     selfNavReason: text("self_nav_reason"),
     submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "date" }),
     // The clock stops while the referral waits on the teacher. When the teacher answers, the time
-    // since info_requested_at is added to paused_for and info_requested_at is cleared.
+    // since info_requested_at is added to paused_for and info_requested_at is cleared. An emergency
+    // the teacher reports on a referral the clinical team holds also sets it (flagAsEmergency).
     infoRequestedAt: timestamp("info_requested_at", { withTimezone: true, mode: "date" }),
     pausedFor: interval("paused_for")
       .default(sql`'0'`)

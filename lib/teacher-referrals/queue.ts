@@ -74,6 +74,7 @@ export type QueueFacts = {
   appointmentAt: Date | null;
   lastTeacherUpdateAt: Date | null;
   lastClinicalTeamAt: Date | null;
+  lastEmergencyReportAt: Date | null;
 };
 
 /** Most urgent first; within an urgency, the nearest deadline first. */
@@ -98,7 +99,16 @@ export const notYetSeen = (r: Pick<QueueFacts, "status" | "firstSeenAt">) =>
 export const isOverdue = (r: DeadlineFacts, now: Date) =>
   notYetSeen(r) && r.status !== "INFO_NEEDED" && r.dueAt !== null && r.dueAt < now;
 
-export const isOpenEmergency = (r: QueueFacts) => r.urgency === "EMERGENCY" && notYetSeen(r);
+/** The teacher reported an emergency on the referral, and the clinical team has not acted since. */
+export const emergencyUnanswered = (
+  r: Pick<QueueFacts, "lastEmergencyReportAt" | "lastClinicalTeamAt">,
+) =>
+  r.lastEmergencyReportAt !== null &&
+  (r.lastClinicalTeamAt === null || r.lastEmergencyReportAt > r.lastClinicalTeamAt);
+
+// A student already seen can have a new emergency: it stays open until the team acts on it.
+export const isOpenEmergency = (r: QueueFacts) =>
+  r.urgency === "EMERGENCY" && (notYetSeen(r) || (r.status !== "CLOSED" && emergencyUnanswered(r)));
 
 /**
  * The teacher replied, asked for a rebooking, raised a concern or asked Shamiri for support since

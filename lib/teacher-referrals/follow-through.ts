@@ -57,6 +57,26 @@ export function teacherActions(status: Status): TeacherAction[] {
   return actions;
 }
 
+/**
+ * How a teacher reports an emergency for a student whose referral is open, keeping the one
+ * referral. One waiting on the teacher is sent to the clinical team as an emergency, with its
+ * answers updated. One the clinical team holds becomes an emergency with a note, and keeps its
+ * stage. A closed referral has none: the teacher starts a new one.
+ */
+export type Escalation = "SEND" | "FLAG";
+
+const WAITING_ON_TEACHER: Status[] = [
+  "BRIEF_SENT",
+  "CONSENT_PENDING",
+  "INFO_NEEDED",
+  "SELF_NAVIGATING",
+];
+
+export function escalation(status: Status): Escalation | null {
+  if (status === "CLOSED") return null;
+  return WAITING_ON_TEACHER.includes(status) ? "SEND" : "FLAG";
+}
+
 /** Why a teacher asks Shamiri for help: only for cases the pathway cannot handle. */
 export const SUPPORT_REASONS = {
   EMERGENCY: "An emergency the school cannot manage",

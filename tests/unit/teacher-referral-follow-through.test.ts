@@ -7,7 +7,11 @@ import {
   RecordConsentSchema,
   RequestSupportSchema,
 } from "#/lib/actions/teacher/referral-schemas";
-import { closingOutcomes, teacherActions } from "#/lib/teacher-referrals/follow-through";
+import {
+  closingOutcomes,
+  escalation,
+  teacherActions,
+} from "#/lib/teacher-referrals/follow-through";
 import { describeEvent } from "#/lib/teacher-referrals/timeline";
 import { canTransition } from "#/lib/teacher-referrals/transitions";
 
@@ -188,6 +192,35 @@ describe("closing and asking for support", () => {
   });
 });
 
+describe("an emergency for a student with an open referral", () => {
+  it("sends a referral waiting on the teacher, flags one the clinical team holds", () => {
+    const byStatus = Object.fromEntries(
+      enumValues(TeacherReferralStatus).map((status) => [status, escalation(status)]),
+    );
+    expect(byStatus).toEqual({
+      BRIEF_SENT: "SEND",
+      CONSENT_PENDING: "SEND",
+      SELF_NAVIGATING: "SEND",
+      SUBMITTED: "FLAG",
+      INFO_NEEDED: "SEND",
+      ACCEPTED: "FLAG",
+      FACILITY_ASSIGNED: "FLAG",
+      APPOINTMENT_SET: "FLAG",
+      DID_NOT_ATTEND: "FLAG",
+      SEEN: "FLAG",
+      IN_CARE: "FLAG",
+      REFERRED_ONWARD: "FLAG",
+      CARE_COMPLETED: "FLAG",
+      CLOSED: null,
+    });
+  });
+
+  it("can send every referral it sends", () => {
+    const sent = enumValues(TeacherReferralStatus).filter((s) => escalation(s) === "SEND");
+    expect(sent.filter((s) => !canTransition(s, "SUBMITTED", "TEACHER"))).toEqual([]);
+  });
+});
+
 describe("the timeline", () => {
   const line = (type: "REBOOK_REQUESTED" | "SUPPORT_REQUESTED", payload: Record<string, string>) =>
     describeEvent({ type, toStatus: null, payload }, (iso) => iso);
@@ -203,5 +236,23 @@ describe("the timeline", () => {
     expect(line("SUPPORT_REQUESTED", { reason: "__proto__", note: "Ran away." })).toBe(
       "Asked Shamiri for support: Ran away.",
     );
+  });
+
+  it("says when the school reported an emergency", () => {
+    const describe = (event: Parameters<typeof describeEvent>[0]) =>
+      describeEvent(event, (iso) => iso);
+    expect(
+      describe({ type: "SUBMITTED", toStatus: "SUBMITTED", payload: { escalatedFrom: "ROUTINE" } }),
+    ).toBe("Emergency reported and sent to the clinical team");
+    expect(
+      describe({
+        type: "CONCERN_RAISED",
+        toStatus: null,
+        payload: { escalatedFrom: "URGENT", concern: "Took pills." },
+      }),
+    ).toBe("The school reported an emergency: Took pills.");
+    expect(
+      describe({ type: "CONCERN_RAISED", toStatus: null, payload: { concern: "Crying." } }),
+    ).toBe("The school raised a concern: Crying.");
   });
 });

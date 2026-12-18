@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, isNull, min, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, min, ne, type SQL, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 
 import { requireTeacher } from "#/app/auth";
@@ -20,10 +20,15 @@ import {
 } from "#/db/schema";
 import { ActionError, actionFailure } from "#/lib/actions/action-error";
 import { NotFoundError } from "#/lib/auth/require-auth-role";
-import { closingOutcomes, teacherActions } from "#/lib/teacher-referrals/follow-through";
+import {
+  closingOutcomes,
+  escalation,
+  teacherActions,
+} from "#/lib/teacher-referrals/follow-through";
 import {
   initialStatus,
   kenyaDate,
+  type NewReferral,
   type NewReferralInput,
   NewReferralSchema,
   paperFormTime,
@@ -33,6 +38,8 @@ import type { ActionResponse } from "#/types/actions.types";
 import {
   type CloseReferral,
   CloseReferralSchema,
+  type EscalateNote,
+  EscalateNoteSchema,
   type LogFollowUp,
   LogFollowUpSchema,
   NEXT_DATE_NEEDED,
@@ -45,6 +52,31 @@ import {
   type RequestSupport,
   RequestSupportSchema,
 } from "./referral-schemas";
+
+/** The columns the teacher's form answers. */
+function answers(referral: NewReferral) {
+  return {
+    boarding: referral.boarding,
+    guardianContact: referral.guardianContact,
+    urgency: referral.urgency,
+    service: referral.service,
+    signs: referral.signs,
+    concernNote: referral.concernNote,
+    askedAboutSuicide: referral.askedAboutSuicide,
+    abuseConcern: referral.abuseConcern,
+    reportedToPrincipal: referral.reportedToPrincipal,
+    parentMayHarm: referral.parentConsent === "PARENT_MAY_HARM",
+    sexualAssault72h: referral.sexualAssault72h,
+    principalApproved: referral.principalApproved,
+    studentAssent: referral.studentAssent,
+    parentConsent: referral.parentConsent,
+    consentWitness: referral.consentWitness,
+    shaStatus: referral.shaStatus,
+    escort: referral.escort,
+    followUpDate: new Date(referral.followUpDate),
+    selfNavReason: referral.selfNavReason,
+  } satisfies Partial<typeof teacherReferral.$inferInsert>;
+}
 
 export async function createReferral(
   data: NewReferralInput,
@@ -115,25 +147,7 @@ export async function createReferral(
           schoolId,
           studentId: pupil.id,
           caseId: kase?.id ?? null,
-          boarding: referral.boarding,
-          guardianContact: referral.guardianContact,
-          urgency: referral.urgency,
-          service: referral.service,
-          signs: referral.signs,
-          concernNote: referral.concernNote,
-          askedAboutSuicide: referral.askedAboutSuicide,
-          abuseConcern: referral.abuseConcern,
-          reportedToPrincipal: referral.reportedToPrincipal,
-          parentMayHarm: referral.parentConsent === "PARENT_MAY_HARM",
-          sexualAssault72h: referral.sexualAssault72h,
-          principalApproved: referral.principalApproved,
-          studentAssent: referral.studentAssent,
-          parentConsent: referral.parentConsent,
-          consentWitness: referral.consentWitness,
-          shaStatus: referral.shaStatus,
-          escort: referral.escort,
-          followUpDate: new Date(referral.followUpDate),
-          selfNavReason: referral.selfNavReason,
+          ...answers(referral),
           status,
           // The clinical team's deadline runs from now: only the history is backdated from paper.
           submittedAt: status === TeacherReferralStatus.SUBMITTED ? now : null,
@@ -179,7 +193,10 @@ async function requireReferringTeacher(): Promise<Actor> {
   return { teacherId: teacher.profile.id, schoolId: teacher.profile.schoolId };
 }
 
-type Locked = Pick<typeof teacherReferral.$inferSelect, "id" | "status" | "submittedAt">;
+type Locked = Pick<
+  typeof teacherReferral.$inferSelect,
+  "id" | "status" | "submittedAt" | "urgency"
+>;
 
 /** The referral, locked, if it belongs to the teacher's school. */
 async function lockReferral(tx: Transaction, referralId: string, actor: Actor): Promise<Locked> {
@@ -188,6 +205,7 @@ async function lockReferral(tx: Transaction, referralId: string, actor: Actor): 
       id: teacherReferral.id,
       status: teacherReferral.status,
       submittedAt: teacherReferral.submittedAt,
+      urgency: teacherReferral.urgency,
     })
     .from(teacherReferral)
     .where(and(eq(teacherReferral.id, referralId), eq(teacherReferral.schoolId, actor.schoolId)))
@@ -209,11 +227,16 @@ function recordEvent(
   referral: Locked,
   actor: Actor,
   type: TeacherReferralEventType,
-  options: { toStatus?: Status; payload?: Record<string, string | null> } = {},
+  options: {
+    toStatus?: Status;
+    payload?: Record<string, string | null>;
+    occurredAt?: SQL;
+  } = {},
 ) {
   const moved = options.toStatus !== undefined && options.toStatus !== referral.status;
   return tx.insert(teacherReferralEvent).values({
     referralId: referral.id,
+    occurredAt: options.occurredAt,
     actorRole: "TEACHER",
     actorId: actor.teacherId,
     type,
@@ -456,4 +479,126 @@ export async function requestShamiriSupport(referralId: string, data: RequestSup
   );
   if (response.success) refresh();
   return response;
+}
+
+const closedSinceOpened = () =>
+  new ActionError("This referral has been closed. Start a new referral for the emergency.");
+
+// An emergency report stays open until the clinical team acts after it. Stamped once the referral
+// is locked, not at the transaction's start, so a team step that took the lock first is earlier.
+const afterLock = sql`clock_timestamp()`;
+
+const r = teacherReferral;
+// due_at is generated as submitted_at plus the urgency's window (an hour for an emergency) plus
+// paused_for, so the pause sets an emergency's deadline. A referral sent now starts its hour now.
+// A student not yet seen must be seen within the hour, or sooner if already due, after adding the
+// wait for the school's reply as a reply does. A first visit already made keeps the deadline it
+// was measured against. The deadline never moves later, so the pause is never negative.
+const emergencyPause = sql`CASE
+  WHEN ${r.submittedAt} IS NULL THEN interval '0'
+  WHEN ${r.firstSeenAt} IS NOT NULL THEN ${r.dueAt} - ${r.submittedAt} - interval '1 hour'
+  ELSE least(
+    ${r.dueAt} + greatest(now() - coalesce(${r.infoRequestedAt}, now()), interval '0'),
+    now() + interval '1 hour'
+  ) - ${r.submittedAt} - interval '1 hour'
+END`;
+
+/**
+ * The form's answers, keeping the child protection the referral already records: it is never
+ * undone here, as when consent is recorded. The form locks those answers, so it checks the same.
+ */
+async function escalatedAnswers(tx: Transaction, referralId: string, data: NewReferralInput) {
+  const [stored] = await tx
+    .select({
+      abuseConcern: r.abuseConcern,
+      reportedToPrincipal: r.reportedToPrincipal,
+      sexualAssault72h: r.sexualAssault72h,
+      parentMayHarm: r.parentMayHarm,
+    })
+    .from(r)
+    .where(eq(r.id, referralId));
+  const values = NewReferralSchema.parse({
+    ...data,
+    abuseConcern: data.abuseConcern || stored?.abuseConcern === true,
+    reportedToPrincipal: data.reportedToPrincipal || stored?.reportedToPrincipal === true,
+    sexualAssault72h: data.sexualAssault72h || stored?.sexualAssault72h === true,
+    parentConsent: stored?.parentMayHarm ? "PARENT_MAY_HARM" : data.parentConsent,
+  });
+  if (values.urgency !== "EMERGENCY" || values.enteredFromPaper) {
+    throw new ActionError("Report the emergency as it happens now.");
+  }
+  return values;
+}
+
+/**
+ * An emergency for a student whose referral is open, on that one referral. What happens depends
+ * on the referral as it is now, not as the teacher's page showed it: the clinical team may have
+ * acted while the teacher wrote.
+ * - Waiting on the teacher, it goes to the clinical team as an emergency: with the teacher's
+ *   updated answers from the full form, or with the note, if the team had asked the school a
+ *   question meanwhile.
+ * - With the clinical team, it becomes an emergency and keeps its stage, with the note, or with
+ *   the teacher's own words from the full form, if the referral was sent meanwhile.
+ */
+async function reportEmergency(
+  tx: Transaction,
+  referral: Locked,
+  actor: Actor,
+  report: { answers: NewReferralInput } | { note: string },
+) {
+  if (referral.status === "CLOSED") throw closedSinceOpened();
+  const values =
+    "answers" in report ? await escalatedAnswers(tx, referral.id, report.answers) : null;
+  const note = "note" in report ? EscalateNoteSchema.parse(report).note : values?.concernNote;
+  const send = escalation(referral.status) === "SEND";
+  // Only a referral never sent needs the full form: the note form is shown once it was sent.
+  if (send && !values && referral.submittedAt === null) throw stale();
+  if (send) assertTransition(referral.status, "SUBMITTED", "TEACHER");
+  const withAnswers = send && values !== null;
+  await tx
+    .update(r)
+    .set({
+      ...(withAnswers && answers(values)),
+      // Sent meanwhile: the answers are the clinical team's now, but child protection the
+      // teacher has just recorded is never lost (the answers already keep what was stored).
+      ...(values &&
+        !withAnswers && {
+          abuseConcern: values.abuseConcern,
+          reportedToPrincipal: values.reportedToPrincipal,
+          sexualAssault72h: values.sexualAssault72h,
+          parentMayHarm: values.parentConsent === "PARENT_MAY_HARM",
+        }),
+      urgency: "EMERGENCY",
+      pausedFor: emergencyPause,
+      ...(send && {
+        status: "SUBMITTED",
+        submittedAt: sql`coalesce(${r.submittedAt}, now())`,
+        infoRequest: null,
+        infoRequestedAt: null,
+      }),
+    })
+    .where(eq(r.id, referral.id));
+  await recordEvent(tx, referral, actor, withAnswers ? "SUBMITTED" : "CONCERN_RAISED", {
+    toStatus: send ? "SUBMITTED" : undefined,
+    payload: withAnswers
+      ? { escalatedFrom: referral.urgency }
+      : { concern: note ?? null, escalatedFrom: referral.urgency },
+    occurredAt: afterLock,
+  });
+  return "Emergency sent to the clinical team. Keep following the emergency steps.";
+}
+
+// no-refresh: the form takes the teacher to the referral, which is rendered fresh. Refreshing the
+// form's page could swap it for the other form, as the referral's status has changed.
+export async function sendAsEmergency(referralId: string, data: NewReferralInput) {
+  return act(referralId, "Sorry, could not send the emergency.", (tx, referral, actor) =>
+    reportEmergency(tx, referral, actor, { answers: data }),
+  );
+}
+
+// no-refresh: as sendAsEmergency.
+export async function flagAsEmergency(referralId: string, data: EscalateNote) {
+  return act(referralId, "Sorry, could not send the emergency.", (tx, referral, actor) =>
+    reportEmergency(tx, referral, actor, { note: data.note }),
+  );
 }

@@ -28,6 +28,7 @@ function referral(values: Partial<QueueFacts> = {}): QueueFacts {
     appointmentAt: null,
     lastTeacherUpdateAt: null,
     lastClinicalTeamAt: null,
+    lastEmergencyReportAt: null,
     ...values,
   };
 }
@@ -116,6 +117,26 @@ describe("the clinical team's queue", () => {
       appointmentsThisWeek: 1,
     });
     expect(rows.filter(isOpenEmergency)).toHaveLength(1);
+  });
+
+  it("keeps an emergency reported after the first visit open until the clinical team acts", () => {
+    const inCare = (values: Partial<QueueFacts>) =>
+      referral({
+        status: "IN_CARE",
+        urgency: "EMERGENCY",
+        firstSeenAt: hoursFromNow(-48),
+        ...values,
+      });
+    expect(isOpenEmergency(inCare({}))).toBe(false);
+    expect(isOpenEmergency(inCare({ lastEmergencyReportAt: hoursFromNow(-1) }))).toBe(true);
+    expect(
+      isOpenEmergency(
+        inCare({ lastEmergencyReportAt: hoursFromNow(-2), lastClinicalTeamAt: hoursFromNow(-1) }),
+      ),
+    ).toBe(false);
+    expect(
+      isOpenEmergency(inCare({ status: "CLOSED", lastEmergencyReportAt: hoursFromNow(-1) })),
+    ).toBe(false);
   });
 
   it("flags a referral the teacher updated after the clinical team last acted", () => {

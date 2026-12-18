@@ -14,6 +14,7 @@ import {
   byUrgencyThenDeadline,
   inTab,
   isOpenEmergency,
+  notYetSeen,
   isOverdue,
   QUEUE_TABS,
   type QueueTab,
@@ -111,7 +112,10 @@ export function ReferralQueue({
                     {r.reference}
                   </Link>{" "}
                   from {r.schoolName}
-                  {r.dueAt && timeZone && `, due ${formatDateTimeIn(r.dueAt, timeZone)}`}
+                  {r.dueAt &&
+                    timeZone &&
+                    notYetSeen(r) &&
+                    `, due ${formatDateTimeIn(r.dueAt, timeZone)}`}
                 </li>
               ))}
             </ul>

@@ -4,9 +4,14 @@ import { addDays, format } from "date-fns";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { type Control, type FieldPath, useForm, useWatch } from "react-hook-form";
+import {
+  type Control,
+  type DefaultValues,
+  type FieldPath,
+  useForm,
+  useWatch,
+} from "react-hook-form";
 
-import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-number";
 import { Alert } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { buttonVariants } from "#/components/ui/button-variants";
@@ -43,7 +48,12 @@ import {
   SHA_STATUS_LABELS,
   ShaStatus,
 } from "#/db/enums";
-import { createReferral } from "#/lib/actions/teacher/referrals";
+import {
+  EmergencyNumberList,
+  EmergencySteps,
+  emergencyNumbers as hubEmergencyNumbers,
+} from "#/app/(platform)/teacher/components/emergency-steps";
+import { createReferral, sendAsEmergency } from "#/lib/actions/teacher/referrals";
 import {
   FOLLOW_UP_DAYS,
   initialStatus,
@@ -64,7 +74,21 @@ type StudentOption = {
   admissionNumber: string | null;
   form: number | null;
   stream: string | null;
-  openReference: string | null;
+  openReferral: { id: string; reference: string } | null;
+};
+
+/** The open referral an emergency is sent on, with its answers to check. */
+export type Escalating = {
+  referralId: string;
+  reference: string;
+  values: Omit<DefaultValues<NewReferral>, "followUpDate">;
+  // Child protection the referral records: never undone, so the form shows it locked.
+  locked: Record<
+    "abuseConcern" | "reportedToPrincipal" | "sexualAssault72h" | "parentMayHarm",
+    boolean
+  >;
+  // The clinical team's question, if it asked the school one.
+  infoRequest: string | null;
 };
 
 const today = () => format(new Date(), "yyyy-MM-dd");
@@ -109,61 +133,6 @@ const dangerOptionClass =
 const followUpLabel = (date: string) =>
   isCalendarDate(date) ? format(new Date(`${date}T00:00:00`), "EEE d MMM yyyy") : null;
 
-function phoneLink(phone: string) {
-  return (
-    <a href={`tel:${phone.replace(/\s/g, "")}`} className="underline underline-offset-2">
-      {RenderParsedPhoneNumber(phone)}
-    </a>
-  );
-}
-
-type EmergencyNumber = { id: string; name: string; phone: string };
-
-function EmergencySteps({
-  numbers,
-  recorded = false,
-}: {
-  numbers: EmergencyNumber[];
-  recorded?: boolean;
-}) {
-  return (
-    <Alert variant="destructive" className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">
-        {recorded
-          ? "Emergency referral recorded: keep acting"
-          : "Emergency: act first, record after"}
-      </h2>
-      <ol className="list-decimal space-y-1 pl-5 font-normal">
-        <li>Stay with the student. Never leave them alone. Send someone else for help.</li>
-        <li>Make the area safe. Move anything that could cause harm, and other students.</li>
-        <li>Phone a facility&apos;s emergency number (below).</li>
-        <li>Tell the principal or the most senior staff member on duty.</li>
-        <li>
-          Get the student to a facility with an adult escort. Contact the parent unless they may be
-          the cause of harm.
-        </li>
-        <li>
-          {recorded
-            ? "The referral is recorded and the clinical team has it."
-            : "Record the referral here, during or after the call."}
-        </li>
-      </ol>
-      {numbers.length > 0 ? (
-        <ul className="space-y-1 font-semibold">
-          {numbers.map((f) => (
-            <li key={f.id}>
-              {f.name}: {phoneLink(f.phone)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>Your hub has no emergency numbers yet. Phone the nearest facility.</p>
-      )}
-      <p className="font-normal">Consent and principal approval are not needed to act.</p>
-    </Alert>
-  );
-}
-
 function Nested({ children }: { children: React.ReactNode }) {
   return (
     <div className="ml-2 flex flex-col gap-4 border-l border-grey-border pl-5">{children}</div>
@@ -175,11 +144,13 @@ function CheckboxField({
   name,
   label,
   onChecked,
+  disabled,
 }: {
   control: Control<NewReferral>;
   name: FieldPath<NewReferral>;
   label: string;
   onChecked?: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <FormField
@@ -190,6 +161,7 @@ function CheckboxField({
           <div className="flex items-start gap-2">
             <FormControl>
               <Checkbox
+                disabled={disabled}
                 checked={field.value === true}
                 onCheckedChange={(checked) => {
                   field.onChange(checked === true);
@@ -210,10 +182,12 @@ export function NewReferralForm({
   students,
   boardingDay,
   facilities,
+  escalating,
 }: {
   students: StudentOption[];
   boardingDay: string | null;
   facilities: HubFacility[];
+  escalating?: Escalating;
 }) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
@@ -221,28 +195,30 @@ export function NewReferralForm({
   const [emergencyRecorded, setEmergencyRecorded] = useState<string | null>(null);
   const form = useForm<NewReferral>({
     resolver: zodResolver(NewReferralSchema),
-    defaultValues: {
-      studentId: "",
-      boarding: schoolBoarding(boardingDay),
-      guardianContact: null,
-      signs: [],
-      concernNote: null,
-      askedAboutSuicide: false,
-      abuseConcern: false,
-      reportedToPrincipal: false,
-      sexualAssault72h: false,
-      service: "COUNSELLING",
-      principalApproved: false,
-      studentAssent: false,
-      consentWitness: null,
-      followUpDate: followUpFor("PRIORITY"),
-      escort: null,
-      selfNavigating: false,
-      selfNavReason: null,
-      selfNavAgreed: false,
-      enteredFromPaper: false,
-      paperDate: null,
-    },
+    defaultValues: escalating
+      ? { ...escalating.values, followUpDate: followUpFor("EMERGENCY") }
+      : {
+          studentId: "",
+          boarding: schoolBoarding(boardingDay),
+          guardianContact: null,
+          signs: [],
+          concernNote: null,
+          askedAboutSuicide: false,
+          abuseConcern: false,
+          reportedToPrincipal: false,
+          sexualAssault72h: false,
+          service: "COUNSELLING",
+          principalApproved: false,
+          studentAssent: false,
+          consentWitness: null,
+          followUpDate: followUpFor("PRIORITY"),
+          escort: null,
+          selfNavigating: false,
+          selfNavReason: null,
+          selfNavAgreed: false,
+          enteredFromPaper: false,
+          paperDate: null,
+        },
   });
   const { control } = form;
   const [
@@ -271,11 +247,7 @@ export function NewReferralForm({
   });
   const chosenStudent = students.find((s) => s.id === studentId);
   const emergency = urgency === "EMERGENCY";
-  const emergencyNumbers: EmergencyNumber[] = facilities.flatMap((f) =>
-    f.handlesEmergencies && f.emergencyPhone
-      ? [{ id: f.id, name: f.name, phone: f.emergencyPhone }]
-      : [],
-  );
+  const emergencyNumbers = hubEmergencyNumbers(facilities);
 
   // Going on one's own is hidden in an emergency, for child protection and without parent consent.
   // A tick left there could not be seen, so hiding it clears it.
@@ -309,6 +281,16 @@ export function NewReferralForm({
   const onSubmit = (values: NewReferral) => {
     startSaving(() =>
       toastOnFailure(async () => {
+        if (escalating) {
+          const response = await sendAsEmergency(escalating.referralId, values);
+          toast({
+            variant: response.success ? "default" : "destructive",
+            description: response.message,
+          });
+          // The referral keeps the emergency steps up until a clinician sees the student.
+          if (response.success) router.replace(`/teacher/referrals/${escalating.referralId}`);
+          return;
+        }
         const response = await createReferral(values);
         if (!response.success || !response.data) {
           toast({ variant: "destructive", description: response.message });
@@ -330,19 +312,24 @@ export function NewReferralForm({
   };
 
   const status = initialStatus({ selfNavigating, parentConsent, urgency, abuseConcern });
-  const outcome = emergency
-    ? { submit: "Record emergency referral", next: "Goes to the clinical team as an emergency." }
-    : status === "SELF_NAVIGATING"
-      ? {
-          submit: "Record and give details",
-          next: "The student goes on their own. You print a slip with the details.",
-        }
-      : status === "CONSENT_PENDING"
+  const outcome = escalating
+    ? {
+        submit: "Send as an emergency",
+        next: `${escalating.reference} goes to the clinical team as an emergency.`,
+      }
+    : emergency
+      ? { submit: "Record emergency referral", next: "Goes to the clinical team as an emergency." }
+      : status === "SELF_NAVIGATING"
         ? {
-            submit: "Save as consent pending",
-            next: "Saved. The clinical team can see it, and starts work once consent is in.",
+            submit: "Record and give details",
+            next: "The student goes on their own. You print a slip with the details.",
           }
-        : { submit: "Send to the clinical team", next: "Goes to the clinical team." };
+        : status === "CONSENT_PENDING"
+          ? {
+              submit: "Save as consent pending",
+              next: "Saved. The clinical team can see it, and starts work once consent is in.",
+            }
+          : { submit: "Send to the clinical team", next: "Goes to the clinical team." };
 
   if (emergencyRecorded) {
     return (
@@ -367,44 +354,54 @@ export function NewReferralForm({
       >
         <div className="flex min-w-0 flex-col gap-10">
           {emergency && <EmergencySteps numbers={emergencyNumbers} />}
+          {escalating?.infoRequest && (
+            <Alert variant="primary" className="font-normal">
+              <span className="font-semibold">The clinical team asked:</span>{" "}
+              {escalating.infoRequest} Answer it in your own words in section 2.
+            </Alert>
+          )}
 
           <Section n={1} title="Student">
-            <FormField
-              control={control}
-              name="studentId"
-              render={({ field }) => (
-                <FormItem required>
-                  <FormLabel>Student</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      items={students.map((s) => ({ id: s.id, label: studentLabel(s) }))}
-                      activeItemId={field.value}
-                      onSelectItem={field.onChange}
-                      placeholder="Search your school's students"
-                      inputPlaceholder="Name or admission number"
-                      className="w-full"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {chosenStudent?.openReference && (
-              <Alert variant="destructive" className="flex flex-col gap-2">
-                <p>
-                  This student already has an open referral, {chosenStudent.openReference}, so a new
-                  one cannot be recorded. If they are in danger now, phone a facility&apos;s
-                  emergency number and tell the clinical team about {chosenStudent.openReference}.
-                </p>
-                {emergencyNumbers.length > 0 && (
-                  <ul className="space-y-1 font-semibold">
-                    {emergencyNumbers.map((f) => (
-                      <li key={f.id}>
-                        {f.name}: {phoneLink(f.phone)}
-                      </li>
-                    ))}
-                  </ul>
+            {escalating ? (
+              <p className="font-medium text-shamiri-black">
+                {chosenStudent && studentLabel(chosenStudent)}
+              </p>
+            ) : (
+              <FormField
+                control={control}
+                name="studentId"
+                render={({ field }) => (
+                  <FormItem required>
+                    <FormLabel>Student</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        items={students.map((s) => ({ id: s.id, label: studentLabel(s) }))}
+                        activeItemId={field.value}
+                        onSelectItem={field.onChange}
+                        placeholder="Search your school's students"
+                        inputPlaceholder="Name or admission number"
+                        className="w-full"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
                 )}
+              />
+            )}
+            {chosenStudent?.openReferral && (
+              <Alert variant="destructive" className="flex flex-col items-start gap-3">
+                <p>
+                  This student already has an open referral, {chosenStudent.openReferral.reference},
+                  so a new one cannot be recorded. If they are in danger now, report the emergency
+                  on {chosenStudent.openReferral.reference}.
+                </p>
+                {emergencyNumbers.length > 0 && <EmergencyNumberList numbers={emergencyNumbers} />}
+                <Link
+                  href={`/teacher/referrals/${chosenStudent.openReferral.id}/escalate`}
+                  className={buttonVariants({ variant: "destructive" })}
+                >
+                  Report an emergency on {chosenStudent.openReferral.reference}
+                </Link>
               </Alert>
             )}
             {schoolBoarding(boardingDay) === null && (
@@ -546,6 +543,7 @@ export function NewReferralForm({
                   <RadioGroup
                     value={field.value ?? ""}
                     onValueChange={(value) => setUrgency(value as ReferralUrgency)}
+                    disabled={Boolean(escalating)}
                     className="grid gap-2 sm:grid-cols-2"
                   >
                     {enumValues(ReferralUrgency).map((value) => (
@@ -578,6 +576,7 @@ export function NewReferralForm({
               name="abuseConcern"
               label="This involves suspected or disclosed abuse (physical, sexual, emotional, neglect, early marriage, FGM)."
               onChecked={setAbuseConcern}
+              disabled={escalating?.locked.abuseConcern}
             />
             {abuseConcern && (
               <Nested>
@@ -590,11 +589,13 @@ export function NewReferralForm({
                   control={control}
                   name="reportedToPrincipal"
                   label="The principal (or the Children's Officer) has been told today."
+                  disabled={escalating?.locked.reportedToPrincipal}
                 />
                 <CheckboxField
                   control={control}
                   name="sexualAssault72h"
                   label="Sexual assault in the last 72 hours."
+                  disabled={escalating?.locked.sexualAssault72h}
                   onChecked={(checked) => {
                     if (!checked) return;
                     setUrgency("EMERGENCY");
@@ -656,6 +657,7 @@ export function NewReferralForm({
                   <FormLabel>Parent or guardian consent</FormLabel>
                   <RadioGroup
                     value={field.value ?? ""}
+                    disabled={escalating?.locked.parentMayHarm}
                     onValueChange={(value) => {
                       field.onChange(value);
                       if (value === "PARENT_MAY_HARM") setAbuseConcern(true);
@@ -805,11 +807,13 @@ export function NewReferralForm({
                 />
               </Nested>
             )}
-            <CheckboxField
-              control={control}
-              name="enteredFromPaper"
-              label="I am entering this from a paper form."
-            />
+            {!escalating && (
+              <CheckboxField
+                control={control}
+                name="enteredFromPaper"
+                label="I am entering this from a paper form."
+              />
+            )}
             {paper && (
               <FormField
                 control={control}
@@ -858,7 +862,7 @@ export function NewReferralForm({
             <Button
               type="submit"
               variant={emergency ? "destructive" : "brand"}
-              disabled={isSaving || Boolean(chosenStudent?.openReference)}
+              disabled={isSaving || Boolean(chosenStudent?.openReferral)}
               loading={isSaving}
             >
               {outcome.submit}
@@ -866,7 +870,11 @@ export function NewReferralForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => router.push("/teacher/referrals")}
+              onClick={() =>
+                router.push(
+                  escalating ? `/teacher/referrals/${escalating.referralId}` : "/teacher/referrals",
+                )
+              }
             >
               Cancel
             </Button>

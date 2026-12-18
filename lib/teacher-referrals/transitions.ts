@@ -11,6 +11,7 @@ export type ReferralActor = "TEACHER" | "CLINICAL_LEAD" | "CLINICAL_TEAM";
 // A referral that stalls is closed with an outcome such as FAMILY_DECLINED: by the teacher from the
 // stages waiting on them, by the clinical team from any open status. A brief can also be withdrawn
 // by the clinical lead who sent it.
+// A student going on their own whose concern becomes an emergency is sent to the clinical team.
 // From an appointment on, the clinical team moves between the care stages, rebooks and changes the
 // facility freely (spec section 4.3).
 const T: ReferralActor[] = ["TEACHER"];
@@ -27,7 +28,7 @@ const TRANSITIONS: Record<Status | "NEW", Partial<Record<Status, ReferralActor[]
     CLOSED: ["TEACHER", "CLINICAL_LEAD", "CLINICAL_TEAM"],
   },
   CONSENT_PENDING: { SUBMITTED: T, CLOSED: BOTH },
-  SELF_NAVIGATING: { CLOSED: BOTH },
+  SELF_NAVIGATING: { SUBMITTED: T, CLOSED: BOTH },
   SUBMITTED: { ACCEPTED: TEAM, INFO_NEEDED: TEAM, CLOSED: TEAM },
   INFO_NEEDED: { SUBMITTED: T, CLOSED: BOTH },
   ACCEPTED: { FACILITY_ASSIGNED: TEAM, CLOSED: TEAM },

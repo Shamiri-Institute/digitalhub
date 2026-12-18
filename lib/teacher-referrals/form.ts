@@ -71,6 +71,8 @@ const ALL_SIGNS = REFERRAL_SIGN_GROUPS.flatMap((g) => Object.keys(g.signs)) as [
   ReferralSign,
   ...ReferralSign[],
 ];
+export const isReferralSign = (code: string): code is ReferralSign =>
+  (ALL_SIGNS as readonly string[]).includes(code);
 const DANGER_SIGNS = new Set<string>(
   REFERRAL_SIGN_GROUPS.filter((g) => g.danger).flatMap((g) => Object.keys(g.signs)),
 );

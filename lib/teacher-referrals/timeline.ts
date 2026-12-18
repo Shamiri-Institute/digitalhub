@@ -76,9 +76,12 @@ export function describeEvent(
   const p = e.payload;
   const facility = payloadText(p, "facilityName");
   const at = payloadText(p, "at");
+  // An emergency reported on an open referral records the urgency it had before.
+  const escalated = payloadText(p, "escalatedFrom") !== null;
   const describe: Partial<Record<TeacherReferralEventType, () => string>> = {
     CREATED: () => (e.toStatus === "SUBMITTED" ? "Sent to the clinical team" : "Referral recorded"),
-    SUBMITTED: () => "Sent to the clinical team",
+    SUBMITTED: () =>
+      escalated ? "Emergency reported and sent to the clinical team" : "Sent to the clinical team",
     CONSENT_RECORDED: () => "Consent recorded and sent to the clinical team",
     SELF_NAVIGATION: () => "The student is going to a facility on their own",
     ACCEPTED: () => "Accepted by the clinical team",
@@ -101,7 +104,11 @@ export function describeEvent(
       ),
     REBOOK_REQUESTED: () =>
       withDetail("The school asked for a rebooking", payloadText(p, "reason")),
-    CONCERN_RAISED: () => withDetail("The school raised a concern", payloadText(p, "concern")),
+    CONCERN_RAISED: () =>
+      withDetail(
+        escalated ? "The school reported an emergency" : "The school raised a concern",
+        payloadText(p, "concern"),
+      ),
     STAGE_UPDATED: () =>
       withDetail(
         e.toStatus ? TEACHER_REFERRAL_STATUS_LABELS[e.toStatus] : "Stage updated",

@@ -38,7 +38,11 @@ export default async function NewReferralPage() {
     db.select({ boardingDay: school.boardingDay }).from(school).where(eq(school.id, schoolId)),
     teacher.profile.school.hubId ? hubFacilities(teacher.profile.school.hubId) : [],
     db
-      .select({ studentId: teacherReferral.studentId, reference: teacherReferral.reference })
+      .select({
+        studentId: teacherReferral.studentId,
+        id: teacherReferral.id,
+        reference: teacherReferral.reference,
+      })
       .from(teacherReferral)
       .where(
         and(
@@ -47,13 +51,15 @@ export default async function NewReferralPage() {
         ),
       ),
   ]);
-  const openReference = new Map(openReferrals.map((r) => [r.studentId, r.reference]));
+  const openReferral = new Map(
+    openReferrals.map((r) => [r.studentId, { id: r.id, reference: r.reference }]),
+  );
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeading title="Start a referral" />
       <NewReferralForm
-        students={students.map((s) => ({ ...s, openReference: openReference.get(s.id) ?? null }))}
+        students={students.map((s) => ({ ...s, openReferral: openReferral.get(s.id) ?? null }))}
         boardingDay={ownSchool?.boardingDay ?? null}
         facilities={facilities}
       />
