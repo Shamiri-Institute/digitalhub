@@ -42,7 +42,7 @@ function columns(timeZone: string | null): ColumnDef<SupportRequest>[] {
       header: "Request",
       accessorFn: (r) => `${r.reason ?? ""} ${r.note ?? ""}`,
       cell: ({ row: { original: r } }) => (
-        <div className="flex max-w-md flex-col gap-1">
+        <div className="flex max-w-md flex-col gap-1 break-words whitespace-normal">
           {r.reason && <span className="font-medium">{r.reason}</span>}
           {r.note && <span className="whitespace-pre-line">{r.note}</span>}
         </div>
