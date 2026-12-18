@@ -26,6 +26,7 @@ import {
   teacherActions,
 } from "#/lib/teacher-referrals/follow-through";
 import {
+  FOLLOW_UP_DAYS,
   initialStatus,
   kenyaDate,
   type NewReferral,
@@ -553,6 +554,10 @@ async function escalatedAnswers(tx: Transaction, referralId: string, data: NewRe
  * acted while the teacher wrote.
  * - From the full form, a referral waiting on the teacher goes to the clinical team as an
  *   emergency, with the teacher's updated answers.
+ * - One whose care is completed reopens: it goes back to the clinical team as a new emergency,
+ *   due within the hour and not yet seen. The finished episode's coordination is cleared (facility,
+ *   appointment, onward referral, feedback) and the follow-up is due as an emergency's is. That
+ *   episode stays on the timeline.
  * - Otherwise it becomes an emergency and keeps its stage, with the note, or with the teacher's
  *   own words from the full form if the referral was sent meanwhile. A question the team asked
  *   meanwhile stays open for the school to answer.
@@ -569,8 +574,10 @@ async function reportEmergency(
   const note = "note" in report ? EscalateNoteSchema.parse(report).note : values?.concernNote;
   // A referral never sent needs the full form: the note form is shown once it was sent.
   if (!values && referral.submittedAt === null) throw stale();
-  const send = values !== null && escalation(referral.status) === "SEND";
-  if (send) assertTransition(referral.status, "SUBMITTED", "TEACHER");
+  const kind = escalation(referral.status);
+  const send = values !== null && kind === "SEND";
+  const reopen = kind === "REOPEN";
+  if (send || reopen) assertTransition(referral.status, "SUBMITTED", "TEACHER");
   await tx
     .update(r)
     .set({
@@ -585,7 +592,24 @@ async function reportEmergency(
           parentMayHarm: values.parentConsent === "PARENT_MAY_HARM",
         }),
       urgency: "EMERGENCY",
-      pausedFor: emergencyPause(send),
+      pausedFor: reopen ? sql`interval '0'` : emergencyPause(send),
+      ...(reopen && {
+        status: "SUBMITTED",
+        submittedAt: sql`now()`,
+        firstSeenAt: null,
+        facilityId: null,
+        facilityHow: null,
+        facilityContactPerson: null,
+        appointmentAt: null,
+        appointmentWith: null,
+        appointmentBring: null,
+        referredOnwardTo: null,
+        feedbackNextStep: null,
+        feedbackSchoolSupport: null,
+        followUpDate: dateColumn(
+          kenyaDate(new Date(Date.now() + FOLLOW_UP_DAYS.EMERGENCY * 86_400_000)),
+        ),
+      }),
       ...(send && {
         status: "SUBMITTED",
         submittedAt: sql`coalesce(${r.submittedAt}, now())`,
@@ -595,7 +619,7 @@ async function reportEmergency(
     })
     .where(eq(r.id, referral.id));
   await recordEvent(tx, referral, actor, send ? "SUBMITTED" : "CONCERN_RAISED", {
-    toStatus: send ? "SUBMITTED" : undefined,
+    toStatus: send || reopen ? "SUBMITTED" : undefined,
     payload: send
       ? { escalatedFrom: referral.urgency }
       : { concern: note ?? null, escalatedFrom: referral.urgency },

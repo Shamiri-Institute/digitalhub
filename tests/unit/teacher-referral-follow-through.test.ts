@@ -210,13 +210,15 @@ describe("an emergency for a student with an open referral", () => {
       SEEN: "FLAG",
       IN_CARE: "FLAG",
       REFERRED_ONWARD: "FLAG",
-      CARE_COMPLETED: "FLAG",
+      CARE_COMPLETED: "REOPEN",
       CLOSED: null,
     });
   });
 
-  it("can send every referral it sends", () => {
-    const sent = enumValues(TeacherReferralStatus).filter((s) => escalation(s) === "SEND");
+  it("can send every referral it sends or reopens", () => {
+    const sent = enumValues(TeacherReferralStatus).filter(
+      (s) => escalation(s) === "SEND" || escalation(s) === "REOPEN",
+    );
     expect(sent.filter((s) => !canTransition(s, "SUBMITTED", "TEACHER"))).toEqual([]);
   });
 });

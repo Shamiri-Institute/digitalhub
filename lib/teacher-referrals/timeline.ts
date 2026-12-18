@@ -106,7 +106,11 @@ export function describeEvent(
       withDetail("The school asked for a rebooking", payloadText(p, "reason")),
     CONCERN_RAISED: () =>
       withDetail(
-        escalated ? "The school reported an emergency" : "The school raised a concern",
+        !escalated
+          ? "The school raised a concern"
+          : e.toStatus === "SUBMITTED"
+            ? "The school reported an emergency and the referral went back to the clinical team"
+            : "The school reported an emergency",
         payloadText(p, "concern"),
       ),
     STAGE_UPDATED: () =>

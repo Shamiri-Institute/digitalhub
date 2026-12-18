@@ -414,3 +414,94 @@ test("an emergency on the full form reaches the team when the referral was sent 
     },
   ]);
 });
+
+test("an emergency after care is completed reopens the referral for the clinical team as a new emergency", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const member = await pickUser("CLINICAL_TEAM");
+  const profile = await db.query.clinicalTeam.findFirst({
+    where: (ct, { eq }) => eq(ct.id, member.identifier ?? ""),
+    columns: { assignedHubId: true },
+  });
+  required(profile?.assignedHubId, "the clinical team member's hub");
+  const setup = await teacherWithSchool(undo, { hubId: profile.assignedHubId });
+  const referral = await seedReferral(setup, setup.students.brian.id, {
+    status: "CARE_COMPLETED",
+    facilityId: setup.facility.id,
+    firstSeenAt: hoursAgo(200),
+    appointmentAt: hoursAgo(200),
+    appointmentWith: "Nurse Grace",
+    facilityHow: "Called and sent the referral form",
+    facilityContactPerson: "Nurse Grace",
+    feedbackNextStep: "Four sessions completed. No further visits needed.",
+    followUpDate: new Date(Date.UTC(2026, 0, 5)),
+    submittedAt: hoursAgo(240),
+  });
+
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
+  await page.getByRole("link", { name: "Report an emergency" }).click();
+  await page.getByLabel("What is happening now?").fill("He is talking about ending his life.");
+  const tell = page.getByRole("button", { name: "Tell the clinical team" });
+  await waitForHydration(tell);
+  await tell.click();
+  await expect(page).toHaveURL(new RegExp(`/teacher/referrals/${referral.id}$`));
+  await expect(page.getByRole("alert").filter({ hasText: "Emergency." })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Timeline" })).toContainText(
+    "The school reported an emergency and the referral went back to the clinical team: He is talking about ending his life.",
+  );
+
+  // Back with the clinical team as a new emergency: due within the hour, not yet seen, and with
+  // the finished episode's coordination cleared.
+  const [row] = await openReferralsOf(setup.students.brian.id);
+  required(row?.dueAt, "due_at");
+  required(row.followUpDate, "follow_up_date");
+  expect(row).toMatchObject({
+    id: referral.id,
+    status: "SUBMITTED",
+    urgency: "EMERGENCY",
+    firstSeenAt: null,
+    facilityId: null,
+    facilityHow: null,
+    facilityContactPerson: null,
+    appointmentAt: null,
+    appointmentWith: null,
+    feedbackNextStep: null,
+  });
+  expect(row.followUpDate.getTime()).toBeGreaterThan(Date.now() - 24 * HOUR);
+  await expect(page.getByText("Four sessions completed")).toHaveCount(0);
+  expect(row.dueAt.getTime() - Date.now()).toBeGreaterThan(0.9 * HOUR);
+  expect(row.dueAt.getTime() - Date.now()).toBeLessThanOrEqual(HOUR);
+  expect(await eventsOf(referral.id, "CONCERN_RAISED")).toEqual([
+    {
+      fromStatus: "CARE_COMPLETED",
+      toStatus: "SUBMITTED",
+      payload: { concern: "He is talking about ending his life.", escalatedFrom: "URGENT" },
+    },
+  ]);
+
+  // The clinical team works it as any other emergency.
+  await signInWithEmail(context, member.email);
+  await page.goto(getUrl("/ct/referrals"));
+  await expect(page.getByRole("alert").filter({ hasText: /open emergenc/ })).toContainText(
+    referral.reference,
+  );
+  await expect(await searchRows(page, referral.reference)).toContainText("Emergency");
+  await page.goto(getUrl(`/ct/referrals/${referral.id}`));
+  const accept = page.getByRole("button", { name: "Accept and start coordinating" });
+  await waitForHydration(accept);
+  await accept.click();
+  // The team assigns a facility as for any new referral, the same one included.
+  await page.getByRole("button", { name: "Assign a facility" }).click();
+  const assign = page.getByRole("dialog", { name: "Assign a facility" });
+  await assign.getByRole("combobox", { name: "Facility" }).click();
+  await page.getByRole("option", { name: new RegExp(setup.facility.name) }).click();
+  await assign.getByRole("button", { name: "Save facility" }).click();
+  await expect(assign).toBeHidden();
+  expect((await openReferralsOf(setup.students.brian.id))[0]).toMatchObject({
+    status: "FACILITY_ASSIGNED",
+    facilityId: setup.facility.id,
+  });
+});
