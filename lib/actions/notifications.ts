@@ -43,10 +43,6 @@ export async function getUnreadNotificationCount(): Promise<ActionResponse<numbe
   }
 }
 
-/**
- * Marks read every notification up to `upTo`, the newest one the panel shows, so one that arrived
- * after it loaded stays unread.
- */
 // no-refresh: no server-rendered page shows notification state; the bell updates its own
 export async function readNotifications(upTo: string): Promise<ActionResponse> {
   try {

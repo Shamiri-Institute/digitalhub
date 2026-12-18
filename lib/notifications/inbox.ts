@@ -21,7 +21,10 @@ export const NOTIFICATION_PAGE_SIZE = 20;
 // The bell shows "99+" past this, so counting further is wasted work on every page.
 export const UNREAD_COUNT_CAP = 100;
 
-/** Link to `/notifications/<id>`, which opens `path` in the role the notification was for. */
+/**
+ * Rows link to `/notifications/<id>`, not to `path`, so the subject opens in the role the
+ * notification was for.
+ */
 export type NotificationItem = SubjectSummary & {
   id: string;
   actorName: string | null;
@@ -108,7 +111,6 @@ export async function listNotifications(viewer: Viewer, after?: string) {
   return { items, next: rows.length > NOTIFICATION_PAGE_SIZE && last ? last.id : null };
 }
 
-/** Unread notifications, counted up to `UNREAD_COUNT_CAP`. */
 export async function countUnreadNotifications(viewer: Viewer) {
   const unread = db
     .select({ id: notifications.id })

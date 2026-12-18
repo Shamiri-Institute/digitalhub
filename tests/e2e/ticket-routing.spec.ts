@@ -9,7 +9,6 @@ import {
   fellow,
   hubCoordinator,
   implementerMember,
-  notifications,
   supervisor,
   ticketEvents,
   tickets,
@@ -503,13 +502,7 @@ test("an admin raises a ticket for its category's team", async ({ page, context,
   const creator = await createAdminCopy(hub.adminUserId);
   undo(creator.remove);
   // Runs before the removal above, since the ticket's events point at the creator.
-  undo(async () => {
-    const created = db.select({ id: tickets.id }).from(tickets).where(eq(tickets.subject, subject));
-    // Notifications point at a ticket by id alone, so nothing else removes them.
-    await db.delete(notifications).where(inArray(notifications.subjectId, created));
-    await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, created));
-    await db.delete(tickets).where(eq(tickets.subject, subject));
-  });
+  undo(() => deleteTickets(subject));
 
   await signIn(context, creator.email);
   await createTicket(page, "/admin/tickets", subject, "CARE");
@@ -531,12 +524,7 @@ async function teamAdmins(undo: Undo, subject: string, teams: AdminTeam[]) {
     }),
   );
   // Runs before the removals above, since the ticket's events point at the admins.
-  undo(async () => {
-    const created = db.select({ id: tickets.id }).from(tickets).where(eq(tickets.subject, subject));
-    await db.delete(notifications).where(inArray(notifications.subjectId, created));
-    await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, created));
-    await db.delete(tickets).where(eq(tickets.subject, subject));
-  });
+  undo(() => deleteTickets(subject));
   return admins;
 }
 

@@ -1,9 +1,14 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { notifications, ticketEvents, tickets } from "#/db/schema";
 import { expect, test } from "#/tests/fixtures";
-import { signableMember, signInWithEmail, required, uniqueSuffix } from "#/tests/helpers";
+import {
+  deleteTickets,
+  signableMember,
+  signInWithEmail,
+  required,
+  uniqueSuffix,
+} from "#/tests/helpers";
 import { getUrl, searchRows } from "#/tests/pages/helpers";
 import { openTicket, takeAction } from "#/tests/pages/tickets";
 
@@ -47,13 +52,7 @@ test("a supervisor escalates a fellow's clinical ticket to the hub's clinical le
   const fixture = await pickClinicalChain();
   required(fixture, "a fellow whose supervisor's hub has one clinical lead");
   const subject = `E2E clinical escalation ${uniqueSuffix()}`;
-  undo(async () => {
-    const created = db.select({ id: tickets.id }).from(tickets).where(eq(tickets.subject, subject));
-    // Notifications point at a ticket by id alone, so nothing else removes them.
-    await db.delete(notifications).where(inArray(notifications.subjectId, created));
-    await db.delete(ticketEvents).where(inArray(ticketEvents.ticketId, created));
-    await db.delete(tickets).where(eq(tickets.subject, subject));
-  });
+  undo(() => deleteTickets(subject));
 
   await signInWithEmail(context, fixture.fellowEmail);
   await page.goto(getUrl("/fel/tickets"));

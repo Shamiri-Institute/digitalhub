@@ -58,7 +58,6 @@ async function createEscalatedTicket(fixture: Fixture, undo: Undo, subject: stri
         .from(tickets)
         .where(eq(tickets.id, ticket.id))
         .for("update");
-      // Notifications point at a ticket by id alone, so nothing else removes them.
       await tx.delete(notifications).where(eq(notifications.subjectId, ticket.id));
       await tx.delete(ticketEvents).where(eq(ticketEvents.ticketId, ticket.id));
       await tx.delete(tickets).where(eq(tickets.id, ticket.id));

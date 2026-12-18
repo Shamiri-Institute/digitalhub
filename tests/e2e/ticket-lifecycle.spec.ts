@@ -58,7 +58,6 @@ async function insertHeldTicket(fellowAndSupervisor: FellowAndSupervisor, undo: 
     .returning({ id: tickets.id });
   required(ticket, "the spec's ticket");
   undo(async () => {
-    // Notifications point at a ticket by id alone, so nothing else removes them.
     await db.delete(notifications).where(eq(notifications.subjectId, ticket.id));
     await db.delete(ticketEvents).where(eq(ticketEvents.ticketId, ticket.id));
     await db.delete(tickets).where(eq(tickets.id, ticket.id));
