@@ -127,7 +127,7 @@ export async function countUnreadNotifications(viewer: Viewer) {
  * `upTo`, so a notification that arrived after the list was shown stays unread.
  */
 export async function markNotificationsRead(
-  userId: string,
+  viewer: Viewer,
   scope: { ids: string[] } | { upTo: string },
 ) {
   const newest = db
@@ -136,7 +136,7 @@ export async function markNotificationsRead(
     .where(
       and(
         eq(notifications.id, "upTo" in scope ? scope.upTo : ""),
-        eq(notifications.recipientId, userId),
+        eq(notifications.recipientId, viewer.userId),
       ),
     );
   await db
@@ -144,7 +144,8 @@ export async function markNotificationsRead(
     .set({ readAt: new Date() })
     .where(
       and(
-        eq(notifications.recipientId, userId),
+        // Only what the panel could show: one hidden from this role stays unread for another.
+        visibleTo(viewer),
         isNull(notifications.readAt),
         "ids" in scope
           ? inArray(notifications.id, scope.ids)

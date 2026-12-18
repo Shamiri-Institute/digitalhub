@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
 
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { db } from "#/db/client";
 import { notifications, ticketEvents, tickets, user } from "#/db/schema";
+import { TICKET_ROLES } from "#/lib/actions/ticket/types";
 import {
   countUnreadNotifications,
   listNotifications,
@@ -64,7 +65,7 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, [reader, other]));
 });
 
-const viewer = () => ({ userId: reader, membershipId: null });
+const viewer = () => ({ userId: reader, membershipId: null, roles: TICKET_ROLES });
 
 function notification(subjectId: string, minutesAgo: number, event = "ESCALATED") {
   return {
@@ -107,10 +108,10 @@ it("lists, counts and marks read only what the reader can see", async () => {
   // Neither the hidden ticket's notification nor the unknown event is listed or counted.
   expect(await countUnreadNotifications(viewer())).toBe(NOTIFICATION_PAGE_SIZE + 1);
 
-  await markNotificationsRead(reader, { ids: ids.slice(0, 2) });
+  await markNotificationsRead(viewer(), { ids: ids.slice(0, 2) });
   expect(await countUnreadNotifications(viewer())).toBe(NOTIFICATION_PAGE_SIZE - 1);
   // Another user can't mark the reader's notifications read.
-  await markNotificationsRead(other, { ids });
+  await markNotificationsRead({ ...viewer(), userId: other }, { ids });
   expect(await countUnreadNotifications(viewer())).toBe(NOTIFICATION_PAGE_SIZE - 1);
 
   await markSubjectRead(reader, "TICKET", seen.id);
@@ -139,10 +140,45 @@ it("marks all read only up to the newest one shown, leaving any that came later"
     .returning({ id: notifications.id });
   if (!older || !shown || !later) throw new Error("notifications not created");
 
-  await markNotificationsRead(other, { upTo: shown.id });
+  await markNotificationsRead({ ...viewer(), userId: other }, { upTo: shown.id });
 
-  const { items } = await listNotifications({ userId: other, membershipId: null });
+  const { items } = await listNotifications({
+    userId: other,
+    membershipId: null,
+    roles: TICKET_ROLES,
+  });
   const ours = new Set([older.id, shown.id, later.id]);
   const unread = items.filter((item) => ours.has(item.id) && !item.readAt).map((item) => item.id);
   expect(unread).toEqual([later.id]);
+});
+
+it("leaves out notifications the user has no role to open", async () => {
+  // The other user, on the ticket only they can see, so the other tests' counts stay put.
+  await db
+    .insert(notifications)
+    .values({ ...notification(hidden, 0), recipientId: other, actorId: reader });
+  // A teacher has no tickets page, so a ticket notification would open to a 404.
+  const asTeacher = { userId: other, membershipId: null, roles: ["TEACHER"] as const };
+  const withTicketRoles = { ...asTeacher, roles: TICKET_ROLES };
+  expect(await countUnreadNotifications(asTeacher)).toBe(0);
+  expect((await listNotifications(asTeacher)).items).toEqual([]);
+  expect(await countUnreadNotifications(withTicketRoles)).toBeGreaterThan(0);
+});
+
+it("leaves unread what the user's roles hid, when marking all read", async () => {
+  // The other user, on the ticket only they can see, so the other tests' counts stay put.
+  const [hiddenFromTeacher] = await db
+    .insert(notifications)
+    .values({ ...notification(hidden, 0), recipientId: other, actorId: reader })
+    .returning({ id: notifications.id });
+  if (!hiddenFromTeacher) throw new Error("notification not created");
+  const asTeacher = { userId: other, membershipId: null, roles: ["TEACHER"] as const };
+
+  await markNotificationsRead(asTeacher, { upTo: hiddenFromTeacher.id });
+
+  const [row] = await db
+    .select({ readAt: notifications.readAt })
+    .from(notifications)
+    .where(eq(notifications.id, hiddenFromTeacher.id));
+  expect(row?.readAt).toBeNull();
 });

@@ -10,7 +10,24 @@ import { canViewTicket } from "#/lib/ticket-access";
 
 export type Channel = "inApp";
 
-export type Viewer = { userId: string; membershipId: number | null };
+export type Viewer = {
+  userId: string;
+  membershipId: number | null;
+  /** The roles the user can use now, so a subject none of them can open is left out. */
+  roles: readonly ImplementerRole[];
+};
+
+/** The viewer a signed-in session describes. */
+export function viewerOf(
+  userId: string,
+  user: { activeMembership?: { id: number }; memberships?: { role: ImplementerRole }[] },
+): Viewer {
+  return {
+    userId,
+    membershipId: user.activeMembership?.id ?? null,
+    roles: (user.memberships ?? []).map((m) => m.role),
+  };
+}
 
 export type SubjectSummary = { ref: string; title: string };
 
@@ -135,17 +152,23 @@ export function eventDefinition(subjectType: string, event: string): EventDefini
   return Object.hasOwn(events, event) ? events[event] : undefined;
 }
 
-/** Notifications whose subject the viewer can still see. Unknown subject types and events never match. */
+/**
+ * Notifications whose subject the viewer can still see and open in one of their roles. Unknown
+ * subject types and events never match.
+ */
 export function canViewSubject(viewer: Viewer) {
   return (
     or(
-      ...Object.entries(subjects).map(([type, subject]) =>
-        and(
-          eq(notifications.subjectType, type),
-          inArray(notifications.event, Object.keys(subject.events)),
-          subject.canView(viewer),
+      ...Object.entries(subjects)
+        // A notification the link could open in none of the user's roles would only lead to a 404.
+        .filter(([, subject]) => subject.roles.some((role) => viewer.roles.includes(role)))
+        .map(([type, subject]) =>
+          and(
+            eq(notifications.subjectType, type),
+            inArray(notifications.event, Object.keys(subject.events)),
+            subject.canView(viewer),
+          ),
         ),
-      ),
     ) ?? sql`false`
   );
 }

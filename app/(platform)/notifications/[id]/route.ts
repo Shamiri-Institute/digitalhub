@@ -7,7 +7,7 @@ import { getCachedSession } from "#/lib/auth";
 import { activateMembership } from "#/lib/auth/activate-membership";
 import { roleHome } from "#/lib/auth/role-home";
 import { markNotificationsRead } from "#/lib/notifications/inbox";
-import { canViewSubject, subjects, type SubjectType } from "#/lib/notifications/registry";
+import { canViewSubject, subjects, type SubjectType, viewerOf } from "#/lib/notifications/registry";
 
 // Where every notification links: opens its subject in the role it was for, then marks it read.
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // The proxy sends a request with no session cookie to log in; this catches an expired session.
   if (!user?.id) redirect(`/login?next=${encodeURIComponent(`/notifications/${id}`)}`);
 
-  const viewer = { userId: user.id, membershipId: user.activeMembership?.id ?? null };
+  const viewer = viewerOf(user.id, user);
   const [notification] = await db
     .select({
       subjectType: notifications.subjectType,
@@ -45,9 +45,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     (user.activeMembership && opensSubject(user.activeMembership)
       ? user.activeMembership
       : memberships.find(opensSubject));
+  // canViewSubject leaves out subjects none of the user's roles can open, so this needs a race.
   if (!target) notFound();
   if (target.id !== user.activeMembership?.id) await activateMembership(user.id, target.id);
 
-  await markNotificationsRead(user.id, { ids: [id] });
+  await markNotificationsRead(viewer, { ids: [id] });
   redirect(`${roleHome[target.role]}/${subject.path(notification.subjectId)}`);
 }
