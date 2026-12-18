@@ -12,7 +12,8 @@ import { fieldQuestionOf } from "#/lib/survey/answer-fields";
 import type { SurveyExportOptions } from "#/lib/survey/export-options";
 import type { SurveyForm } from "#/lib/survey/form";
 import type { FieldRead } from "#/lib/survey/scan-wire";
-import { answerCell, csvOf, exportSurvey, fieldCell } from "#/lib/survey/survey-export";
+import { csvOf } from "#/lib/csv";
+import { answerCell, exportSurvey, fieldCell } from "#/lib/survey/survey-export";
 import { fetchSurveyProgress } from "#/lib/survey/survey-progress";
 import {
   CLEAN_PRINT_FORM_READS,
