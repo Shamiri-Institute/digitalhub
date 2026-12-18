@@ -1,5 +1,7 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
+
 import type { ClinicalLeadCasesType } from "#/app/(platform)/cl/clinical/actions";
 import { clinicalCaseColumns } from "#/app/(platform)/sc/clinical/columns";
 import {
@@ -8,6 +10,14 @@ import {
 } from "#/app/(platform)/sc/clinical/components/clinical-diagnosing-board";
 import ViewMarkClinicalSessions from "#/app/(platform)/sc/clinical/components/view-mark-clinical-sessions";
 import DataTable from "#/components/data-table";
+import { ReferralTag } from "#/components/referrals/referral-tag";
+import { EscalateToTeacher } from "./escalate-to-teacher";
+
+const referralColumn: ColumnDef<ClinicalLeadCasesType> = {
+  accessorKey: "referralStatus",
+  header: "Referral",
+  cell: ({ row }) => <ReferralTag status={row.original.referralStatus} />,
+};
 
 export default function ClinicalLeadCases({
   clinicalLeadCases,
@@ -21,10 +31,15 @@ export default function ClinicalLeadCases({
         urlState={{ prefix: "myCases" }}
         data={clinicalLeadCases}
         getRowId={(clinicalCase) => clinicalCase.id}
-        columns={clinicalCaseColumns()}
+        columns={clinicalCaseColumns(undefined, [referralColumn])}
         className="data-table data-table-action bg-white lg:mt-4"
         renderSubComponent={({ row }) => (
           <div className="space-y-6 p-4">
+            <EscalateToTeacher
+              caseId={row.original.id}
+              referralStatus={row.original.referralStatus}
+              briefBlocker={row.original.briefBlocker}
+            />
             <ClinicalDiagnosingBoard
               key={`${row.original.id}-${presentingIssuesPhase(row.original)}`}
               currentcase={row.original}

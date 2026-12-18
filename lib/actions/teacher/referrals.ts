@@ -33,10 +33,13 @@ import {
   NewReferralSchema,
   paperFormTime,
 } from "#/lib/teacher-referrals/form";
+import { openReferralError } from "#/lib/teacher-referrals/brief";
 import { assertTransition } from "#/lib/teacher-referrals/transitions";
 import type { ActionResponse } from "#/types/actions.types";
 import {
   type CloseReferral,
+  type ConfirmBriefInput,
+  ConfirmBriefSchema,
   CloseReferralSchema,
   type EscalateNote,
   EscalateNoteSchema,
@@ -124,7 +127,7 @@ export async function createReferral(
         )
         .limit(1);
       if (open) {
-        throw new ActionError(`This student already has an open referral, ${open.reference}.`);
+        throw new ActionError(openReferralError(open.reference));
       }
 
       const [kase] = await tx
@@ -293,6 +296,89 @@ export async function recordConsent(referralId: string, data: RecordConsentInput
         payload: { parentConsent: values.parentConsent },
       });
       return "Consent recorded. The referral is with the clinical team.";
+    },
+  );
+  if (response.success) refresh();
+  return response;
+}
+
+/**
+ * Recorded once, the first time the teacher's browser shows the brief. Not recorded while the page
+ * renders on the server, where a prefetch would count as opening it. Concurrent loads wait on the
+ * referral's lock, so only the first records it.
+ */
+// no-refresh: the event is for the referral's history; the teacher's page does not change.
+export async function recordBriefOpened(referralId: string) {
+  return act(
+    referralId,
+    "Sorry, could not record that you opened the brief.",
+    async (tx, referral, actor) => {
+      if (referral.status !== "BRIEF_SENT") return "";
+      const [opened] = await tx
+        .select({ id: teacherReferralEvent.id })
+        .from(teacherReferralEvent)
+        .where(
+          and(
+            eq(teacherReferralEvent.referralId, referral.id),
+            eq(teacherReferralEvent.type, "BRIEF_OPENED"),
+          ),
+        )
+        .limit(1);
+      if (!opened) await recordEvent(tx, referral, actor, "BRIEF_OPENED");
+      return "";
+    },
+  );
+}
+
+/**
+ * The teacher confirms the clinical lead's brief with the school's approval and consent, and it
+ * goes to the clinical team, waits on consent, or the student goes on their own, as a new
+ * referral would.
+ */
+export async function confirmBrief(referralId: string, data: ConfirmBriefInput) {
+  const response = await act(
+    referralId,
+    "Sorry, could not confirm the brief.",
+    async (tx, referral, actor) => {
+      assertAction(referral, "confirmBrief");
+      const values = ConfirmBriefSchema.parse({ ...data, urgency: referral.urgency });
+      const protection = values.parentConsent === "PARENT_MAY_HARM";
+      const status = initialStatus({ ...values, abuseConcern: protection });
+      assertTransition(referral.status, status, "TEACHER");
+      await tx
+        .update(teacherReferral)
+        .set({
+          status,
+          principalApproved: values.principalApproved,
+          studentAssent: values.studentAssent,
+          parentConsent: values.parentConsent,
+          consentWitness: values.consentWitness,
+          shaStatus: values.shaStatus,
+          followUpDate: dateColumn(values.followUpDate),
+          escort: values.escort,
+          selfNavReason: values.selfNavReason,
+          // The deadline starts now, when the clinical team receives the referral.
+          submittedAt: status === "SUBMITTED" ? new Date() : null,
+          ...(protection && {
+            abuseConcern: true,
+            parentMayHarm: true,
+            reportedToPrincipal: values.reportedToPrincipal,
+          }),
+        })
+        .where(eq(teacherReferral.id, referral.id));
+      await recordEvent(
+        tx,
+        referral,
+        actor,
+        status === "SELF_NAVIGATING" ? "SELF_NAVIGATION" : "CONFIRMED",
+        { toStatus: status },
+      );
+      return {
+        SUBMITTED: "Brief confirmed and sent to the clinical team",
+        CONSENT_PENDING:
+          "Saved as consent pending. The clinical team starts work once consent is in.",
+        SELF_NAVIGATING: "Recorded. Give the student the referral details.",
+      }[status];
     },
   );
   if (response.success) refresh();
