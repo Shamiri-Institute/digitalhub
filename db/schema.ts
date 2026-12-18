@@ -4111,6 +4111,10 @@ export const tickets = pgTable(
     visibleId: serial("visible_id").notNull(),
     createdById: varchar("created_by", { length: 255 }).notNull(),
     holderId: varchar("holder_id", { length: 255 }).notNull(),
+    // The roles the ticket was raised in and is held in, so a notification to either opens in it.
+    // Null on tickets from before they were recorded.
+    createdByMembershipId: integer("created_by_membership_id"),
+    holderMembershipId: integer("holder_membership_id"),
     subject: varchar({ length: 100 }).notNull(),
     description: text().notNull(),
     priority: ticketPriorityLevelEnum().default("MEDIUM").notNull(),
@@ -4148,6 +4152,22 @@ export const tickets = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
+    index("tickets_created_by_membership_id_idx").on(table.createdByMembershipId),
+    foreignKey({
+      columns: [table.createdByMembershipId],
+      foreignColumns: [implementerMember.id],
+      name: "tickets_created_by_membership_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    index("tickets_holder_membership_id_idx").on(table.holderMembershipId),
+    foreignKey({
+      columns: [table.holderMembershipId],
+      foreignColumns: [implementerMember.id],
+      name: "tickets_holder_membership_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
   ],
 );
 

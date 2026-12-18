@@ -94,7 +94,10 @@ export type ListEscalationRecipientsHandler = (
     recipientTeam: AdminTeam;
   },
   q?: Transaction | typeof db,
-) => Promise<string[]>;
+) => Promise<RoutedMember[]>;
+
+/** A user the routing reached, and the membership it reached them through. */
+export type RoutedMember = { userId: string; membershipId: number };
 
 export const ADMIN_TEAM_FROM_CATEGORY: Record<TicketCategory, AdminTeam> = {
   TECH: "TECH",

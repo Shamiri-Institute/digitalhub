@@ -40,6 +40,7 @@ import {
   type EscalationRecipientRole,
   EXTRA_RECIPIENT_ROLES_FROM_INITIATOR,
   type ListEscalationRecipientsHandler,
+  type RoutedMember,
   type FullTicket,
   type TicketActions,
   type TicketAssignees,
@@ -59,12 +60,13 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
       userId: createdById,
       role,
       implementerId: activeImplementerId,
+      membershipId: creatorMembershipId,
     } = await requireAuthRole(...ESCALATION_INITIATOR_ROLES);
 
     if (!isEscalationInitiatorRole(role)) throw new Error("The role cannot create tickets");
 
     const { assigneeId, ...ticketFields } = CreateTicketSchema.parse(payload);
-    const assigneeRole = await assertRecipient(
+    const assignee = await assertRecipient(
       { userId: createdById, implementerId: activeImplementerId },
       role,
       ticketFields.category,
@@ -77,7 +79,12 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
     await db.transaction(async (tx) => {
       const [ticket] = await tx
         .insert(tickets)
-        .values({ ...ticketPayload, holderId: assigneeId })
+        .values({
+          ...ticketPayload,
+          holderId: assigneeId,
+          createdByMembershipId: creatorMembershipId,
+          holderMembershipId: assignee.membershipId,
+        })
         .returning({ id: tickets.id });
       if (!ticket) throw new Error("Ticket insert returned no row");
 
@@ -96,7 +103,7 @@ export async function createTicket(payload: CreateTicketInput): Promise<ActionRe
         recipients: [
           {
             userId: assigneeId,
-            membershipId: await membershipIdOf(tx, assigneeId, activeImplementerId, assigneeRole),
+            membershipId: assignee.membershipId,
           },
         ],
       });
@@ -117,7 +124,7 @@ export async function getTicketAssignees(): Promise<ActionResponse<TicketAssigne
 
     const categories = Object.values(TicketCategory);
     // Categories that share a recipient role, or an admin team, share one lookup.
-    const lookups = new Map<string, Promise<string[]>>();
+    const lookups = new Map<string, Promise<RoutedMember[]>>();
     const cachedRecipientsFor: ListRecipients = (recipientRole, recipientTeam) => {
       const key = recipientRole === "ADMIN" ? recipientTeam : recipientRole;
       const lookup =
@@ -176,8 +183,10 @@ async function lockTicket(tx: Transaction, ticketId: string) {
     .select({
       status: tickets.status,
       holderId: tickets.holderId,
+      holderMembershipId: tickets.holderMembershipId,
       priority: tickets.priority,
       createdById: tickets.createdById,
+      createdByMembershipId: tickets.createdByMembershipId,
       resolvedAt: tickets.resolvedAt,
       category: tickets.category,
     })
@@ -192,7 +201,10 @@ async function recordTicketEvent(
   tx: Transaction,
   lockedTicket: Awaited<ReturnType<typeof lockTicket>>,
   event: Omit<typeof ticketEvents.$inferInsert, "fromValue" | "toValue">,
-  ticketChanges: Pick<typeof tickets.$inferInsert, "status" | "priority" | "resolvedAt">,
+  ticketChanges: Pick<
+    typeof tickets.$inferInsert,
+    "status" | "priority" | "resolvedAt" | "holderMembershipId"
+  >,
   loggedField: "status" | "priority",
 ) {
   const fromValue = lockedTicket[loggedField];
@@ -272,7 +284,7 @@ export async function createEscalation(
     });
     if (!ticket) throw new ActionError("Ticket not found");
 
-    const recipientRole = await assertRecipient(
+    const recipient = await assertRecipient(
       { userId: callerUserId, implementerId: activeImplementerId },
       role,
       ticket.category,
@@ -296,7 +308,7 @@ export async function createEscalation(
           assigneeId: recipientId,
           reason: escalationReason,
         },
-        { status: "ESCALATED" },
+        { status: "ESCALATED", holderMembershipId: recipient.membershipId },
         "status",
       );
       await notify(tx, {
@@ -307,7 +319,7 @@ export async function createEscalation(
         recipients: [
           {
             userId: recipientId,
-            membershipId: await membershipIdOf(tx, recipientId, activeImplementerId, recipientRole),
+            membershipId: recipient.membershipId,
           },
         ],
       });
@@ -338,7 +350,9 @@ export async function resolveTicket(ticketId: string, reason: string): Promise<A
         subjectId: ticketId,
         event: "RESOLVED",
         actorId: callerUserId,
-        recipients: [{ userId: lockedTicket.createdById }],
+        recipients: [
+          { userId: lockedTicket.createdById, membershipId: lockedTicket.createdByMembershipId },
+        ],
       });
     });
   });
@@ -367,7 +381,9 @@ export async function startTicket(ticketId: string): Promise<ActionResponse> {
         subjectId: ticketId,
         event: "STARTED",
         actorId: callerUserId,
-        recipients: [{ userId: lockedTicket.createdById }],
+        recipients: [
+          { userId: lockedTicket.createdById, membershipId: lockedTicket.createdByMembershipId },
+        ],
       });
     });
   });
@@ -401,7 +417,9 @@ export async function changeTicketPriority(
         subjectId: ticketId,
         event: "PRIORITY_CHANGED",
         actorId: callerUserId,
-        recipients: [{ userId: lockedTicket.createdById }],
+        recipients: [
+          { userId: lockedTicket.createdById, membershipId: lockedTicket.createdByMembershipId },
+        ],
       });
     });
   });
@@ -436,12 +454,20 @@ export async function reopenTicket(
 
       // The creator may send it back to whoever resolved it, while they are still active, or to
       // anyone a new ticket could go to.
-      const returnsToHolder =
-        recipientId === lockedTicket.holderId &&
-        (await isActiveHolder(tx, recipientId, activeImplementerId, callerUserId));
-      let recipientRole: EscalationRecipientRole | undefined;
+      const holderMembership =
+        recipientId === lockedTicket.holderId
+          ? await activeHolderMembership(
+              tx,
+              recipientId,
+              activeImplementerId,
+              callerUserId,
+              lockedTicket.holderMembershipId,
+            )
+          : null;
+      const returnsToHolder = holderMembership !== null;
+      let routed: RoutedMember | undefined;
       if (!returnsToHolder) {
-        recipientRole = await assertRecipient(
+        routed = await assertRecipient(
           { userId: callerUserId, implementerId: activeImplementerId },
           role,
           lockedTicket.category,
@@ -463,7 +489,12 @@ export async function reopenTicket(
           reason: reopenReason,
         },
         // A new holder has not picked the ticket up, so it must be startable.
-        { status: newHolderId ? "OPEN" : "IN_PROGRESS", resolvedAt: null },
+        {
+          status: newHolderId ? "OPEN" : "IN_PROGRESS",
+          resolvedAt: null,
+          // Back to the holder, in the role they still hold it in if that one has lapsed.
+          holderMembershipId: routed?.membershipId ?? holderMembership,
+        },
         "status",
       );
       await notify(tx, {
@@ -474,9 +505,7 @@ export async function reopenTicket(
         recipients: [
           {
             userId: recipientId,
-            membershipId: recipientRole
-              ? await membershipIdOf(tx, recipientId, activeImplementerId, recipientRole)
-              : null,
+            membershipId: routed?.membershipId ?? holderMembership,
           },
         ],
       });
@@ -509,7 +538,9 @@ export async function cancelTicket(ticketId: string, reason: string): Promise<Ac
         subjectId: ticketId,
         event: "CANCELLED",
         actorId: callerUserId,
-        recipients: [{ userId: lockedTicket.holderId }],
+        recipients: [
+          { userId: lockedTicket.holderId, membershipId: lockedTicket.holderMembershipId },
+        ],
       });
     });
   });
@@ -539,7 +570,7 @@ export async function reassignTicket(
 
       assertTicketHolder(lockedTicket.holderId, callerUserId, "reassign");
 
-      await assertReassignmentEligible(
+      const colleague = await assertReassignmentEligible(
         tx,
         { userId: callerUserId, role, implementerId, identifier },
         reassignedTo,
@@ -556,10 +587,12 @@ export async function reassignTicket(
           reason: reassignmentReason,
         },
         // The new holder has not picked the ticket up, so it must be startable again.
-        { status: lockedTicket.status === "IN_PROGRESS" ? "OPEN" : lockedTicket.status },
+        {
+          status: lockedTicket.status === "IN_PROGRESS" ? "OPEN" : lockedTicket.status,
+          holderMembershipId: colleague.membershipId,
+        },
         "status",
       );
-      // Reassignment stays within the caller's role, so the new holder holds the ticket in it too.
       await notify(tx, {
         subjectType: "TICKET",
         subjectId: ticketId,
@@ -568,7 +601,7 @@ export async function reassignTicket(
         recipients: [
           {
             userId: reassignedTo,
-            membershipId: await membershipIdOf(tx, reassignedTo, implementerId, role),
+            membershipId: colleague.membershipId,
           },
         ],
       });
@@ -593,14 +626,17 @@ function clinicalLeadHubs(q: Transaction | typeof db, userId: string, implemente
 
 // The same archived and dropped-out rules the escalation routing applies to each role. A clinical
 // team member must still be in one of the creator's clinical lead hubs.
-async function isActiveHolder(
+// The holder's active membership in the implementer, preferring `preferred` (the one the ticket
+// records), or null when they have none left.
+async function activeHolderMembership(
   tx: Transaction | typeof db,
   holderId: string,
   implementerId: string,
   creatorId: string,
+  preferred: number | null = null,
 ) {
-  const { rows } = await tx.execute(sql`
-    SELECT 1
+  const { rows } = await tx.execute<{ id: number }>(sql`
+    SELECT m.id
     FROM implementer_members m
     LEFT JOIN supervisors s ON m.role = 'SUPERVISOR' AND s.id = m.identifier
     LEFT JOIN hub_coordinators hc ON m.role = 'HUB_COORDINATOR' AND hc.id = m.identifier
@@ -615,9 +651,10 @@ async function isActiveHolder(
         OR (cl.dropped_out IS NOT TRUE AND cl.id IS NOT NULL)
         OR ct.assigned_hub_id IN ${clinicalLeadHubs(tx, creatorId, implementerId)}
       )
+    ORDER BY m.id = ${preferred ?? -1} DESC, m.updated_at DESC NULLS LAST, m.id DESC
     LIMIT 1
   `);
-  return rows.length > 0;
+  return rows[0]?.id ?? null;
 }
 
 type ReassignmentActor = {
@@ -640,9 +677,9 @@ async function listReassignmentRecipients(
     isNotNull(implementerMember.identifier),
   );
   const byAge = [asc(implementerMember.createdAt), asc(implementerMember.id)];
-  const userIdOf = { userId: implementerMember.userId };
+  const userIdOf = { userId: implementerMember.userId, membershipId: implementerMember.id };
 
-  let rows: { userId: string }[] = [];
+  let rows: RoutedMember[] = [];
   if (role === "ADMIN") {
     rows = await q
       .select(userIdOf)
@@ -714,21 +751,25 @@ async function listReassignmentRecipients(
       .where(and(colleagues, inArray(clinicalTeam.assignedHubId, actorHubs)))
       .orderBy(...byAge);
   }
-  return rows.map((row) => row.userId);
+  return rows;
 }
 
 async function assertReassignmentEligible(
   tx: Transaction,
   actor: ReassignmentActor,
   reassignedTo: string,
-): Promise<void> {
-  if (!(await listReassignmentRecipients(tx, actor)).includes(reassignedTo)) {
+): Promise<RoutedMember> {
+  const colleague = (await listReassignmentRecipients(tx, actor)).find(
+    (member) => member.userId === reassignedTo,
+  );
+  if (!colleague) {
     throw new ActionError(
       actor.role === "ADMIN"
         ? "Choose another admin to take it over"
         : "Choose an active colleague in your hub to take it over",
     );
   }
+  return colleague;
 }
 
 export async function getTicketDetails(ticketId: string): Promise<ActionResponse<TicketDetails>> {
@@ -773,7 +814,7 @@ export async function getTicketDetails(ticketId: string): Promise<ActionResponse
     const thisTicket = sql`(SELECT ${tickets.createdAt}, ${tickets.id} FROM ${tickets} WHERE ${tickets.id} = ${ticketId})`;
     const sibling = { id: tickets.id, visibleId: tickets.visibleId };
 
-    const [routedRecipients, events, holderIsActive, reassignIds, [previous], [next]] =
+    const [routedRecipients, events, holderIsActive, reassignMembers, [previous], [next]] =
       await Promise.all([
         (canEscalate || canReopen) && initiatorRole
           ? routeRecipients(
@@ -793,7 +834,10 @@ export async function getTicketDetails(ticketId: string): Promise<ActionResponse
             },
           },
         }),
-        canReopen && isActiveHolder(db, holderId, implementerId, callerUserId),
+        canReopen &&
+          activeHolderMembership(db, holderId, implementerId, callerUserId).then(
+            (id) => id !== null,
+          ),
         canReassign
           ? listReassignmentRecipients(db, {
               userId: callerUserId,
@@ -816,6 +860,7 @@ export async function getTicketDetails(ticketId: string): Promise<ActionResponse
           .limit(1),
       ]);
     const routedIds = routedRecipients.map((recipient) => recipient.userId);
+    const reassignIds = reassignMembers.map((member) => member.userId);
     // A reopened ticket goes back to whoever resolved it unless the creator picks someone else.
     const recipientIds = holderIsActive
       ? [holderId, ...routedIds.filter((id) => id !== holderId)]
@@ -954,8 +999,11 @@ async function fetchTicketsForUser(
 
 const listEscalationRecipients: Record<EscalationRecipientRole, ListEscalationRecipientsHandler> = {
   SUPERVISOR: async ({ userId, implementerId }, q = db) => {
-    const { rows: result } = await q.execute<{ supervisor_user_id: string }>(sql`
-      SELECT im2.user_id AS supervisor_user_id
+    const { rows: result } = await q.execute<{
+      supervisor_user_id: string;
+      membership_id: number;
+    }>(sql`
+      SELECT im2.user_id AS supervisor_user_id, im2.id AS membership_id
       FROM implementer_members im1
       JOIN fellows f ON f.id = im1.identifier
       JOIN supervisors s ON s.id = f.supervisor_id
@@ -969,11 +1017,17 @@ const listEscalationRecipients: Record<EscalationRecipientRole, ListEscalationRe
         AND s.dropped_out IS NOT TRUE
       ORDER BY im2.created_at, im2.id;
     `);
-    return result.map((row) => row.supervisor_user_id);
+    return result.map((row) => ({
+      userId: row.supervisor_user_id,
+      membershipId: row.membership_id,
+    }));
   },
   HUB_COORDINATOR: async ({ userId, implementerId }, q = db) => {
-    const { rows: result } = await q.execute<{ hub_coordinator_user_id: string }>(sql`
-      SELECT hc_member.user_id as hub_coordinator_user_id
+    const { rows: result } = await q.execute<{
+      hub_coordinator_user_id: string;
+      membership_id: number;
+    }>(sql`
+      SELECT hc_member.user_id as hub_coordinator_user_id, hc_member.id AS membership_id
       FROM implementer_members sup_member
       JOIN supervisors s ON s.id = sup_member.identifier
       JOIN hubs h ON h.id = s.hub_id
@@ -988,7 +1042,10 @@ const listEscalationRecipients: Record<EscalationRecipientRole, ListEscalationRe
         AND hc.dropped_out IS NOT TRUE
       ORDER BY hc.created_at, hc.id
     `);
-    return result.map((row) => row.hub_coordinator_user_id);
+    return result.map((row) => ({
+      userId: row.hub_coordinator_user_id,
+      membershipId: row.membership_id,
+    }));
   },
   CLINICAL_LEAD: async ({ userId, implementerId }, q = db) => {
     const initiatorHubs = q
@@ -1002,8 +1059,8 @@ const listEscalationRecipients: Record<EscalationRecipientRole, ListEscalationRe
           eq(implementerMember.implementerId, implementerId),
         ),
       );
-    const clinicalLeads = await q
-      .select({ userId: implementerMember.userId })
+    return q
+      .select({ userId: implementerMember.userId, membershipId: implementerMember.id })
       .from(clinicalLead)
       .innerJoin(
         implementerMember,
@@ -1020,12 +1077,11 @@ const listEscalationRecipients: Record<EscalationRecipientRole, ListEscalationRe
         ),
       )
       .orderBy(asc(clinicalLead.createdAt), asc(clinicalLead.id));
-    return clinicalLeads.map((clinicalLeadMember) => clinicalLeadMember.userId);
   },
   CLINICAL_TEAM: async ({ userId, implementerId }, q = db) => {
     // Only clinical leads send tickets to their hub's clinical team.
-    const clinicalTeamMembers = await q
-      .select({ userId: implementerMember.userId })
+    return q
+      .select({ userId: implementerMember.userId, membershipId: implementerMember.id })
       .from(clinicalTeam)
       .innerJoin(
         implementerMember,
@@ -1041,14 +1097,13 @@ const listEscalationRecipients: Record<EscalationRecipientRole, ListEscalationRe
         ),
       )
       .orderBy(asc(clinicalTeam.createdAt), asc(clinicalTeam.id));
-    return clinicalTeamMembers.map((clinicalTeamMember) => clinicalTeamMember.userId);
   },
   ADMIN: async ({ userId, implementerId, recipientTeam }, q = db) => {
     // Oldest first, so adding admins, or an admin of another implementer, never changes who
     // receives a ticket by default.
     const adminsMatching = (filter: SQL) =>
       q
-        .select({ userId: implementerMember.userId })
+        .select({ userId: implementerMember.userId, membershipId: implementerMember.id })
         .from(adminUser)
         .innerJoin(
           implementerMember,
@@ -1067,17 +1122,15 @@ const listEscalationRecipients: Record<EscalationRecipientRole, ListEscalationRe
         )
         .orderBy(asc(adminUser.createdAt), asc(adminUser.id));
     const onTeam = await adminsMatching(eq(adminUser.team, recipientTeam));
-    const recipients =
-      onTeam.length > 0 ? onTeam : await adminsMatching(eq(adminUser.isSuperAdmin, true));
-    return recipients.map((recipient) => recipient.userId);
+    return onTeam.length > 0 ? onTeam : adminsMatching(eq(adminUser.isSuperAdmin, true));
   },
 };
 
-type RoutedRecipient = { userId: string; role: EscalationRecipientRole };
+type RoutedRecipient = RoutedMember & { role: EscalationRecipientRole };
 type ListRecipients = (
   role: EscalationRecipientRole,
   recipientTeam: AdminTeam,
-) => Promise<string[]>;
+) => Promise<RoutedMember[]>;
 
 // Who a ticket goes to from the initiator, the default first. An admin escalates to the Tech team;
 // otherwise admin recipients are on the team the ticket's category names.
@@ -1096,11 +1149,11 @@ async function routeRecipients(
     ESCALATION_RECIPIENT_FROM_INITIATOR[initiatorRole](category),
     ...(EXTRA_RECIPIENT_ROLES_FROM_INITIATOR[initiatorRole] ?? []),
   ];
-  const recipientIdsByRole = await Promise.all(
+  const recipientsByRole = await Promise.all(
     recipientRoles.map((role) => list(role, recipientTeam)),
   );
   const routed = recipientRoles.flatMap((role, i) =>
-    (recipientIdsByRole[i] ?? []).map((userId) => ({ userId, role })),
+    (recipientsByRole[i] ?? []).map((member) => ({ ...member, role })),
   );
   // Someone with several memberships is offered once, in the first role that reaches them.
   return routed.filter(
@@ -1120,30 +1173,7 @@ async function assertRecipient(
   const recipients = await routeRecipients(initiator, initiatorRole, category, escalating, q);
   const recipient = recipients.find((r) => r.userId === recipientId);
   if (!recipient) throw new ActionError("Choose someone who can take this ticket");
-  return recipient.role;
-}
-
-// The membership a ticket reached its recipient through, so their notification opens in that role.
-async function membershipIdOf(
-  tx: Transaction,
-  userId: string,
-  implementerId: string,
-  role: ImplementerRole,
-) {
-  const [member] = await tx
-    .select({ id: implementerMember.id })
-    .from(implementerMember)
-    .where(
-      and(
-        eq(implementerMember.userId, userId),
-        eq(implementerMember.implementerId, implementerId),
-        eq(implementerMember.role, role),
-      ),
-    )
-    // Of two memberships in one role, the one the user last used, as the session picks it.
-    .orderBy(sql`${implementerMember.updatedAt} desc nulls last`, desc(implementerMember.id))
-    .limit(1);
-  return member?.id ?? null;
+  return recipient;
 }
 
 // Tickets climb to the Tech team, so its admins have no one above them to escalate to.

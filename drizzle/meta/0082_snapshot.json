@@ -1,5 +1,5 @@
 {
-  "id": "d81089f3-6f74-4431-8f4c-e3209d859b82",
+  "id": "8a6292f7-c1ca-4c01-baf7-45ba23fd1436",
   "prevId": "e6e43fdd-e921-4c54-b0ae-e67bdda6bc30",
   "version": "7",
   "dialect": "postgresql",
@@ -13459,6 +13459,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "created_by_membership_id": {
+          "name": "created_by_membership_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "holder_membership_id": {
+          "name": "holder_membership_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "subject": {
           "name": "subject",
           "type": "varchar(100)",
@@ -13587,6 +13599,36 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "tickets_created_by_membership_id_idx": {
+          "name": "tickets_created_by_membership_id_idx",
+          "columns": [
+            {
+              "expression": "created_by_membership_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tickets_holder_membership_id_idx": {
+          "name": "tickets_holder_membership_id_idx",
+          "columns": [
+            {
+              "expression": "holder_membership_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -13606,6 +13648,24 @@
           "columnsFrom": ["holder_id"],
           "columnsTo": ["id"],
           "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "tickets_created_by_membership_id_fkey": {
+          "name": "tickets_created_by_membership_id_fkey",
+          "tableFrom": "tickets",
+          "tableTo": "implementer_members",
+          "columnsFrom": ["created_by_membership_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "tickets_holder_membership_id_fkey": {
+          "name": "tickets_holder_membership_id_fkey",
+          "tableFrom": "tickets",
+          "tableTo": "implementer_members",
+          "columnsFrom": ["holder_membership_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
           "onUpdate": "cascade"
         }
       },

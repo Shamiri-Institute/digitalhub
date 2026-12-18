@@ -50,7 +50,9 @@ async function commentableTicket(tx: Transaction | typeof db, userId: string, ti
     .select({
       status: tickets.status,
       createdById: tickets.createdById,
+      createdByMembershipId: tickets.createdByMembershipId,
       holderId: tickets.holderId,
+      holderMembershipId: tickets.holderMembershipId,
     })
     .from(tickets)
     .where(and(eq(tickets.id, ticketId), canViewTicket(userId)))
@@ -157,7 +159,10 @@ export async function addTicketComment(
       subjectId: ticketId,
       event: "COMMENTED",
       actorId: userId,
-      recipients: [{ userId: ticket.createdById }, { userId: ticket.holderId }],
+      recipients: [
+        { userId: ticket.createdById, membershipId: ticket.createdByMembershipId },
+        { userId: ticket.holderId, membershipId: ticket.holderMembershipId },
+      ],
     });
   });
 }
