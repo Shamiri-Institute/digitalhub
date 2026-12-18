@@ -140,7 +140,10 @@ function sessionRowOf(page: Page, schoolName: string) {
 
 /** Clicks the button that runs a server action and waits for its answer. */
 async function submitAction(page: Page, button: Locator) {
-  const answered = page.waitForResponse((response) => response.request().method() === "POST");
+  // The notification bell's unread count is a server action too, posted with no arguments.
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.request().postData() !== "[]",
+  );
   await button.click();
   await answered;
 }
