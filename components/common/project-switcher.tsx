@@ -16,6 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
 import { toast, toastOnError } from "#/components/ui/use-toast";
 import { setActiveProject } from "#/lib/actions/project";
+import { confirmLeave } from "#/lib/hooks/use-leave-guard";
 import type { SessionUser } from "#/lib/auth/session-user";
 import { cn } from "#/lib/utils";
 
@@ -41,6 +42,10 @@ export function ProjectSwitcher({
 
   const handleProjectChange = toastOnError(async (project: AdminProject) => {
     if (activeProjectId === project.id) return;
+    // The page refreshes in place, so leave() is never called and the guards stay armed. The work
+    // is lost all the same: in the new project the builder's survey is not found, and an upload's
+    // hub can't finish it.
+    if (!confirmLeave()) return;
     setLoading(true);
     try {
       const result = await setActiveProject(project.id);

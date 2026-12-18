@@ -15,6 +15,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
 import { setActiveMembership } from "#/lib/actions/active-membership";
 import type { JWTMembership, SessionUser } from "#/lib/auth/session-user";
+import { confirmLeave } from "#/lib/hooks/use-leave-guard";
 import { cn } from "#/lib/utils";
 
 export function MembershipSwitcher({
@@ -38,10 +39,13 @@ export function MembershipSwitcher({
 
   const handleMembershipChange = async (membership: JWTMembership) => {
     if (activeMembership?.id === membership.id) return;
+    const leave = confirmLeave();
+    if (!leave) return;
 
     setLoading(true);
     try {
       await setActiveMembership(membership.id);
+      leave();
       window.location.assign("/");
     } catch (error) {
       console.error("Failed to switch membership:", error);

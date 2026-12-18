@@ -9,10 +9,33 @@ const LEAVE_MESSAGE = "You have unsaved changes. Leave without saving?";
 type NavigateEvent = Event & { navigationType: string; cancelable: boolean };
 type NavigationApi = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
+type Guard = { ask: () => boolean; leave: () => void };
+
+const activeGuards = new Set<Guard>();
+
+/**
+ * Asks before an action that leaves the page's work behind without following a link, such as
+ * switching project or signing out. Null when the user would rather stay. Otherwise a function to
+ * call just before the page unloads, so it unloads without asking again; an action that fails, or
+ * keeps the page, leaves every guard armed by not calling it.
+ */
+export function confirmLeave(): (() => void) | null {
+  const guards = [...activeGuards];
+  if (!guards.every((guard) => guard.ask())) {
+    return null;
+  }
+  return () => {
+    for (const guard of guards) {
+      guard.leave();
+    }
+  };
+}
+
 /**
  * Asks before leaving while there are unsaved changes: on reload or closing the tab, on a click of
- * any link in the app (the sidebar's included), and on the browser's Back and Forward. Returns a
- * function to call just before leaving on purpose, such as a reload the page offers.
+ * any link in the app (the sidebar's included), on the browser's Back and Forward, and wherever
+ * `confirmLeave` is called. Returns a function to call just before leaving on purpose, such as a
+ * reload the page offers.
  */
 export function useLeaveGuard(unsaved: boolean, message = LEAVE_MESSAGE) {
   const leaving = useRef(false);
@@ -22,7 +45,7 @@ export function useLeaveGuard(unsaved: boolean, message = LEAVE_MESSAGE) {
     if (!unsaved) {
       return;
     }
-    const confirmLeave = () => leaving.current || window.confirm(message);
+    const askToLeave = () => leaving.current || window.confirm(message);
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!leaving.current) {
@@ -49,7 +72,7 @@ export function useLeaveGuard(unsaved: boolean, message = LEAVE_MESSAGE) {
       const here = window.location;
       if (url.origin !== here.origin) return;
       if (url.pathname === here.pathname && url.search === here.search) return;
-      if (!confirmLeave()) {
+      if (!askToLeave()) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -57,16 +80,24 @@ export function useLeaveGuard(unsaved: boolean, message = LEAVE_MESSAGE) {
     // Back and Forward within the app don't unload the page; the router handles them.
     const onNavigate = (event: Event) => {
       const navigate = event as NavigateEvent;
-      if (navigate.navigationType === "traverse" && navigate.cancelable && !confirmLeave()) {
+      if (navigate.navigationType === "traverse" && navigate.cancelable && !askToLeave()) {
         event.preventDefault();
       }
     };
     const navigation = (window as Window & { navigation?: NavigationApi }).navigation;
 
+    const guard: Guard = {
+      ask: askToLeave,
+      leave: () => {
+        leaving.current = true;
+      },
+    };
+    activeGuards.add(guard);
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onClick, true);
     navigation?.addEventListener("navigate", onNavigate);
     return () => {
+      activeGuards.delete(guard);
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
       navigation?.removeEventListener("navigate", onNavigate);

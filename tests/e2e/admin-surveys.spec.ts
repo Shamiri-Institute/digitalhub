@@ -385,6 +385,74 @@ test("R-SURV-KEYS: a draft keeps the keys of its published version; new question
   await expect(page.getByLabel("Key")).toBeEnabled();
 });
 
+test("R-SURV-KEYS: a new question given a published key keeps its codes editable, and they are checked", async ({
+  page,
+  context,
+}) => {
+  const { userId, scope } = await signInAsResearchAdmin(context);
+  const published = await createPublishedSurvey(scope, userId);
+  const [notes] = TWO_QUESTIONS.pages.flatMap((p) => p.items).filter((i) => i.id === "notes");
+  required(notes, "the notes question");
+  await db.insert(surveyVersion).values({
+    surveyId: published.id,
+    versionNumber: 2,
+    createdBy: userId,
+    form: { format: 1, pages: [{ items: [notes] }] },
+  });
+  await page.goto(getUrl(`/admin/surveys/${published.id}/versions/2`));
+
+  await addItem(page, 1, "Single choice", "How are you feeling?");
+  await page.getByLabel("Key").fill("mood");
+  await expect(page.getByLabel("Key")).toBeEnabled();
+  await expect(page.getByLabel("Option 1 code")).toBeEnabled();
+  await page.getByLabel("Option 1 code").fill("9");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText("v1 published 1 here; published options keep their code and place"),
+  ).toBeVisible();
+
+  await page.getByLabel("Option 1 code").fill("1");
+  for (const position of [3, 4, 5]) {
+    await page.getByRole("button", { name: "Add option" }).click();
+    await page.getByLabel(`Option ${position} label`).fill(String(position));
+  }
+  await save(page);
+
+  await page.reload();
+  await page.getByRole("button", { name: /How are you feeling/ }).click();
+  await expect(page.getByLabel("Key")).toHaveValue("mood");
+  for (const position of [1, 2, 3, 4, 5]) {
+    await expect(page.getByLabel(`Option ${position} code`)).toHaveValue(String(position));
+  }
+});
+
+test("a problem with the form as a whole shows on the page and counts as one to fix", async ({
+  page,
+  context,
+}) => {
+  const { userId, scope } = await signInAsResearchAdmin(context);
+  const draft = await createDraftSurvey(scope, userId, {
+    format: 1,
+    pages: [
+      {
+        items: [
+          { id: "intro", kind: "heading", text: "About you" },
+          { id: "intro", kind: "paragraph", text: "Tell us more." },
+        ],
+      },
+    ],
+  });
+  await page.goto(getUrl(`/admin/surveys/${draft.id}/versions/1`));
+
+  await page.getByRole("button", { name: "Add page" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Two items share the id intro" }),
+  ).toBeVisible();
+  await expect(page.getByText("1 to fix")).toBeVisible();
+});
+
 test("R-SURV-SAVE: saving from a stale tab is refused, and each save is audited once", async ({
   page,
   context,
@@ -582,7 +650,7 @@ test("R-SURV-READONLY: a published version opens read-only", async ({ page, cont
   await page.getByRole("button", { name: /How do you feel today/ }).click();
   await expect(page.getByLabel("Prompt")).toBeDisabled();
   await expect(page.getByLabel("Key")).toBeDisabled();
-  await expect(page.getByText(/to print them bold/)).toHaveCount(0);
+  await expect(page.getByText(/to print words bold/)).toHaveCount(0);
   for (const name of ["Save", "Add page", "Add item to page 1", "Delete", "Move up"]) {
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
@@ -628,6 +696,44 @@ test("a save whose reply was lost is not taken for a change made elsewhere", asy
   await page.getByLabel("Prompt").fill("Anything else to tell us?");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Sorry, could not save the draft.").first()).toBeVisible();
+
+  await page.getByLabel("Prompt").fill("Any other comments?");
+  await save(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Any other comments/ })).toBeVisible();
+});
+
+test("saves whose replies were lost in a row, stored or not, are not taken for a change made elsewhere", async ({
+  page,
+  context,
+}) => {
+  const { userId, scope } = await signInAsResearchAdmin(context);
+  const draft = await createDraftSurvey(scope, userId, TWO_QUESTIONS);
+  const url = getUrl(`/admin/surveys/${draft.id}/versions/1`);
+  await page.goto(url);
+
+  // Two saves are stored but their replies never arrive; the third never reaches the server.
+  const lostSaves = ["stored", "stored", "unsent"];
+  await page.route(url, async (route) => {
+    const lost = route.request().method() === "POST" ? lostSaves.shift() : undefined;
+    if (!lost) {
+      await route.fallback();
+      return;
+    }
+    if (lost === "stored") {
+      await route.fetch();
+    }
+    await route.abort();
+  });
+  await page.getByRole("button", { name: /Anything else/ }).click();
+  for (const prompt of ["First try?", "Second try?", "Third try?"]) {
+    await page.getByLabel("Prompt").fill(prompt);
+    const failed = page.waitForEvent("requestfailed", (request) => request.method() === "POST");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await failed;
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  }
 
   await page.getByLabel("Prompt").fill("Any other comments?");
   await save(page);
@@ -801,6 +907,78 @@ test("R-SURV-SCOPE: the survey list follows the admin's active project", async (
   await expect(await searchRows(page, inDefaultProject.title)).toHaveCount(0);
   const response = await page.goto(getUrl(`/admin/surveys/${inDefaultProject.id}`));
   expect(response?.status()).toBe(404);
+});
+
+test("switching project with unsaved changes in the builder asks first", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const other = await createResearchProject(undo);
+  const [defaultProject, otherProject] = await Promise.all([
+    db.query.project.findFirst({ where: (p, { eq }) => eq(p.isDefault, true) }),
+    db.query.project.findFirst({ where: (p, { eq }) => eq(p.id, other.projectId) }),
+  ]);
+  required(defaultProject, "the default project");
+  required(otherProject, "the new project");
+  const draft = await createDraftSurvey(
+    { implementerId: other.implementerId, projectId: other.projectId },
+    other.researchAdminId,
+    TWO_QUESTIONS,
+  );
+  undo(() => db.delete(survey).where(eq(survey.id, draft.id)));
+  await signInWithEmail(context, other.copyEmail);
+  await page.goto(getUrl(`/admin/surveys/${draft.id}/versions/1`));
+  await page.getByRole("button", { name: /Anything else/ }).click();
+  await page.getByLabel("Prompt").fill("Any other comments?");
+
+  let prompt = "";
+  page.once("dialog", (dialog) => {
+    prompt = dialog.message();
+    void dialog.dismiss();
+  });
+  const header = (role: "button" | "option", name: string) =>
+    page.getByRole(role).filter({ hasText: name, visible: true }).first();
+  await header("button", otherProject.name).click();
+  await header("option", defaultProject.name).click();
+
+  expect(prompt).toContain("unsaved changes");
+  await expect(header("button", otherProject.name)).toBeVisible();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await expect(page.getByLabel("Prompt")).toHaveValue("Any other comments?");
+});
+
+test("signing out with unsaved changes in the builder asks once, and keeps the session if declined", async ({
+  page,
+  context,
+}) => {
+  const { userId, scope } = await signInAsResearchAdmin(context);
+  const draft = await createDraftSurvey(scope, userId, TWO_QUESTIONS);
+  await page.goto(getUrl(`/admin/surveys/${draft.id}/versions/1`));
+  await page.getByRole("button", { name: /Anything else/ }).click();
+  await page.getByLabel("Prompt").fill("Any other comments?");
+
+  const dialogTypes: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogTypes.push(dialog.type());
+    void (dialogTypes.length === 1 ? dialog.dismiss() : dialog.accept());
+  });
+  const admin = await db.query.user.findFirst({ where: (u, { eq }) => eq(u.id, userId) });
+  const adminName = admin?.name;
+  required(adminName, "the Research admin's name");
+  const signOut = async () => {
+    await page.getByRole("button", { name: adminName, exact: true }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+  };
+
+  await signOut();
+  await expect.poll(() => dialogTypes).toEqual(["confirm"]);
+  await save(page);
+
+  await page.getByLabel("Prompt").fill("Anything more?");
+  await signOut();
+  await expect(page).toHaveURL(new RegExp(`^${getUrl("/login")}`));
+  expect(dialogTypes).toEqual(["confirm", "confirm"]);
 });
 
 test("R-SURV-PRINTABLE: only published versions print, for active schools and students", async ({

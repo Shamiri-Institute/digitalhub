@@ -3,10 +3,13 @@
 // browser. Ids for new items are made by the caller (`newItemId`), which keeps the reducer pure.
 
 import { objectId } from "#/lib/crypto";
+import { checkForm, type FormIssue, type LockedQuestion } from "#/lib/survey/check-form";
 import {
   type ItemKind,
   isQuestion,
   KEY_MAX_LENGTH,
+  MAX_SAVE_BYTES,
+  MAX_UNCONFIRMED_FORMS,
   type SurveyForm,
   type SurveyItem,
   type SurveyPage,
@@ -25,13 +28,16 @@ type BuilderState = {
   keyFollowsPrompt: ReadonlySet<string>;
   /** Off until the first Save, so a question being typed isn't marked wrong. */
   showIssues: boolean;
+  /** The issues of the last save the server refused, and the form it checked. */
+  refused: { form: SurveyForm; issues: FormIssue[] } | null;
   /** Keys that published versions used. A suggested key never takes one. */
   publishedKeys: ReadonlySet<string>;
   /**
-   * A form sent to be saved whose reply never came. If it was stored, the next save recognises
-   * the draft's newer revision as this tab's own rather than as a change made elsewhere.
+   * Forms sent to be saved whose replies never came, since the last confirmed save. Any of them
+   * may be stored, so the next save recognises a draft holding one as this tab's own rather than
+   * as a change made elsewhere.
    */
-  unconfirmed: SurveyForm | null;
+  unconfirmed: SurveyForm[];
 };
 
 export type BuilderAction =
@@ -51,6 +57,11 @@ export type BuilderAction =
   | { type: "select"; selection: Selection }
   /** A blocked Save: show every issue and select the first item with one. */
   | { type: "showIssues"; itemId?: string }
+  /**
+   * A save the server refused as invalid: show its issues and select the first item with one that
+   * still applies. `form` is the form that was sent, which the editor may have changed since.
+   */
+  | { type: "refused"; issues: FormIssue[]; form: SurveyForm }
   /** `form` is the form that was sent, so changes made while it was saving stay unsaved. */
   | { type: "saved"; revision: number; form: SurveyForm }
   /** A save whose reply was lost: it may or may not have been stored. */
@@ -75,8 +86,9 @@ export function initBuilder({
     selection: form.pages.length > 0 ? { page: pageIndexFromPageNumber(pageNumber, form) } : null,
     keyFollowsPrompt: new Set<string>(),
     showIssues: false,
+    refused: null,
     publishedKeys: new Set(publishedKeys),
-    unconfirmed: null,
+    unconfirmed: [],
   };
 }
 
@@ -174,11 +186,119 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
         showIssues: true,
         selection: action.itemId ? { item: action.itemId } : state.selection,
       };
+    case "refused": {
+      const refused = { form: action.form, issues: action.issues };
+      const itemId = refusedIssuesStillShown(refused, state.form).find(
+        (issue) => issue.itemId,
+      )?.itemId;
+      return {
+        ...state,
+        showIssues: true,
+        refused,
+        selection: itemId ? { item: itemId } : state.selection,
+      };
+    }
     case "saved":
-      return { ...state, savedForm: action.form, revision: action.revision, unconfirmed: null };
+      return {
+        ...state,
+        savedForm: action.form,
+        revision: action.revision,
+        unconfirmed: [],
+        refused: null,
+      };
     case "saveUnconfirmed":
-      return { ...state, unconfirmed: action.form };
+      return { ...state, unconfirmed: rememberUnconfirmed(state.unconfirmed, action.form) };
   }
+}
+
+function rememberUnconfirmed(unconfirmed: SurveyForm[], sent: SurveyForm) {
+  const sentJson = JSON.stringify(sent);
+  return keepThatFit(
+    [...unconfirmed.filter((form) => JSON.stringify(form) !== sentJson), sent],
+    Number.POSITIVE_INFINITY,
+  );
+}
+
+/** The lost saves to send beside `form`, so the request stays under the server action limit. */
+export function unconfirmedToSend(unconfirmed: SurveyForm[], form: SurveyForm) {
+  return keepThatFit(unconfirmed, MAX_SAVE_BYTES - jsonBytes(form));
+}
+
+/**
+ * At most MAX_UNCONFIRMED_FORMS of `forms`, oldest first, within `budget` bytes. When the
+ * connection drops, the save sent first is the one most likely to have reached the server, so it
+ * stays whatever else is dropped; the rest are the newest that still fit. A form too big to fit is
+ * skipped, not the end of the list, as any of the smaller ones may be the one stored.
+ */
+function keepThatFit(forms: SurveyForm[], budget: number) {
+  const [oldest, ...newer] = forms;
+  let keptCount = 0;
+  let keptBytes = 0;
+  const fits = (form: SurveyForm) => {
+    const bytes = jsonBytes(form);
+    if (keptBytes + bytes > budget) {
+      return false;
+    }
+    keptCount += 1;
+    keptBytes += bytes;
+    return true;
+  };
+  const keepsOldest = oldest !== undefined && fits(oldest);
+  const keptNewer: SurveyForm[] = [];
+  for (const form of newer.toReversed()) {
+    if (keptCount === MAX_UNCONFIRMED_FORMS) break;
+    if (fits(form)) {
+      keptNewer.unshift(form);
+    }
+  }
+  return keepsOldest ? [oldest, ...keptNewer] : keptNewer;
+}
+
+function jsonBytes(form: SurveyForm) {
+  return new TextEncoder().encode(JSON.stringify(form)).length;
+}
+
+export function shownIssues(state: BuilderState, locked: LockedQuestion[]) {
+  if (!state.showIssues) {
+    return [];
+  }
+  const issues = checkForm(state.form, locked).issues;
+  return state.refused
+    ? [...issues, ...refusedIssuesStillShown(state.refused, state.form)]
+    : issues;
+}
+
+/**
+ * A refused issue shows while what it is about is as it was sent: its item's kind and the value at
+ * its field, or for an issue on the form as a whole, the whole form. The editor's own check passed
+ * the sent form, so only the server can say when the issue is fixed, and an issue whose fix lies
+ * elsewhere, such as another question's key, shows until the next Save.
+ */
+function refusedIssuesStillShown(refused: NonNullable<BuilderState["refused"]>, form: SurveyForm) {
+  const formUnchanged = JSON.stringify(refused.form) === JSON.stringify(form);
+  return refused.issues.filter((issue) => {
+    if (!issue.itemId) {
+      return formUnchanged;
+    }
+    const sent = findItem(refused.form, issue.itemId);
+    const current = findItem(form, issue.itemId);
+    return (
+      sent !== undefined &&
+      current?.kind === sent.kind &&
+      JSON.stringify(valueAt(current, issue.field)) === JSON.stringify(valueAt(sent, issue.field))
+    );
+  });
+}
+
+/** The value at a dotted path such as `options.2.code`, as a FormIssue's field names it. */
+function valueAt(item: SurveyItem, path: string) {
+  return path
+    .split(".")
+    .reduce<unknown>(
+      (value, key) =>
+        typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined,
+      item,
+    );
 }
 
 /** Whether the form differs from the one last saved. Forms are small, so a JSON compare is fine. */
@@ -205,7 +325,7 @@ export function currentPage(form: SurveyForm, selection: Selection) {
 }
 
 /** Falls back to the first page when `pageNumber` names none of the form's pages. */
-function pageIndexFromPageNumber(pageNumber: string | null | undefined, form: SurveyForm) {
+export function pageIndexFromPageNumber(pageNumber: string | null | undefined, form: SurveyForm) {
   const pageIndex = pageNumber && /^\d+$/.test(pageNumber) ? Number(pageNumber) - 1 : -1;
   return pageIndex >= 0 && pageIndex < form.pages.length ? pageIndex : 0;
 }
