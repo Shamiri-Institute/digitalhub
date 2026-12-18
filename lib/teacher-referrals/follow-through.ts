@@ -61,9 +61,11 @@ export function teacherActions(status: Status): TeacherAction[] {
  * How a teacher reports an emergency for a student whose referral is open, keeping the one
  * referral. One waiting on the teacher is sent to the clinical team as an emergency, with its
  * answers updated. One the clinical team holds becomes an emergency with a note, and keeps its
- * stage. A closed referral has none: the teacher starts a new one.
+ * stage. One whose care is completed reopens with a note: it goes back to the clinical team as a
+ * new emergency, as any other emergency does. A closed referral has none: the teacher starts a new
+ * one.
  */
-export type Escalation = "SEND" | "FLAG";
+export type Escalation = "SEND" | "FLAG" | "REOPEN";
 
 const WAITING_ON_TEACHER: Status[] = [
   "BRIEF_SENT",
@@ -74,6 +76,7 @@ const WAITING_ON_TEACHER: Status[] = [
 
 export function escalation(status: Status): Escalation | null {
   if (status === "CLOSED") return null;
+  if (status === "CARE_COMPLETED") return "REOPEN";
   return WAITING_ON_TEACHER.includes(status) ? "SEND" : "FLAG";
 }
 
