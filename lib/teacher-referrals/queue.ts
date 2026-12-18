@@ -74,6 +74,8 @@ export type QueueFacts = {
   appointmentAt: Date | null;
   lastTeacherUpdateAt: Date | null;
   lastClinicalTeamAt: Date | null;
+  lastClinicalTeamStepAt: Date | null;
+  lastEmergencyReportAt: Date | null;
 };
 
 /** Most urgent first; within an urgency, the nearest deadline first. */
@@ -98,7 +100,19 @@ export const notYetSeen = (r: Pick<QueueFacts, "status" | "firstSeenAt">) =>
 export const isOverdue = (r: DeadlineFacts, now: Date) =>
   notYetSeen(r) && r.status !== "INFO_NEEDED" && r.dueAt !== null && r.dueAt < now;
 
-export const isOpenEmergency = (r: QueueFacts) => r.urgency === "EMERGENCY" && notYetSeen(r);
+/**
+ * The teacher reported an emergency on the referral, and the clinical team has taken no step the
+ * school can see since.
+ */
+export const emergencyUnanswered = (
+  r: Pick<QueueFacts, "lastEmergencyReportAt" | "lastClinicalTeamStepAt">,
+) =>
+  r.lastEmergencyReportAt !== null &&
+  (r.lastClinicalTeamStepAt === null || r.lastEmergencyReportAt > r.lastClinicalTeamStepAt);
+
+// A student already seen can have a new emergency: it stays open until the team acts on it.
+export const isOpenEmergency = (r: QueueFacts) =>
+  r.urgency === "EMERGENCY" && (notYetSeen(r) || (r.status !== "CLOSED" && emergencyUnanswered(r)));
 
 /**
  * The teacher replied, asked for a rebooking, raised a concern or asked Shamiri for support since
@@ -113,8 +127,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export function queueCounts(rows: QueueFacts[], now: Date) {
   return {
     new: rows.filter((r) => r.status === "SUBMITTED").length,
+    // The same emergencies as the banner, seen students with a new emergency included.
     emergencyOrUrgent: rows.filter(
-      (r) => (r.urgency === "EMERGENCY" || r.urgency === "URGENT") && notYetSeen(r),
+      (r) => isOpenEmergency(r) || (r.urgency === "URGENT" && notYetSeen(r)),
     ).length,
     overdue: rows.filter((r) => isOverdue(r, now)).length,
     // Across every tab: a concern on a completed referral must not wait unseen in its tab.

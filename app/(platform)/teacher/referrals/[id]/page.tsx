@@ -26,9 +26,10 @@ import {
   type TeacherReferralStatus,
 } from "#/db/enums";
 import { formatCalendarDate, formatDateTimeIn } from "#/lib/date-utils";
+import { escalation } from "#/lib/teacher-referrals/follow-through";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
-import { isOverdue, notYetSeen } from "#/lib/teacher-referrals/queue";
+import { emergencyUnanswered, isOverdue, notYetSeen } from "#/lib/teacher-referrals/queue";
 import {
   followUpDue,
   progressStep,
@@ -153,8 +154,12 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   if (!detail) notFound();
   const { referral: r, student, facility } = detail;
   // The emergency steps stay up until a clinician has seen the student, whether or not the
-  // referral has reached the clinical team yet (a clinical lead's emergency brief has not).
-  const emergency = r.urgency === "EMERGENCY" && r.firstSeenAt === null && r.status !== "CLOSED";
+  // referral has reached the clinical team yet (a clinical lead's emergency brief has not). An
+  // emergency reported after that stays up until the clinical team acts on it.
+  const emergency =
+    r.urgency === "EMERGENCY" &&
+    r.status !== "CLOSED" &&
+    (r.firstSeenAt === null || emergencyUnanswered(r));
   const facilities = emergency && school.hubId ? await hubFacilities(school.hubId) : [];
   const at = (date: Date) => (timeZone ? formatDateTimeIn(date, timeZone) : null);
   // A referral closed before a visit stopped part way: its closing note says why.
@@ -285,6 +290,7 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
           }}
           followUpDue={followUpDue(r, new Date())}
           slipHref={r.status === "SELF_NAVIGATING" ? `/teacher/referrals/${r.id}/slip` : null}
+          emergencyHref={escalation(r.status) ? `/teacher/referrals/${r.id}/escalate` : null}
         />
       </section>
 

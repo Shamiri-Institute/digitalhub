@@ -189,6 +189,7 @@ export async function seedReferral(
     .returning({
       id: teacherReferral.id,
       reference: teacherReferral.reference,
+      submittedAt: teacherReferral.submittedAt,
       dueAt: teacherReferral.dueAt,
     });
   required(row, "the referral");

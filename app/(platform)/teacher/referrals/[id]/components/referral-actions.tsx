@@ -556,15 +556,17 @@ export function TeacherReferralActions({
   referral,
   followUpDue,
   slipHref,
+  emergencyHref,
 }: {
   referral: Referral;
   followUpDue: boolean;
   slipHref: string | null;
+  emergencyHref: string | null;
 }) {
   const [open, setOpen] = useState<TeacherAction | null>(null);
   const close = () => setOpen(null);
   const actions = teacherActions(referral.status);
-  if (actions.length === 0 && !slipHref) return null;
+  if (actions.length === 0 && !slipHref && !emergencyHref) return null;
   const [first] = actions;
   // The next step stands out, unless it is a follow-up that is not due yet.
   const primary = first !== "support" && (first !== "followUp" || followUpDue) ? first : null;
@@ -587,6 +589,17 @@ export function TeacherReferralActions({
       {slipHref && (
         <Link href={slipHref} className={buttonVariants({ variant: "outline" })}>
           Print the slip
+        </Link>
+      )}
+      {emergencyHref && (
+        <Link
+          href={emergencyHref}
+          className={buttonVariants({
+            variant: "outline",
+            className: "border-red-border text-shamiri-light-red hover:text-shamiri-light-red",
+          })}
+        >
+          Report an emergency
         </Link>
       )}
       {actions.includes("support") && (

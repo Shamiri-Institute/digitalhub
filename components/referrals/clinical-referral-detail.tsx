@@ -23,8 +23,8 @@ import {
 } from "#/db/enums";
 import { formatCalendarDate, formatDateIn, formatDateTimeIn } from "#/lib/date-utils";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
-import { isOverdue } from "#/lib/teacher-referrals/queue";
-import { describeEvent } from "#/lib/teacher-referrals/timeline";
+import { emergencyUnanswered, isOverdue } from "#/lib/teacher-referrals/queue";
+import { describeEvent, payloadText } from "#/lib/teacher-referrals/timeline";
 import type { ReferralDetail } from "#/lib/teacher-referrals/clinical-queries";
 
 /**
@@ -50,6 +50,19 @@ export function ClinicalReferralDetail({
   const overdue = isOverdue(r, new Date());
   const notes = detail.timeline.filter((e) => e.type === "NOTE_ADDED");
   const timeline = detail.timeline.filter((e) => e.type !== "NOTE_ADDED");
+  // The teacher's latest emergency report, open until the team acts after it.
+  const report = detail.timeline.find((e) => payloadText(e.payload, "escalatedFrom") !== null);
+  const openReport =
+    report &&
+    r.status !== "CLOSED" &&
+    emergencyUnanswered({
+      lastEmergencyReportAt: report.occurredAt,
+      lastClinicalTeamStepAt:
+        detail.timeline.find((e) => e.actorRole === "CLINICAL_TEAM" && e.audience === "ALL")
+          ?.occurredAt ?? null,
+    })
+      ? report
+      : null;
   const hubFacilities = facilities.filter((f) => f.hubId === detail.hub.id);
   const formatIso = (iso: string) => at(new Date(iso)) ?? "";
   const coordination: Detail[] = [
@@ -125,6 +138,16 @@ export function ClinicalReferralDetail({
       </header>
 
       <div className="flex flex-col gap-3">
+        {openReport && (
+          <Alert variant="destructive" className="font-normal">
+            <span className="font-semibold">The school reported an emergency</span>
+            {timeZone && ` on ${at(openReport.occurredAt)}`}
+            {payloadText(openReport.payload, "concern")
+              ? `: ${payloadText(openReport.payload, "concern")}`
+              : "."}{" "}
+            Phone the school now.
+          </Alert>
+        )}
         {r.dueAt && !r.firstSeenAt && r.status !== "CLOSED" && (
           <Alert variant={overdue ? "destructive" : "primary"} className="font-normal">
             <span className="font-semibold">{REFERRAL_URGENCY_LABELS[r.urgency]}:</span>{" "}

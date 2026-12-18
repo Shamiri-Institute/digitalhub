@@ -120,3 +120,8 @@ export type Rebook = z.infer<typeof RebookSchema>;
 export type LogFollowUp = z.infer<typeof LogFollowUpSchema>;
 export type CloseReferral = z.infer<typeof CloseReferralSchema>;
 export type RequestSupport = z.infer<typeof RequestSupportSchema>;
+
+export const EscalateNoteSchema = z.object({
+  note: text("Say what is happening now."),
+});
+export type EscalateNote = z.infer<typeof EscalateNoteSchema>;

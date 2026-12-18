@@ -19,6 +19,7 @@ import { getActiveProjectId } from "#/lib/active-project-id";
 import { queueTrack, seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { payloadText, referralTimeline, supportReason } from "#/lib/teacher-referrals/timeline";
+import { lastClinicalTeamAt, lastClinicalTeamStepAt, lastEmergencyReportAt } from "./activity";
 
 /**
  * Who reads referrals here. The clinical team works the referrals of its implementer's hubs in the
@@ -75,12 +76,12 @@ export async function fetchReferralQueue(viewer: ClinicalViewer) {
       lastTeacherUpdateAt: sql<Date | null>`(
         SELECT max(${e.occurredAt}) FROM ${e}
         WHERE ${e.referralId} = ${teacherReferral.id} AND ${e.actorRole} = 'TEACHER'
-          AND ${e.type} IN (${TEACHER_UPDATES}))`.mapWith(teacherReferral.dueAt),
-      lastClinicalTeamAt: sql<Date | null>`(
-        SELECT max(${e.occurredAt}) FROM ${e}
-        WHERE ${e.referralId} = ${teacherReferral.id} AND ${e.actorRole} = 'CLINICAL_TEAM')`.mapWith(
+          AND (${e.type} IN (${TEACHER_UPDATES}) OR ${e.payload} ->> 'escalatedFrom' IS NOT NULL))`.mapWith(
         teacherReferral.dueAt,
       ),
+      lastClinicalTeamAt,
+      lastClinicalTeamStepAt,
+      lastEmergencyReportAt,
     })
     .from(teacherReferral)
     .innerJoin(school, eq(school.id, teacherReferral.schoolId))

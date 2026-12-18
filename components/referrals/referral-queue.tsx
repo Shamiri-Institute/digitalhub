@@ -14,6 +14,7 @@ import {
   byUrgencyThenDeadline,
   inTab,
   isOpenEmergency,
+  notYetSeen,
   isOverdue,
   QUEUE_TABS,
   type QueueTab,
@@ -86,7 +87,7 @@ export function ReferralQueue({
 
   const stats = [
     { label: "New", value: counts.new },
-    { label: "Emergency or urgent, not yet seen", value: counts.emergencyOrUrgent },
+    { label: "Open emergencies, or urgent not yet seen", value: counts.emergencyOrUrgent },
     { label: "Past the deadline", value: counts.overdue, alarm: true },
     { label: "Updated by the teacher", value: counts.teacherUpdates, alarm: true },
     { label: "Appointments in the next 7 days", value: counts.appointmentsThisWeek },
@@ -111,7 +112,10 @@ export function ReferralQueue({
                     {r.reference}
                   </Link>{" "}
                   from {r.schoolName}
-                  {r.dueAt && timeZone && `, due ${formatDateTimeIn(r.dueAt, timeZone)}`}
+                  {r.dueAt &&
+                    timeZone &&
+                    notYetSeen(r) &&
+                    `, due ${formatDateTimeIn(r.dueAt, timeZone)}`}
                 </li>
               ))}
             </ul>
