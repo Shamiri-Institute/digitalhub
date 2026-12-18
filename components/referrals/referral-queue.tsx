@@ -40,12 +40,14 @@ export function ReferralQueue({
   basePath,
   timeZone,
   extraTabs = [],
+  actions,
 }: {
   all: QueueReferral[];
   searchParams: QueueSearchParams;
   basePath: string;
   timeZone: string | null;
   extraTabs?: ExtraTab[];
+  actions?: React.ReactNode;
 }) {
   const extra = extraTabs.find((t) => t.key === searchParams.tab);
   const tab = queueTab(searchParams.tab);
@@ -96,7 +98,10 @@ export function ReferralQueue({
   return (
     <div className="flex h-full flex-col">
       <div className="container w-full grow space-y-5 pb-10">
-        <PageHeading title="Referrals" />
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <PageHeading title="Referrals" />
+          {actions}
+        </div>
         <Separator />
         {emergencies.length > 0 && (
           <Alert variant="destructive" className="flex flex-col gap-1">
