@@ -1,6 +1,6 @@
 import { cn } from "#/lib/utils";
 
-export type Stat = { label: string; value: number; alarm?: boolean };
+export type Stat = { label: string; value: number | string; alarm?: boolean };
 
 /** A row of counts. A count marked `alarm` turns red when it is above zero. */
 export function StatCards({ stats }: { stats: Stat[] }) {
@@ -12,7 +12,10 @@ export function StatCards({ stats }: { stats: Stat[] }) {
           <dd
             className={cn(
               "text-2xl font-semibold tabular-nums text-shamiri-black",
-              stat.alarm && stat.value > 0 && "text-shamiri-light-red",
+              stat.alarm &&
+                typeof stat.value === "number" &&
+                stat.value > 0 &&
+                "text-shamiri-light-red",
             )}
           >
             {stat.value}
