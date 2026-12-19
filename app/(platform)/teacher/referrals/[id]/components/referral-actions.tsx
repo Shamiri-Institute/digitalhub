@@ -143,7 +143,12 @@ function RadioField<T extends FieldValues>({
   );
 }
 
-function CheckField<T extends FieldValues>({ control, name, label }: FieldProps<T>) {
+function CheckField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  onChecked,
+}: FieldProps<T> & { onChecked?: (checked: boolean) => void }) {
   return (
     <FormField
       control={control}
@@ -154,7 +159,10 @@ function CheckField<T extends FieldValues>({ control, name, label }: FieldProps<
             <FormControl>
               <Checkbox
                 checked={field.value === true}
-                onCheckedChange={(checked) => field.onChange(checked === true)}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked === true);
+                  onChecked?.(checked === true);
+                }}
               />
             </FormControl>
             <FormLabel className="leading-5 font-normal">{label}</FormLabel>
@@ -287,6 +295,7 @@ function ConfirmBriefForm({ referral, onDone }: FormProps) {
       principalApproved: false,
       studentAssent: false,
       consentWitness: null,
+      abuseConcern: false,
       reportedToPrincipal: false,
       followUpDate: kenyaDate(addDays(new Date(), FOLLOW_UP_DAYS[referral.urgency])),
       escort: null,
@@ -295,12 +304,13 @@ function ConfirmBriefForm({ referral, onDone }: FormProps) {
       selfNavAgreed: false,
     },
   });
-  const [consent, selfNavigating] = useWatch({
+  const [consent, selfNavigating, abuseConcern] = useWatch({
     control: form.control,
-    name: ["parentConsent", "selfNavigating"],
+    name: ["parentConsent", "selfNavigating", "abuseConcern"],
   });
   const canGoAlone =
     referral.urgency !== "EMERGENCY" &&
+    !abuseConcern &&
     consent !== undefined &&
     consent !== "NOT_YET" &&
     consent !== "PARENT_MAY_HARM";
@@ -337,6 +347,7 @@ function ConfirmBriefForm({ referral, onDone }: FormProps) {
             if (value === "NOT_YET" || value === "PARENT_MAY_HARM") {
               form.setValue("selfNavigating", false);
             }
+            if (value === "PARENT_MAY_HARM") form.setValue("abuseConcern", true);
           }}
         />
         {consent === "PHONE_WITNESSED" && (
@@ -348,7 +359,16 @@ function ConfirmBriefForm({ referral, onDone }: FormProps) {
             placeholder="e.g. Deputy principal"
           />
         )}
-        {consent === "PARENT_MAY_HARM" && (
+        <CheckField
+          control={form.control}
+          name="abuseConcern"
+          label="This involves suspected or disclosed abuse (physical, sexual, emotional, neglect, early marriage, FGM)."
+          onChecked={(value) => {
+            if (value) form.setValue("selfNavigating", false);
+            else form.setValue("reportedToPrincipal", false);
+          }}
+        />
+        {abuseConcern && (
           <CheckField
             control={form.control}
             name="reportedToPrincipal"

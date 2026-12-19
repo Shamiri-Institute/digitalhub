@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { ReferralBriefSchema } from "#/lib/actions/clinical-lead/referral-brief-schemas";
 import { type ConfirmBriefInput, ConfirmBriefSchema } from "#/lib/actions/teacher/referral-schemas";
-import { briefBlocker, referralTag } from "#/lib/teacher-referrals/brief";
+import { briefBlocker, confirmBlocker, referralTag } from "#/lib/teacher-referrals/brief";
 import { initialStatus, kenyaDate } from "#/lib/teacher-referrals/form";
 import { describeEvent } from "#/lib/teacher-referrals/timeline";
 
@@ -12,6 +13,7 @@ const confirmed: ConfirmBriefInput = {
   studentAssent: true,
   parentConsent: "WRITTEN",
   consentWitness: null,
+  abuseConcern: false,
   reportedToPrincipal: false,
   shaStatus: "REGISTERED",
   followUpDate: kenyaDate(new Date()),
@@ -29,7 +31,7 @@ function issues(values: Partial<ConfirmBriefInput>) {
 /** The status the referral moves to, as the teacher's action works it out. */
 function statusAfter(values: Partial<ConfirmBriefInput>) {
   const parsed = ConfirmBriefSchema.parse({ ...confirmed, ...values });
-  return initialStatus({ ...parsed, abuseConcern: parsed.parentConsent === "PARENT_MAY_HARM" });
+  return initialStatus(parsed);
 }
 
 describe("confirming a clinical lead's brief", () => {
@@ -71,10 +73,24 @@ describe("confirming a clinical lead's brief", () => {
     ]);
   });
 
-  it("asks that the principal is told when the parent may be the cause of harm", () => {
-    expect(issues({ parentConsent: "PARENT_MAY_HARM" })).toEqual([
+  it("asks that the principal is told of abuse, and treats a parent who may harm as abuse", () => {
+    expect(issues({ abuseConcern: true })).toEqual([
       "reportedToPrincipal: Tell the principal or the Children's Officer today, then tick this.",
     ]);
+    expect(issues({ parentConsent: "PARENT_MAY_HARM", reportedToPrincipal: true })).toEqual([
+      "abuseConcern: Tick the child protection box when the parent may be the cause of harm.",
+    ]);
+  });
+
+  it("sends abuse to the clinical team without the parent's consent, as the teacher's form does", () => {
+    expect(
+      statusAfter({
+        abuseConcern: true,
+        reportedToPrincipal: true,
+        parentConsent: "NOT_YET",
+        studentAssent: false,
+      }),
+    ).toBe("SUBMITTED");
   });
 
   it("does not leave an emergency, a child protection case or missing consent to the student", () => {
@@ -82,9 +98,7 @@ describe("confirming a clinical lead's brief", () => {
     expect(issues({ ...alone, urgency: "EMERGENCY" })).toEqual([
       "selfNavigating: An emergency cannot be left to the student. Send it to the clinical team.",
     ]);
-    expect(
-      issues({ ...alone, parentConsent: "PARENT_MAY_HARM", reportedToPrincipal: true }),
-    ).toEqual([
+    expect(issues({ ...alone, abuseConcern: true, reportedToPrincipal: true })).toEqual([
       "selfNavigating: A child protection case cannot be left to the student. Send it to the clinical team.",
     ]);
     expect(issues({ ...alone, parentConsent: "NOT_YET" })).toEqual([
@@ -99,6 +113,41 @@ describe("confirming a clinical lead's brief", () => {
     expect(issues({ followUpDate: "2020-01-01" })).toEqual([
       "followUpDate: Choose a follow-up date from today on.",
     ]);
+  });
+});
+
+describe("a clinical lead's brief", () => {
+  const brief = {
+    caseId: "case_1",
+    service: "COUNSELLING",
+    guardianContact: null,
+    parentScript: "Shamiri suggests a check at the clinic.",
+    studentScript: "You are not in trouble.",
+    warningSigns: "Withdrawal.",
+    doNotDisclose: null,
+    practicalNotes: null,
+    clinicalNote: null,
+  };
+
+  it("is never an emergency: the lead acts on one directly", () => {
+    expect(ReferralBriefSchema.safeParse({ ...brief, urgency: "URGENT" }).success).toBe(true);
+    expect(ReferralBriefSchema.safeParse({ ...brief, urgency: "EMERGENCY" }).success).toBe(false);
+  });
+});
+
+describe("a brief the teacher confirms", () => {
+  it("can no longer be confirmed once the case, the school or the student is gone", () => {
+    const ok = { caseTerminated: false, onRegister: true, schoolActive: true };
+    expect(confirmBlocker(ok)).toBeNull();
+    expect(confirmBlocker({ ...ok, caseTerminated: true })).toBe(
+      "Shamiri has closed this case, so the brief can no longer be confirmed. Close the referral.",
+    );
+    expect(confirmBlocker({ ...ok, schoolActive: false })).toBe(
+      "The school is no longer on the programme, so the brief can no longer be confirmed. Close the referral.",
+    );
+    expect(confirmBlocker({ ...ok, onRegister: false })).toBe(
+      "This student is no longer on the school's register, so the brief can no longer be confirmed. Close the referral.",
+    );
   });
 });
 

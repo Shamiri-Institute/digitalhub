@@ -137,6 +137,9 @@ test("a clinical lead escalates a case to the school's teacher with a handoff br
   await panel.getByRole("button", { name: "Escalate to school teacher" }).click();
   const form = page.getByRole("dialog", { name: "Escalate to school teacher" });
   await form.getByLabel("Psychiatry review").check();
+  // An emergency is acted on at once, not handed to the teacher to confirm.
+  await expect(form.getByLabel(/^Emergency/)).toHaveCount(0);
+  await expect(form).toContainText("An emergency cannot wait for a brief");
   await form.getByLabel("Urgent: seen within 72 hours").check();
   await form.getByLabel("Parent or guardian contact").fill("Mother, 0712 345 678");
   await form.getByLabel("What to tell the parent").fill("Shamiri suggests a check at the clinic.");
@@ -437,4 +440,75 @@ test("the teacher closes a brief that cannot be confirmed, and the case can be e
   const panel = await openCase(page, lc.pseudonym);
   await expect(panel).toContainText("Referral closed");
   await expect(panel.getByRole("button", { name: "Escalate to school teacher" })).toBeEnabled();
+});
+
+test("abuse in a brief goes to the clinical team without the parent's consent", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lc = await leadCase(undo);
+  const brief = await seedBrief(lc);
+
+  await signIn(context, lc.setup.email);
+  await page.goto(getUrl(`/teacher/referrals/${brief.id}`));
+  const confirm = page.getByRole("button", { name: "Confirm the brief" });
+  await waitForHydration(confirm);
+  await confirm.click();
+  const dialog = page.getByRole("dialog", { name: "Confirm the brief" });
+  await dialog.getByLabel(/The principal has approved this referral/).check();
+  await dialog.getByLabel("Not yet, refused or unreachable").check();
+  await dialog.getByLabel("Unknown", { exact: true }).check();
+  await dialog.getByLabel(/suspected or disclosed abuse/).check();
+  await dialog.getByRole("button", { name: "Confirm the brief" }).click();
+  await expect(
+    dialog.getByText("Tell the principal or the Children's Officer today, then tick this."),
+  ).toBeVisible();
+  await dialog.getByLabel(/I have told the principal, or the Children's Officer/).check();
+  await dialog.getByRole("button", { name: "Confirm the brief" }).click();
+  await expect(toast(page, "Brief confirmed and sent to the clinical team")).toBeVisible();
+
+  const sent = await referralOf(lc.kase.id);
+  expect(sent).toMatchObject({
+    status: "SUBMITTED",
+    parentConsent: "NOT_YET",
+    abuseConcern: true,
+    reportedToPrincipal: true,
+    parentMayHarm: false,
+  });
+  expect(sent?.submittedAt).toBeInstanceOf(Date);
+});
+
+test("a brief whose case was terminated since it was sent can only be closed", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lc = await leadCase(undo);
+  const brief = await seedBrief(lc);
+
+  await signIn(context, lc.setup.email);
+  await page.goto(getUrl(`/teacher/referrals/${brief.id}`));
+  const confirm = page.getByRole("button", { name: "Confirm the brief" });
+  await waitForHydration(confirm);
+  await confirm.click();
+  const dialog = page.getByRole("dialog", { name: "Confirm the brief" });
+  await dialog.getByLabel(/The principal has approved this referral/).check();
+  await dialog.getByLabel(/I explained the referral to the student/).check();
+  await dialog.getByLabel("Written (consent form)").check();
+  await dialog.getByLabel("Registered", { exact: true }).check();
+  // The lead terminates the case while the teacher fills the form in.
+  await db
+    .update(clinicalScreeningInfo)
+    .set({ caseStatus: "Terminated" })
+    .where(eq(clinicalScreeningInfo.id, lc.kase.id));
+  await dialog.getByRole("button", { name: "Confirm the brief" }).click();
+  await expect(
+    toast(
+      page,
+      "Shamiri has closed this case, so the brief can no longer be confirmed. Close the referral.",
+    ),
+  ).toBeVisible();
+  expect(await referralOf(lc.kase.id)).toMatchObject({ status: "BRIEF_SENT", submittedAt: null });
+  expect((await eventsOf(brief.id)).map((e) => e.type)).not.toContain("CONFIRMED");
 });

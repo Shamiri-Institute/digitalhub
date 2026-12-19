@@ -24,10 +24,10 @@ import {
   REFERRAL_SERVICE_LABELS,
   REFERRAL_URGENCY_LABELS,
   ReferralService,
-  ReferralUrgency,
   type TeacherReferralStatus,
 } from "#/db/enums";
 import {
+  BRIEF_URGENCIES,
   type ReferralBrief,
   ReferralBriefSchema,
 } from "#/lib/actions/clinical-lead/referral-brief-schemas";
@@ -106,13 +106,16 @@ function BriefForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
                 onValueChange={field.onChange}
                 className="grid gap-2 sm:grid-cols-2"
               >
-                {enumValues(ReferralUrgency).map((value) => (
+                {BRIEF_URGENCIES.map((value) => (
                   <label key={value} htmlFor={`urgency-${value}`} className={optionClass}>
                     <RadioGroupItem id={`urgency-${value}`} value={value} />
                     {REFERRAL_URGENCY_LABELS[value]}: {URGENCY_GUIDE[value].due.toLowerCase()}
                   </label>
                 ))}
               </RadioGroup>
+              <p className="text-sm text-shamiri-text-dark-grey">
+                An emergency cannot wait for a brief: phone the school and the nearest facility now.
+              </p>
               <FormMessage />
             </FormItem>
           )}

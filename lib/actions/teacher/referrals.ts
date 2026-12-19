@@ -13,6 +13,7 @@ import {
 } from "#/db/enums";
 import {
   clinicalScreeningInfo,
+  school,
   student,
   teacherReferral,
   teacherReferralEvent,
@@ -33,7 +34,8 @@ import {
   NewReferralSchema,
   paperFormTime,
 } from "#/lib/teacher-referrals/form";
-import { openReferralError } from "#/lib/teacher-referrals/brief";
+import { confirmBlocker, openReferralError } from "#/lib/teacher-referrals/brief";
+import { onRegister, schoolActive } from "#/lib/teacher-referrals/case-referral";
 import { assertTransition } from "#/lib/teacher-referrals/transitions";
 import type { ActionResponse } from "#/types/actions.types";
 import {
@@ -330,6 +332,23 @@ export async function recordBriefOpened(referralId: string) {
   );
 }
 
+/** Why a brief can no longer be confirmed, or null. The case is locked against a termination. */
+async function staleBrief(tx: Transaction, referralId: string) {
+  const [row] = await tx
+    .select({
+      caseTerminated: sql<boolean>`${clinicalScreeningInfo.caseStatus} = 'Terminated'`,
+      onRegister,
+      schoolActive,
+    })
+    .from(teacherReferral)
+    .innerJoin(clinicalScreeningInfo, eq(clinicalScreeningInfo.id, teacherReferral.caseId))
+    .innerJoin(student, eq(student.id, teacherReferral.studentId))
+    .innerJoin(school, eq(school.id, teacherReferral.schoolId))
+    .where(eq(teacherReferral.id, referralId))
+    .for("share", { of: clinicalScreeningInfo });
+  return row ? confirmBlocker(row) : null;
+}
+
 /**
  * The teacher confirms the clinical lead's brief with the school's approval and consent, and it
  * goes to the clinical team, waits on consent, or the student goes on their own, as a new
@@ -342,8 +361,11 @@ export async function confirmBrief(referralId: string, data: ConfirmBriefInput) 
     async (tx, referral, actor) => {
       assertAction(referral, "confirmBrief");
       const values = ConfirmBriefSchema.parse({ ...data, urgency: referral.urgency });
-      const protection = values.parentConsent === "PARENT_MAY_HARM";
-      const status = initialStatus({ ...values, abuseConcern: protection });
+      // The lead checked these when sending the brief; they may have changed since.
+      const blocker = await staleBrief(tx, referral.id);
+      if (blocker) throw new ActionError(blocker);
+      const protection = values.abuseConcern;
+      const status = initialStatus(values);
       assertTransition(referral.status, status, "TEACHER");
       await tx
         .update(teacherReferral)
@@ -361,7 +383,7 @@ export async function confirmBrief(referralId: string, data: ConfirmBriefInput) 
           submittedAt: status === "SUBMITTED" ? new Date() : null,
           ...(protection && {
             abuseConcern: true,
-            parentMayHarm: true,
+            parentMayHarm: values.parentConsent === "PARENT_MAY_HARM",
             reportedToPrincipal: values.reportedToPrincipal,
           }),
         })

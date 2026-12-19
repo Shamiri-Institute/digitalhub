@@ -75,6 +75,7 @@ export const ConfirmBriefSchema = z
       error: "Record the parent or guardian consent.",
     }),
     consentWitness: optionalText,
+    abuseConcern: z.boolean(),
     reportedToPrincipal: z.boolean(),
     shaStatus: z.enum(enumValues(ShaStatus), { error: "Record the SHA registration status." }),
     followUpDate: dateOnly,
@@ -87,7 +88,14 @@ export const ConfirmBriefSchema = z
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
     const emergency = v.urgency === "EMERGENCY";
-    const protection = v.parentConsent === "PARENT_MAY_HARM";
+    // As on the teacher's own form: abuse is child protection, whoever the parent is.
+    const protection = v.abuseConcern;
+    if (v.parentConsent === "PARENT_MAY_HARM" && !v.abuseConcern) {
+      issue(
+        "abuseConcern",
+        "Tick the child protection box when the parent may be the cause of harm.",
+      );
+    }
     if (protection && !v.reportedToPrincipal && !emergency) {
       issue(
         "reportedToPrincipal",
@@ -131,7 +139,7 @@ export const ConfirmBriefSchema = z
   .transform((v) => ({
     ...v,
     consentWitness: v.parentConsent === "PHONE_WITNESSED" ? v.consentWitness : null,
-    reportedToPrincipal: v.parentConsent === "PARENT_MAY_HARM" && v.reportedToPrincipal,
+    reportedToPrincipal: v.abuseConcern && v.reportedToPrincipal,
     selfNavReason: v.selfNavigating ? v.selfNavReason : null,
   }));
 
