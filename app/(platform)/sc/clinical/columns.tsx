@@ -12,7 +12,11 @@ import { sortBy } from "#/lib/table-view";
 import ArrowDownIcon from "#/public/icons/arrow-drop-down.svg";
 import ArrowUpIcon from "#/public/icons/arrow-up-icon.svg";
 
-export function clinicalCaseColumns(referralOptions?: ReferralOptions): ColumnDef<ClinicalCases>[] {
+/** `extra` columns go before the actions menu. */
+export function clinicalCaseColumns<T extends ClinicalCases>(
+  referralOptions?: ReferralOptions,
+  extra: ColumnDef<T>[] = [],
+): ColumnDef<T>[] {
   return [
     {
       id: "expand",
@@ -103,6 +107,7 @@ export function clinicalCaseColumns(referralOptions?: ReferralOptions): ColumnDe
       accessorKey: "referralFrom",
       header: "Referral From",
     },
+    ...extra,
     {
       id: "button",
       cell: ({ row }) => (

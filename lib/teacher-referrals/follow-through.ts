@@ -4,7 +4,14 @@ import { FOLLOWING_UP } from "./teacher-view";
 import { canTransition } from "./transitions";
 
 // What a teacher does to see a referral through, after sending it.
-export type TeacherAction = "consent" | "reply" | "rebook" | "followUp" | "close" | "support";
+export type TeacherAction =
+  | "confirmBrief"
+  | "consent"
+  | "reply"
+  | "rebook"
+  | "followUp"
+  | "close"
+  | "support";
 
 // The outcomes that fit each status a teacher may close from. A referral that stalled before a
 // visit (no consent, no reply, a missed visit) can only end with the family declining or the
@@ -23,6 +30,8 @@ const CLOSING_OUTCOMES: Partial<Record<Status, ReferralClosureOutcome[]>> = {
     "FAMILY_DECLINED",
     "STUDENT_LEFT_SCHOOL",
   ],
+  // A brief the teacher cannot confirm ends here: nobody else can close it.
+  BRIEF_SENT: STALLED,
   CONSENT_PENDING: STALLED,
   INFO_NEEDED: STALLED,
   DID_NOT_ATTEND: STALLED,
@@ -45,6 +54,7 @@ export function closingOutcomes(
 export function teacherActions(status: Status): TeacherAction[] {
   if (status === "CLOSED") return [];
   const actions: TeacherAction[] = [];
+  if (status === "BRIEF_SENT") actions.push("confirmBrief");
   if (status === "CONSENT_PENDING") actions.push("consent");
   if (status === "INFO_NEEDED") actions.push("reply");
   if (status === "DID_NOT_ATTEND") actions.push("rebook");

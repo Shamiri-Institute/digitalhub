@@ -38,6 +38,7 @@ import {
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
 import { EmergencyNumbersCard } from "../../components/hub-facilities-card";
 import { fetchTeacherReferral, type TeacherReferral } from "../queries";
+import { RecordBriefOpened } from "./components/record-brief-opened";
 import { TeacherReferralActions } from "./components/referral-actions";
 import { ProgressStepper } from "./progress-stepper";
 
@@ -283,6 +284,7 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
           referral={{
             id: r.id,
             status: r.status,
+            urgency: r.urgency,
             shaStatus: r.shaStatus,
             infoRequest: r.infoRequest,
             followUpDate: r.followUpDate && r.followUpDate.toISOString().slice(0, 10),
@@ -323,6 +325,9 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
           <Recorded detail={detail} />
         </aside>
       </div>
+      {r.status === "BRIEF_SENT" && !detail.timeline.some((e) => e.type === "BRIEF_OPENED") && (
+        <RecordBriefOpened referralId={r.id} />
+      )}
       <ViewerTimeZoneCookie serverTimeZone={timeZone} />
     </div>
   );
