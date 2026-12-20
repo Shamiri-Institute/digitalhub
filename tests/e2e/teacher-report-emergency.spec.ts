@@ -439,6 +439,38 @@ test("an emergency after care is completed reopens the referral for the clinical
     followUpDate: new Date(Date.UTC(2026, 0, 5)),
     submittedAt: hoursAgo(240),
   });
+  // The finished episode as the clinical team recorded it.
+  const step = (
+    type: "FACILITY_ASSIGNED" | "STAGE_UPDATED",
+    hours: number,
+    payload: Record<string, string>,
+  ) => ({
+    referralId: referral.id,
+    actorRole: "CLINICAL_TEAM" as const,
+    actorId: member.identifier ?? "",
+    type,
+    audience: "ALL" as const,
+    occurredAt: hoursAgo(hours),
+    toStatus:
+      type === "STAGE_UPDATED" ? ("CARE_COMPLETED" as const) : ("FACILITY_ASSIGNED" as const),
+    payload,
+  });
+  await db.insert(teacherReferralEvent).values([
+    step("FACILITY_ASSIGNED", 230, {
+      facilityId: setup.facility.id,
+      facilityName: setup.facility.name,
+      how: "Called and sent the referral form",
+      contactPerson: "Nurse Grace",
+    }),
+    step("STAGE_UPDATED", 100, {
+      nextStep: "Four sessions completed. No further visits needed.",
+      schoolSupport: "Check in with him every two weeks.",
+    }),
+  ]);
+  const episode = [
+    "Care completed: Next step: Four sessions completed. No further visits needed. School support: Check in with him every two weeks",
+    `Facility assigned: ${setup.facility.name}. How: Called and sent the referral form. Contact: Nurse Grace`,
+  ];
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
@@ -471,7 +503,10 @@ test("an emergency after care is completed reopens the referral for the clinical
     feedbackNextStep: null,
   });
   expect(row.followUpDate.getTime()).toBeGreaterThan(Date.now() - 24 * HOUR);
-  await expect(page.getByText("Four sessions completed")).toHaveCount(0);
+  // The finished episode stays readable on the timeline.
+  for (const line of episode) {
+    await expect(page.getByRole("region", { name: "Timeline" })).toContainText(line);
+  }
   expect(row.dueAt.getTime() - Date.now()).toBeGreaterThan(0.9 * HOUR);
   expect(row.dueAt.getTime() - Date.now()).toBeLessThanOrEqual(HOUR);
   expect(await eventsOf(referral.id, "CONCERN_RAISED")).toEqual([
@@ -490,6 +525,9 @@ test("an emergency after care is completed reopens the referral for the clinical
   );
   await expect(await searchRows(page, referral.reference)).toContainText("Emergency");
   await page.goto(getUrl(`/ct/referrals/${referral.id}`));
+  for (const line of episode) {
+    await expect(page.getByRole("region", { name: "Timeline" })).toContainText(line);
+  }
   const accept = page.getByRole("button", { name: "Accept and start coordinating" });
   await waitForHydration(accept);
   await accept.click();

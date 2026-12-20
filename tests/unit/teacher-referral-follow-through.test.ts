@@ -12,6 +12,7 @@ import {
   escalation,
   teacherActions,
 } from "#/lib/teacher-referrals/follow-through";
+import type { TeacherReferralEventType } from "#/db/enums";
 import { describeEvent } from "#/lib/teacher-referrals/timeline";
 import { canTransition } from "#/lib/teacher-referrals/transitions";
 
@@ -224,8 +225,50 @@ describe("an emergency for a student with an open referral", () => {
 });
 
 describe("the timeline", () => {
-  const line = (type: "REBOOK_REQUESTED" | "SUPPORT_REQUESTED", payload: Record<string, string>) =>
+  const line = (type: TeacherReferralEventType, payload: Record<string, string>) =>
     describeEvent({ type, toStatus: null, payload }, (iso) => iso);
+
+  it("keeps the facility, appointment and care feedback, so a reopened referral still shows them", () => {
+    expect(
+      line("FACILITY_ASSIGNED", {
+        facilityName: "Mathare Clinic",
+        how: "Called and sent the referral form.",
+        contactPerson: "Nurse Grace",
+      }),
+    ).toBe(
+      "Facility assigned: Mathare Clinic. How: Called and sent the referral form. Contact: Nurse Grace",
+    );
+    expect(line("FACILITY_ASSIGNED", { facilityName: "Mathare Clinic" })).toBe(
+      "Facility assigned: Mathare Clinic",
+    );
+    expect(
+      line("FACILITY_CHANGED", { facilityName: "Kibera Clinic", reason: "Closer to home" }),
+    ).toBe("Facility changed: Kibera Clinic. Why: Closer to home");
+    expect(
+      line("APPOINTMENT_SET", {
+        at: "2026-01-05T07:00:00.000Z",
+        with: "Nurse Grace",
+        bring: "SHA card",
+        kind: "SET",
+      }),
+    ).toBe("Appointment set: 2026-01-05T07:00:00.000Z. With: Nurse Grace. Bring: SHA card");
+    expect(
+      describeEvent(
+        {
+          type: "STAGE_UPDATED",
+          toStatus: "CARE_COMPLETED",
+          payload: {
+            referredOnwardTo: null,
+            nextStep: "Four sessions completed.",
+            schoolSupport: "Check in every two weeks.",
+          },
+        },
+        (iso) => iso,
+      ),
+    ).toBe(
+      "Care completed: Next step: Four sessions completed. School support: Check in every two weeks",
+    );
+  });
 
   it("says why a rebooking or support was asked for", () => {
     expect(line("REBOOK_REQUESTED", { reason: "No fare; the bursar will cover it." })).toBe(
