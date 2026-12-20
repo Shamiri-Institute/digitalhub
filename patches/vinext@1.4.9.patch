@@ -68,3 +68,42 @@ index 60f3e4a1890264b8f4f26bc4358ee80814f455b1..d1cc1243e0a728a5b6b36d2c0a389f4f
  		const navigate = () => {
  			rscNavigate(window.location.href, 0, "refresh", void 0, void 0, true).finally(pingVisibleLinksOnceNavigationsSettle);
  		};
+diff --git a/dist/shims/error-boundary.js b/dist/shims/error-boundary.js
+index e701a1c743617cb5275a201616dadcbd133c0983..76aeab8fe076270137ca1fc3d0ecadafed0dd2af 100644
+--- a/dist/shims/error-boundary.js
++++ b/dist/shims/error-boundary.js
+@@ -41,9 +41,17 @@ function removeDevErrorRecoveryListener(listener) {
+ 	if (typeof window === "undefined") return;
+ 	window.removeEventListener(VINEXT_DEV_ERROR_RECOVERY_EVENT, listener);
+ }
+-function HandleRedirect({ redirect, redirectType, reset, stopsSelfRedirect }) {
++function HandleRedirect({ error, redirect, redirectType, reset, stopsSelfRedirect }) {
+ 	const router = useErrorBoundaryRouter();
++	// Follows the redirect once: a re-render before reset() commits (a newer navigation, a new
++	// router object) must not repeat it and undo that navigation.
++	const followed = React.useRef(false);
+ 	React.useEffect(() => {
++		if (followed.current) return;
++		followed.current = true;
++		// The page that threw it rethrows the same error until the redirect commits; mark it
++		// handled so a re-render meanwhile (a newer navigation) does not follow it again.
++		if (error) error.handled = true;
+ 		if (stopsSelfRedirect && isRedirectToCurrentUrl(redirect)) {
+ 			console.error("[vinext] redirect() resolved to the current URL — not following it, to prevent an infinite loop.");
+ 			return;
+@@ -89,6 +97,7 @@ var RedirectErrorBoundary = class extends React.Component {
+ 			const result = decodeRedirectError(error.digest);
+ 			if (!result) throw error;
+ 			return {
++				error,
+ 				redirect: result.url,
+ 				redirectType: result.type
+ 			};
+@@ -98,6 +107,7 @@ var RedirectErrorBoundary = class extends React.Component {
+ 	render() {
+ 		const { redirect, redirectType } = this.state;
+ 		if (redirect !== null && redirectType !== null) return /* @__PURE__ */ jsx(HandleRedirect, {
++			error: this.state.error,
+ 			redirect,
+ 			redirectType,
+ 			reset: () => this.setState({
