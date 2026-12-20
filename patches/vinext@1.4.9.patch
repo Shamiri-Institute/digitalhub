@@ -68,6 +68,35 @@ index 60f3e4a1890264b8f4f26bc4358ee80814f455b1..d1cc1243e0a728a5b6b36d2c0a389f4f
  		const navigate = () => {
  			rscNavigate(window.location.href, 0, "refresh", void 0, void 0, true).finally(pingVisibleLinksOnceNavigationsSettle);
  		};
+diff --git a/dist/shims/dynamic.js b/dist/shims/dynamic.js
+index 1f0a70c02d55455b86cddbfc603c0e2a15215218..9cdd35c9072baabde9ba7d587b26fcde445699b9 100644
+--- a/dist/shims/dynamic.js
++++ b/dist/shims/dynamic.js
+@@ -191,14 +191,22 @@ function dynamic(dynamicInput, options) {
+ 			SSRFalse.displayName = "DynamicSSRFalse";
+ 			return SSRFalse;
+ 		}
+-		const InitialLazyComponent = createLazyComponent(loader);
++		// Start the import now, as Next preloads an ssr:false component's chunks
++		// from the server HTML, instead of after hydration mounts it.
++		const preloaded = Promise.resolve().then(loader);
++		let LoadedComponent = null;
++		preloaded.then((mod) => {
++			LoadedComponent = hasDefaultExport(mod) ? mod.default : mod;
++		}, () => {});
++		const InitialLazyComponent = createLazyComponent(() => preloaded);
+ 		const ClientSSRFalse = (props) => {
+ 			const isAppRouterTree = useIsAppRouterTree();
+ 			const mounted = React.useSyncExternalStore(subscribeNoop, getClientSnapshot, getServerSnapshot);
+ 			const { LazyComponent, retry, retryKey } = useRetryableLazyComponent(loader, InitialLazyComponent);
+ 			if (!mounted) return LoadingComponent ? React.createElement(LoadingComponent, createDynamicLoadingProps({ retry })) : null;
+ 			const fallback = LoadingComponent ? React.createElement(LoadingComponent, createDynamicLoadingProps({ retry })) : null;
+-			const lazyElement = createElementWithProps(LazyComponent, props);
++			// A loaded component renders without suspending, so it is not held back by React's fallback throttle.
++			const lazyElement = createElementWithProps(LazyComponent === InitialLazyComponent && LoadedComponent ? LoadedComponent : LazyComponent, props);
+ 			let content = lazyElement;
+ 			if (LoadingComponent && !isAppRouterTree) {
+ 				const ErrorBoundary = getDynamicErrorBoundary();
 diff --git a/dist/shims/error-boundary.js b/dist/shims/error-boundary.js
 index e701a1c743617cb5275a201616dadcbd133c0983..76aeab8fe076270137ca1fc3d0ecadafed0dd2af 100644
 --- a/dist/shims/error-boundary.js

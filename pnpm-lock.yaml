@@ -198,7 +198,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  vinext@1.4.9: d21f750e8418a346ce9a76e43d87247abc61763f427a2aeba2d615f831031120
+  vinext@1.4.9: e5a8167f3153fb9648242f3bcadadc05b1d8ddcf0d30408f505f69ac4803fd51
 
 importers:
 
@@ -326,7 +326,7 @@ importers:
         version: 0.1.3
       vinext:
         specifier: 1.4.9
-        version: 1.4.9(patch_hash=d21f750e8418a346ce9a76e43d87247abc61763f427a2aeba2d615f831031120)(f318930f017f9561f8d976a8ae3f134f)
+        version: 1.4.9(patch_hash=e5a8167f3153fb9648242f3bcadadc05b1d8ddcf0d30408f505f69ac4803fd51)(f318930f017f9561f8d976a8ae3f134f)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -11351,7 +11351,7 @@ snapshots:
       d3-time: 3.1.0
       d3-timer: 3.0.1
 
-  vinext@1.4.9(patch_hash=d21f750e8418a346ce9a76e43d87247abc61763f427a2aeba2d615f831031120)(f318930f017f9561f8d976a8ae3f134f):
+  vinext@1.4.9(patch_hash=e5a8167f3153fb9648242f3bcadadc05b1d8ddcf0d30408f505f69ac4803fd51)(f318930f017f9561f8d976a8ae3f134f):
     dependencies:
       '@unpic/react': 1.0.2(next@16.5.1(@opentelemetry/api@1.9.1)(@playwright/test@1.59.1)(@types/node@22.19.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/og': 1.0.3(@types/node@22.19.18)
