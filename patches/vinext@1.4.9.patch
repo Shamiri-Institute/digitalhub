@@ -1,0 +1,70 @@
+diff --git a/dist/server/app-browser-server-action-client.js b/dist/server/app-browser-server-action-client.js
+index 4363ff449c40a0b93a4fb1d5e3825a7058187866..acba9eac7febe2f8ef78902db71eb8b376a6ec08 100644
+--- a/dist/server/app-browser-server-action-client.js
++++ b/dist/server/app-browser-server-action-client.js
+@@ -13,13 +13,13 @@ import { ACTION_REDIRECT_HEADER, VINEXT_RENDERED_PATH_AND_SEARCH_HEADER } from "
+ import { hasBasePath, stripBasePath } from "../utils/base-path.js";
+ // src/server/app-browser-server-action-client.ts
+ function resolveActionRedirectTarget(response, basePath, performHardNavigation) {
+-	const actionRedirect = response.headers.get(ACTION_REDIRECT_HEADER);
++	const [actionRedirect, encodedType] = (response.headers.get(ACTION_REDIRECT_HEADER) ?? "").split(/;(?=(?:push|replace)$)/);
+ 	if (!actionRedirect) return null;
+ 	if (isDangerousScheme(actionRedirect)) {
+ 		console.error(DANGEROUS_URL_BLOCK_MESSAGE);
+ 		return null;
+ 	}
+-	const type = response.headers.get("x-action-redirect-type") ?? "push";
++	const type = encodedType ?? response.headers.get("x-action-redirect-type") ?? "push";
+ 	let redirectUrl;
+ 	try {
+ 		if (actionRedirect.startsWith("/") || /^[a-z]+:/i.test(actionRedirect)) redirectUrl = new URL(actionRedirect, window.location.href);
+diff --git a/dist/server/app-server-action-execution.js b/dist/server/app-server-action-execution.js
+index 4cbd14e6a132627e9bb37dc1f3c6f952eeaab621..1c358cf08bd8d992693c9824830e4b143d9cb866 100644
+--- a/dist/server/app-server-action-execution.js
++++ b/dist/server/app-server-action-execution.js
+@@ -882,7 +882,8 @@ async function handleServerActionRscRequest(options) {
+ 			applyCdnResponseHeaders(redirectHeaders, { cacheControl: SERVER_ACTION_CACHE_CONTROL });
+ 			applyRscCompatibilityIdHeader(redirectHeaders);
+ 			const actionRedirectUrl = applyActionRedirectBasePath(actionRedirect.url, options.basePath ?? "");
+-			redirectHeaders.set(ACTION_REDIRECT_HEADER, actionRedirectUrl);
++			// Next.js encodes the redirect type in the same header: "<url>;<push|replace>".
++			redirectHeaders.set(ACTION_REDIRECT_HEADER, `${actionRedirectUrl};${actionRedirect.type}`);
+ 			redirectHeaders.set(ACTION_REDIRECT_TYPE_HEADER, actionRedirect.type);
+ 			redirectHeaders.set(ACTION_REDIRECT_STATUS_HEADER, String(actionRedirect.status));
+ 			for (const cookie of actionPendingCookies) redirectHeaders.append("Set-Cookie", cookie);
+diff --git a/dist/shims/app-router-navigation.js b/dist/shims/app-router-navigation.js
+index 60f3e4a1890264b8f4f26bc4358ee80814f455b1..d1cc1243e0a728a5b6b36d2c0a389f4fc7a61397 100644
+--- a/dist/shims/app-router-navigation.js
++++ b/dist/shims/app-router-navigation.js
+@@ -1313,6 +1313,7 @@ function releaseScheduledAppRouterNavigationAfterCurrentTask(release) {
+ }
+ let inFlightAppRouterNavigationCount = 0;
+ let visibleLinkPingAwaitsNavigations = false;
++let refreshAwaitsNavigations = false;
+ /**
+ * Called by the App Router browser entry for each RSC navigation it runs.
+ * Returns a release callback for the navigation's settlement.
+@@ -1324,6 +1325,10 @@ function trackAppRouterNavigationInFlight() {
+ 		if (released) return;
+ 		released = true;
+ 		inFlightAppRouterNavigationCount = Math.max(0, inFlightAppRouterNavigationCount - 1);
++		if (inFlightAppRouterNavigationCount === 0 && refreshAwaitsNavigations) {
++			refreshAwaitsNavigations = false;
++			queueMicrotask(() => appRouterInstance.refresh());
++		}
+ 		if (inFlightAppRouterNavigationCount === 0 && visibleLinkPingAwaitsNavigations) {
+ 			visibleLinkPingAwaitsNavigations = false;
+ 			getNavigationRuntime()?.functions.pingVisibleLinks?.();
+@@ -1396,6 +1401,12 @@ const _appRouter = {
+ 			getNavigationRuntime()?.functions.pingVisibleLinks?.();
+ 			return;
+ 		}
++		if (inFlightAppRouterNavigationCount > 0) {
++			// As in Next.js's router action queue, a refresh waits for the navigation in flight and
++			// then refreshes the page it landed on, rather than superseding it with the old URL.
++			refreshAwaitsNavigations = true;
++			return;
++		}
+ 		const navigate = () => {
+ 			rscNavigate(window.location.href, 0, "refresh", void 0, void 0, true).finally(pingVisibleLinksOnceNavigationsSettle);
+ 		};

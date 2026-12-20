@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import { isRedirectError } from "next/dist/client/components/redirect-error";
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 
 import { getCachedSession } from "#/lib/auth";
@@ -37,9 +37,7 @@ export async function POST(request: Request) {
       fileName: issued.fileName,
     });
   } catch (error) {
-    if (isRedirectError(error)) {
-      throw error;
-    }
+    unstable_rethrow(error);
     if (error instanceof UploadAuthorizationError) {
       return jsonError(error.status, error.message);
     }

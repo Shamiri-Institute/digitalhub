@@ -3,3 +3,5 @@ allowBuilds:
   "@google/genai": false
   esbuild: false
   protobufjs: false
+patchedDependencies:
+  vinext@1.4.9: patches/vinext@1.4.9.patch

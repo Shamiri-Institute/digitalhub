@@ -69,3 +69,7 @@ vscode
 
 # local S3 (scripts/local-s3.sh)
 .seaweedfs/
+
+# vinext
+/dist/
+/.vinext/

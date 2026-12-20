@@ -218,6 +218,7 @@ test("an emergency after the first visit keeps the deadline that visit was measu
   await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
   await expect(page.getByText("Seen on time")).toBeVisible();
   await page.getByRole("link", { name: "Report an emergency" }).click();
+  await waitForHydration(page.getByLabel("What is happening now?"));
   await page.getByLabel("What is happening now?").fill("He ran away from the clinic.");
   const tell = page.getByRole("button", { name: "Tell the clinical team" });
   await waitForHydration(tell);
@@ -266,6 +267,7 @@ test("an emergency on a referral already past its deadline does not push the dea
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}/escalate`));
+  await waitForHydration(page.getByLabel("What is happening now?"));
   await page.getByLabel("What is happening now?").fill("Still waiting for the facility.");
   const tell = page.getByRole("button", { name: "Tell the clinical team" });
   await waitForHydration(tell);
@@ -320,6 +322,7 @@ test("an emergency note still reaches the team after it asks a question or close
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}/escalate`));
+  await waitForHydration(page.getByLabel("What is happening now?"));
   await page.getByLabel("What is happening now?").fill("She collapsed in class.");
   // The clinical team asks the school a question while the teacher writes.
   await db
@@ -352,6 +355,7 @@ test("an emergency note still reaches the team after it asks a question or close
   // The clinical team closes another referral while the teacher writes.
   const other = await seedReferral(setup, setup.students.brian.id, { status: "SUBMITTED" });
   await page.goto(getUrl(`/teacher/referrals/${other.id}/escalate`));
+  await waitForHydration(page.getByLabel("What is happening now?"));
   await page.getByLabel("What is happening now?").fill("Now he cannot breathe.");
   await db
     .update(teacherReferral)
@@ -385,6 +389,7 @@ test("an emergency on the full form reaches the team when the referral was sent 
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}/escalate`));
+  await waitForHydration(page.getByLabel(/In your own words/));
   await page.getByLabel(/In your own words/).fill("She says she wants to die.");
   await page.getByLabel(/suspected or disclosed abuse/).check();
   await page.getByLabel(/has been told today/).check();
