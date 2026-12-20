@@ -49,7 +49,8 @@ export async function sendReferralBrief(data: ReferralBriefInput): Promise<Actio
             eq(clinicalScreeningInfo.clinicalLeadId, lead.profile.id),
           ),
         )
-        // Shared, so that a termination waits for this brief, or this sees the case terminated.
+        // Shared, so that a termination waits for this brief and then withdraws it, or this sees the
+        // case terminated.
         .for("share");
       if (!kase) throw new NotFoundError("Case");
 

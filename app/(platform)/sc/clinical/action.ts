@@ -838,7 +838,8 @@ export async function terminateClinicalCase(data: {
 
     await db.transaction(async (tx) => {
       // A brief the teacher has not confirmed ends with the case, so it does not block the student.
-      const brief = await lockPendingBrief(tx, data.caseId);
+      // Locked before the case, in the order confirming takes them.
+      const pending = await lockPendingBrief(tx, data.caseId);
       const [terminated] = await tx
         .update(clinicalScreeningInfo)
         .set({ caseStatus: "Terminated" })
@@ -868,6 +869,8 @@ export async function terminateClinicalCase(data: {
         "Termination",
       );
       await tx.insert(clinicalCaseReview).values({ terminationId: termination.id });
+      // A brief being sent held the case until it was saved, so it is only visible now.
+      const brief = pending ?? (await lockPendingBrief(tx, data.caseId));
       if (brief) await closeWithdrawnBrief(tx, brief.id, actor);
     });
 

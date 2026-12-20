@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
 import type { ReferralUrgency } from "#/db/enums";
@@ -59,8 +59,12 @@ async function leadCase(undo: Undo, student: "amina" | "brian" | "other" = "amin
 type LeadCase = Awaited<ReturnType<typeof leadCase>>;
 
 /** A brief as the lead's form saves it. */
-async function seedBrief({ lead, setup, kase }: LeadCase, urgency: ReferralUrgency = "URGENT") {
-  const [row] = await db
+async function seedBrief(
+  { lead, setup, kase }: LeadCase,
+  urgency: ReferralUrgency = "URGENT",
+  executor: Pick<typeof db, "insert"> = db,
+) {
+  const [row] = await executor
     .insert(teacherReferral)
     .values({
       origin: "CLINICAL_LEAD",
@@ -74,8 +78,10 @@ async function seedBrief({ lead, setup, kase }: LeadCase, urgency: ReferralUrgen
     })
     .returning({ id: teacherReferral.id, reference: teacherReferral.reference });
   required(row, "the brief");
-  await db.insert(teacherReferralBrief).values({ referralId: row.id, parentScript: "Call her." });
-  await db.insert(teacherReferralEvent).values({
+  await executor
+    .insert(teacherReferralBrief)
+    .values({ referralId: row.id, parentScript: "Call her." });
+  await executor.insert(teacherReferralEvent).values({
     referralId: row.id,
     actorRole: "CLINICAL_LEAD",
     actorId: lead.id,
@@ -84,6 +90,35 @@ async function seedBrief({ lead, setup, kase }: LeadCase, urgency: ReferralUrgen
     toStatus: "BRIEF_SENT",
   });
   return row;
+}
+
+/** A session the student attended, for the case to be terminated at; the termination is undone. */
+async function terminable(undo: Undo, caseId: string) {
+  await addClinicalSession(caseId, "S1");
+  undo(async () => {
+    const terminations = await db
+      .select({ id: clinicalCaseTermination.id })
+      .from(clinicalCaseTermination)
+      .where(eq(clinicalCaseTermination.caseId, caseId));
+    for (const { id } of terminations) {
+      await db.delete(clinicalCaseReview).where(eq(clinicalCaseReview.terminationId, id));
+    }
+    await db.delete(clinicalCaseTermination).where(eq(clinicalCaseTermination.caseId, caseId));
+    await db.delete(clinicalSessionAttendance).where(eq(clinicalSessionAttendance.caseId, caseId));
+  });
+}
+
+/** Fills in the lead's Terminate Case dialog and returns its submit button. */
+async function terminateDialog(page: Page, pseudonym: string) {
+  await myCase(page, pseudonym);
+  await openCaseAction(page, pseudonym, "Terminate case");
+  const dialog = page.getByRole("dialog", { name: "Terminate Case" });
+  await dialog.getByRole("combobox").filter({ hasText: "Select session" }).click();
+  await page.getByRole("option", { name: /^S1 / }).click();
+  await dialog.getByRole("combobox").filter({ hasText: "Student no-show" }).click();
+  await page.getByRole("option", { name: "Student refused to return to sessions" }).click();
+  await dialog.getByRole("textbox", { name: /Termination Explanation/ }).fill("e2e brief");
+  return dialog.getByRole("button", { name: "Terminate Case" });
 }
 
 async function myCase(page: Page, pseudonym: string) {
@@ -650,32 +685,11 @@ test("terminating a case withdraws its brief the teacher has not confirmed", asy
 }) => {
   const lc = await leadCase(undo);
   const brief = await seedBrief(lc);
-  await addClinicalSession(lc.kase.id, "S1");
-  undo(async () => {
-    const terminations = await db
-      .select({ id: clinicalCaseTermination.id })
-      .from(clinicalCaseTermination)
-      .where(eq(clinicalCaseTermination.caseId, lc.kase.id));
-    for (const { id } of terminations) {
-      await db.delete(clinicalCaseReview).where(eq(clinicalCaseReview.terminationId, id));
-    }
-    await db.delete(clinicalCaseTermination).where(eq(clinicalCaseTermination.caseId, lc.kase.id));
-    await db
-      .delete(clinicalSessionAttendance)
-      .where(eq(clinicalSessionAttendance.caseId, lc.kase.id));
-  });
+  await terminable(undo, lc.kase.id);
 
   await signIn(context, lc.lead.email);
-  await myCase(page, lc.pseudonym);
-  await openCaseAction(page, lc.pseudonym, "Terminate case");
-  const dialog = page.getByRole("dialog", { name: "Terminate Case" });
-  await dialog.getByRole("combobox").filter({ hasText: "Select session" }).click();
-  await page.getByRole("option", { name: /^S1 / }).click();
-  await dialog.getByRole("combobox").filter({ hasText: "Student no-show" }).click();
-  await page.getByRole("option", { name: "Student refused to return to sessions" }).click();
-  await dialog.getByRole("textbox", { name: /Termination Explanation/ }).fill("e2e brief");
-  await dialog.getByRole("button", { name: "Terminate Case" }).click();
-  await expect(dialog).toBeHidden();
+  await (await terminateDialog(page, lc.pseudonym)).click();
+  await expect(page.getByRole("dialog", { name: "Terminate Case" })).toBeHidden();
 
   expect(await referralOf(lc.kase.id)).toMatchObject({
     status: "CLOSED",
@@ -686,5 +700,59 @@ test("terminating a case withdraws its brief the teacher has not confirmed", asy
     actorRole: "CLINICAL_LEAD",
     fromStatus: "BRIEF_SENT",
     toStatus: "CLOSED",
+  });
+});
+
+test("a brief sent while the case is being terminated is withdrawn with it", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lc = await leadCase(undo);
+  await terminable(undo, lc.kase.id);
+  await signIn(context, lc.lead.email);
+  const terminate = await terminateDialog(page, lc.pseudonym);
+
+  // The lead sends a brief: it holds the case, as sending does, until the brief is saved.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let saved = () => {};
+  const briefSaved = new Promise<void>((resolve) => {
+    saved = resolve;
+  });
+  const sending = db.transaction(async (tx) => {
+    await tx
+      .select({ id: clinicalScreeningInfo.id })
+      .from(clinicalScreeningInfo)
+      .where(eq(clinicalScreeningInfo.id, lc.kase.id))
+      .for("share");
+    const brief = await seedBrief(lc, "URGENT", tx);
+    saved();
+    await held;
+    return brief;
+  });
+  await briefSaved;
+
+  // The termination starts meanwhile and waits for the case.
+  await terminate.click();
+  await expect
+    .poll(async () => {
+      const { rows } = await db.execute<{ waiting: number }>(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      return rows[0]?.waiting ?? 0;
+    })
+    .toBeGreaterThan(0);
+  release();
+  const brief = await sending;
+  await expect(page.getByRole("dialog", { name: "Terminate Case" })).toBeHidden();
+
+  expect(await referralOf(lc.kase.id)).toMatchObject({
+    id: brief.id,
+    status: "CLOSED",
+    closureOutcome: "BRIEF_WITHDRAWN",
   });
 });
