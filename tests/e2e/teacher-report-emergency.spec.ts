@@ -218,9 +218,9 @@ test("an emergency after the first visit keeps the deadline that visit was measu
   await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
   await expect(page.getByText("Seen on time")).toBeVisible();
   await page.getByRole("link", { name: "Report an emergency" }).click();
-  await page.getByLabel("What is happening now?").fill("He ran away from the clinic.");
   const tell = page.getByRole("button", { name: "Tell the clinical team" });
   await waitForHydration(tell);
+  await page.getByLabel("What is happening now?").fill("He ran away from the clinic.");
   await tell.click();
   await expect(page).toHaveURL(new RegExp(`/teacher/referrals/${referral.id}$`));
   await expect(page.getByRole("alert").filter({ hasText: "Emergency." })).toBeVisible();
@@ -266,9 +266,9 @@ test("an emergency on a referral already past its deadline does not push the dea
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}/escalate`));
-  await page.getByLabel("What is happening now?").fill("Still waiting for the facility.");
   const tell = page.getByRole("button", { name: "Tell the clinical team" });
   await waitForHydration(tell);
+  await page.getByLabel("What is happening now?").fill("Still waiting for the facility.");
   await tell.click();
   await expect(page).toHaveURL(new RegExp(`/teacher/referrals/${referral.id}$`));
   await expect(page.getByRole("alert").filter({ hasText: "Emergency." })).toBeVisible();
@@ -320,14 +320,14 @@ test("an emergency note still reaches the team after it asks a question or close
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}/escalate`));
+  const tell = page.getByRole("button", { name: "Tell the clinical team" });
+  await waitForHydration(tell);
   await page.getByLabel("What is happening now?").fill("She collapsed in class.");
   // The clinical team asks the school a question while the teacher writes.
   await db
     .update(teacherReferral)
     .set({ status: "INFO_NEEDED", infoRequest: "Who is the escort?", infoRequestedAt: new Date() })
     .where(eq(teacherReferral.id, referral.id));
-  const tell = page.getByRole("button", { name: "Tell the clinical team" });
-  await waitForHydration(tell);
   await tell.click();
   await expect(page).toHaveURL(new RegExp(`/teacher/referrals/${referral.id}$`));
   await expect(page.getByRole("alert").filter({ hasText: "Emergency." })).toBeVisible();
@@ -352,6 +352,7 @@ test("an emergency note still reaches the team after it asks a question or close
   // The clinical team closes another referral while the teacher writes.
   const other = await seedReferral(setup, setup.students.brian.id, { status: "SUBMITTED" });
   await page.goto(getUrl(`/teacher/referrals/${other.id}/escalate`));
+  await waitForHydration(tell);
   await page.getByLabel("What is happening now?").fill("Now he cannot breathe.");
   await db
     .update(teacherReferral)
@@ -363,7 +364,6 @@ test("an emergency note still reaches the team after it asks a question or close
       infoRequestedAt: null,
     })
     .where(eq(teacherReferral.id, other.id));
-  await waitForHydration(tell);
   await tell.click();
   await expect(
     page.getByText("This referral has been closed. Start a new referral for the emergency."),
@@ -385,6 +385,8 @@ test("an emergency on the full form reaches the team when the referral was sent 
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}/escalate`));
+  const send = page.getByRole("button", { name: "Send as an emergency" });
+  await waitForHydration(send);
   await page.getByLabel(/In your own words/).fill("She says she wants to die.");
   await page.getByLabel(/suspected or disclosed abuse/).check();
   await page.getByLabel(/has been told today/).check();
@@ -393,8 +395,6 @@ test("an emergency on the full form reaches the team when the referral was sent 
     .update(teacherReferral)
     .set({ status: "SUBMITTED", parentConsent: "WRITTEN", submittedAt: hoursAgo(0.5) })
     .where(eq(teacherReferral.id, referral.id));
-  const send = page.getByRole("button", { name: "Send as an emergency" });
-  await waitForHydration(send);
   await send.click();
   await expect(page).toHaveURL(new RegExp(`/teacher/referrals/${referral.id}$`));
 
