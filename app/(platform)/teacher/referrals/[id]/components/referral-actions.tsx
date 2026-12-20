@@ -84,6 +84,8 @@ type Referral = {
   followUpDate: string | null;
   /** The clinical team receives the referral, so a concern can go to them. */
   sentToClinicalTeam: boolean;
+  /** Why a brief can no longer be confirmed, if so. */
+  confirmBlocker: string | null;
 };
 
 type Option = { value: string; label: string };
@@ -297,6 +299,7 @@ function ConfirmBriefForm({ referral, onDone }: FormProps) {
       consentWitness: null,
       abuseConcern: false,
       reportedToPrincipal: false,
+      sexualAssault72h: false,
       followUpDate: kenyaDate(addDays(new Date(), FOLLOW_UP_DAYS[referral.urgency])),
       escort: null,
       selfNavigating: false,
@@ -304,9 +307,9 @@ function ConfirmBriefForm({ referral, onDone }: FormProps) {
       selfNavAgreed: false,
     },
   });
-  const [consent, selfNavigating, abuseConcern] = useWatch({
+  const [consent, selfNavigating, abuseConcern, sexualAssault72h] = useWatch({
     control: form.control,
-    name: ["parentConsent", "selfNavigating", "abuseConcern"],
+    name: ["parentConsent", "selfNavigating", "abuseConcern", "sexualAssault72h"],
   });
   const canGoAlone =
     referral.urgency !== "EMERGENCY" &&
@@ -364,16 +367,39 @@ function ConfirmBriefForm({ referral, onDone }: FormProps) {
           name="abuseConcern"
           label="This involves suspected or disclosed abuse (physical, sexual, emotional, neglect, early marriage, FGM)."
           onChecked={(value) => {
-            if (value) form.setValue("selfNavigating", false);
-            else form.setValue("reportedToPrincipal", false);
+            if (value) {
+              form.setValue("selfNavigating", false);
+            } else {
+              form.setValue("reportedToPrincipal", false);
+              form.setValue("sexualAssault72h", false);
+            }
           }}
         />
         {abuseConcern && (
-          <CheckField
-            control={form.control}
-            name="reportedToPrincipal"
-            label="I have told the principal, or the Children's Officer if the principal is the concern."
-          />
+          <div className="ml-2 flex flex-col gap-4 border-l border-grey-border pl-5">
+            <Alert variant="primary" className="font-normal">
+              Report today, not just refer. Tell the principal the same day. The principal reports
+              to the Sub-County Children&apos;s Officer and, for a crime, the police. If the
+              principal is the concern, go to the Children&apos;s Officer directly.
+            </Alert>
+            <CheckField
+              control={form.control}
+              name="reportedToPrincipal"
+              label="The principal (or the Children's Officer) has been told today."
+            />
+            <CheckField
+              control={form.control}
+              name="sexualAssault72h"
+              label="Sexual assault in the last 72 hours."
+            />
+            {sexualAssault72h && (
+              <Alert variant="destructive" className="font-normal">
+                This becomes an Emergency for GBV and post-rape care, and goes to the clinical team
+                now. Same-day facility visit. PEP to prevent HIV must start within 72 hours. If
+                possible, the student should not wash or change clothes first.
+              </Alert>
+            )}
+          </div>
         )}
         <RadioField
           control={form.control}
@@ -751,7 +777,9 @@ export function TeacherReferralActions({
 }) {
   const [open, setOpen] = useState<TeacherAction | null>(null);
   const close = () => setOpen(null);
-  const actions = teacherActions(referral.status);
+  const actions = teacherActions(referral.status).filter(
+    (action) => action !== "confirmBrief" || referral.confirmBlocker === null,
+  );
   if (actions.length === 0 && !slipHref && !emergencyHref) return null;
   const [first] = actions;
   // The next step stands out, unless it is a follow-up that is not due yet.
@@ -760,6 +788,9 @@ export function TeacherReferralActions({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {referral.confirmBlocker && (
+        <p className="w-full text-sm text-shamiri-text-dark-grey">{referral.confirmBlocker}</p>
+      )}
       {actions
         .filter((action) => action !== "support")
         .map((action) => (

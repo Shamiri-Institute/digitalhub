@@ -64,7 +64,8 @@ export const RecordConsentSchema = z
 
 /**
  * The teacher's confirmation of a clinical lead's brief: what the new referral form asks after the
- * concern, with the same rules. The urgency is the brief's: the server sets it from the referral.
+ * concern, with the same rules. The urgency is the brief's: the server sets it from the referral. A
+ * sexual assault in the last 72 hours makes it an Emergency, as on the new referral form.
  */
 export const ConfirmBriefSchema = z
   .object({
@@ -77,6 +78,7 @@ export const ConfirmBriefSchema = z
     consentWitness: optionalText,
     abuseConcern: z.boolean(),
     reportedToPrincipal: z.boolean(),
+    sexualAssault72h: z.boolean(),
     shaStatus: z.enum(enumValues(ShaStatus), { error: "Record the SHA registration status." }),
     followUpDate: dateOnly,
     escort: optionalText,
@@ -87,9 +89,12 @@ export const ConfirmBriefSchema = z
   .superRefine((v, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
-    const emergency = v.urgency === "EMERGENCY";
+    const emergency = v.urgency === "EMERGENCY" || v.sexualAssault72h;
     // As on the teacher's own form: abuse is child protection, whoever the parent is.
     const protection = v.abuseConcern;
+    if (v.sexualAssault72h && !v.abuseConcern) {
+      issue("abuseConcern", "Tick the child protection box for a sexual assault.");
+    }
     if (v.parentConsent === "PARENT_MAY_HARM" && !v.abuseConcern) {
       issue(
         "abuseConcern",
@@ -138,6 +143,7 @@ export const ConfirmBriefSchema = z
   // An answer to a question that no longer applies is not kept.
   .transform((v) => ({
     ...v,
+    urgency: v.sexualAssault72h ? ("EMERGENCY" as const) : v.urgency,
     consentWitness: v.parentConsent === "PHONE_WITNESSED" ? v.consentWitness : null,
     reportedToPrincipal: v.abuseConcern && v.reportedToPrincipal,
     selfNavReason: v.selfNavigating ? v.selfNavReason : null,

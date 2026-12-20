@@ -386,6 +386,12 @@ export async function confirmBrief(referralId: string, data: ConfirmBriefInput) 
             parentMayHarm: values.parentConsent === "PARENT_MAY_HARM",
             reportedToPrincipal: values.reportedToPrincipal,
           }),
+          // PEP must start within 72 hours: a same-day visit for post-rape care.
+          ...(values.sexualAssault72h && {
+            sexualAssault72h: true,
+            urgency: values.urgency,
+            service: "GBV_POST_RAPE_CARE" as const,
+          }),
         })
         .where(eq(teacherReferral.id, referral.id));
       await recordEvent(

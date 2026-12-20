@@ -19,6 +19,7 @@ import { ForbiddenRoleError, NotFoundError } from "#/lib/auth/require-auth-role"
 import { briefBlocker } from "#/lib/teacher-referrals/brief";
 import { onRegister, schoolActive, schoolHasTeacher } from "#/lib/teacher-referrals/case-referral";
 import { assertTransition } from "#/lib/teacher-referrals/transitions";
+import { closeWithdrawnBrief } from "#/lib/teacher-referrals/withdraw-brief";
 import type { ActionResponse } from "#/types/actions.types";
 import { type ReferralBriefInput, ReferralBriefSchema } from "./referral-brief-schemas";
 
@@ -158,19 +159,9 @@ export async function withdrawBrief(referralId: string): Promise<ActionResponse>
         throw new ActionError("The teacher has already acted on this brief. Refresh the page.");
       }
       assertTransition(brief.status, "CLOSED", "CLINICAL_LEAD");
-      await tx
-        .update(teacherReferral)
-        .set({ status: "CLOSED", closedAt: new Date(), closureOutcome: "BRIEF_WITHDRAWN" })
-        .where(eq(teacherReferral.id, brief.id));
-      await tx.insert(teacherReferralEvent).values({
-        referralId: brief.id,
-        actorRole: "CLINICAL_LEAD",
-        actorId: lead.profile.id,
-        type: "CLOSED",
-        audience: "ALL",
-        fromStatus: "BRIEF_SENT",
-        toStatus: "CLOSED",
-        payload: { outcome: "BRIEF_WITHDRAWN" },
+      await closeWithdrawnBrief(tx, brief.id, {
+        role: "CLINICAL_LEAD",
+        profileId: lead.profile.id,
       });
     });
     refresh();

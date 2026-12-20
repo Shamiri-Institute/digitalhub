@@ -15,6 +15,7 @@ const confirmed: ConfirmBriefInput = {
   consentWitness: null,
   abuseConcern: false,
   reportedToPrincipal: false,
+  sexualAssault72h: false,
   shaStatus: "REGISTERED",
   followUpDate: kenyaDate(new Date()),
   escort: "Mother",
@@ -79,6 +80,25 @@ describe("confirming a clinical lead's brief", () => {
     ]);
     expect(issues({ parentConsent: "PARENT_MAY_HARM", reportedToPrincipal: true })).toEqual([
       "abuseConcern: Tick the child protection box when the parent may be the cause of harm.",
+    ]);
+  });
+
+  it("makes a recent sexual assault an emergency, sent now without consent or approval", () => {
+    const assault = { abuseConcern: true, sexualAssault72h: true };
+    expect(
+      ConfirmBriefSchema.parse({
+        ...confirmed,
+        ...assault,
+        parentConsent: "NOT_YET",
+        studentAssent: false,
+        principalApproved: false,
+      }).urgency,
+    ).toBe("EMERGENCY");
+    expect(statusAfter({ ...assault, parentConsent: "NOT_YET", studentAssent: false })).toBe(
+      "SUBMITTED",
+    );
+    expect(issues({ sexualAssault72h: true })).toEqual([
+      "abuseConcern: Tick the child protection box for a sexual assault.",
     ]);
   });
 

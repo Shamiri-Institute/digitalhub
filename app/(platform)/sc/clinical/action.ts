@@ -31,6 +31,7 @@ import {
 } from "#/db/schema";
 import { ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { latestRisk } from "#/lib/actions/clinical/cases";
+import { closeWithdrawnBrief, lockPendingBrief } from "#/lib/teacher-referrals/withdraw-brief";
 import { objectId } from "#/lib/crypto";
 import { DISPLAY_DATE } from "#/lib/date-utils";
 import { format } from "date-fns";
@@ -836,6 +837,8 @@ export async function terminateClinicalCase(data: {
     }
 
     await db.transaction(async (tx) => {
+      // A brief the teacher has not confirmed ends with the case, so it does not block the student.
+      const brief = await lockPendingBrief(tx, data.caseId);
       const [terminated] = await tx
         .update(clinicalScreeningInfo)
         .set({ caseStatus: "Terminated" })
@@ -865,6 +868,7 @@ export async function terminateClinicalCase(data: {
         "Termination",
       );
       await tx.insert(clinicalCaseReview).values({ terminationId: termination.id });
+      if (brief) await closeWithdrawnBrief(tx, brief.id, actor);
     });
 
     refresh();

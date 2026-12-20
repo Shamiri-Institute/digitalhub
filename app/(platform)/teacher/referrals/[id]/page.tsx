@@ -154,9 +154,8 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   ]);
   if (!detail) notFound();
   const { referral: r, student, facility } = detail;
-  // The emergency steps stay up until a clinician has seen the student, whether or not the
-  // referral has reached the clinical team yet (a clinical lead's emergency brief has not). An
-  // emergency reported after that stays up until the clinical team acts on it.
+  // The emergency steps stay up until a clinician has seen the student. An emergency reported after
+  // that stays up until the clinical team acts on it.
   const emergency =
     r.urgency === "EMERGENCY" &&
     r.status !== "CLOSED" &&
@@ -289,6 +288,7 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
             infoRequest: r.infoRequest,
             followUpDate: r.followUpDate && r.followUpDate.toISOString().slice(0, 10),
             sentToClinicalTeam: r.submittedAt !== null,
+            confirmBlocker: detail.confirmBlocker,
           }}
           followUpDue={followUpDue(r, new Date())}
           slipHref={r.status === "SELF_NAVIGATING" ? `/teacher/referrals/${r.id}/slip` : null}

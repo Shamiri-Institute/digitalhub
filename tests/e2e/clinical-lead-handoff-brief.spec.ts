@@ -4,7 +4,10 @@ import { eq } from "drizzle-orm";
 import { db } from "#/db/client";
 import type { ReferralUrgency } from "#/db/enums";
 import {
+  clinicalCaseReview,
+  clinicalCaseTermination,
   clinicalScreeningInfo,
+  clinicalSessionAttendance,
   school,
   student,
   teacherReferral,
@@ -12,6 +15,7 @@ import {
   teacherReferralClinicalNote,
   teacherReferralEvent,
 } from "#/db/schema";
+import { addClinicalSession, openCaseAction } from "#/tests/clinical-helpers";
 import { expect, test, type Undo } from "#/tests/fixtures";
 import { required, signIn, uniqueSuffix } from "#/tests/helpers";
 import { getUrl, searchRows, waitForHydration } from "#/tests/pages/helpers";
@@ -464,7 +468,9 @@ test("abuse in a brief goes to the clinical team without the parent's consent", 
   await expect(
     dialog.getByText("Tell the principal or the Children's Officer today, then tick this."),
   ).toBeVisible();
-  await dialog.getByLabel(/I have told the principal, or the Children's Officer/).check();
+  await dialog
+    .getByLabel(/The principal \(or the Children's Officer\) has been told today/)
+    .check();
   await dialog.getByRole("button", { name: "Confirm the brief" }).click();
   await expect(toast(page, "Brief confirmed and sent to the clinical team")).toBeVisible();
 
@@ -511,6 +517,13 @@ test("a brief whose case was terminated since it was sent can only be closed", a
   ).toBeVisible();
   expect(await referralOf(lc.kase.id)).toMatchObject({ status: "BRIEF_SENT", submittedAt: null });
   expect((await eventsOf(brief.id)).map((e) => e.type)).not.toContain("CONFIRMED");
+
+  // Back on the page, the teacher sees why before filling anything in, and no Confirm.
+  await page.reload();
+  await expect(
+    page.getByText("Shamiri has closed this case, so the brief can no longer be confirmed."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm the brief" })).toHaveCount(0);
 
   // The lead withdraws it, with a reason that is true, and the student is free to be referred again.
   await signIn(context, lc.lead.email);
@@ -592,5 +605,86 @@ test("a case referred on to another lead takes its brief with it: the new lead c
   expect(await referralOf(lc.kase.id)).toMatchObject({
     status: "CLOSED",
     closureOutcome: "BRIEF_WITHDRAWN",
+  });
+});
+
+test("a recent sexual assault turns a brief into an emergency for post-rape care", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lc = await leadCase(undo);
+  const brief = await seedBrief(lc);
+
+  await signIn(context, lc.setup.email);
+  await page.goto(getUrl(`/teacher/referrals/${brief.id}`));
+  const confirm = page.getByRole("button", { name: "Confirm the brief" });
+  await waitForHydration(confirm);
+  await confirm.click();
+  const dialog = page.getByRole("dialog", { name: "Confirm the brief" });
+  await dialog.getByLabel("Not yet, refused or unreachable").check();
+  await dialog.getByLabel("Unknown", { exact: true }).check();
+  await dialog.getByLabel(/suspected or disclosed abuse/).check();
+  await expect(dialog).toContainText("Report today, not just refer.");
+  await dialog.getByLabel("Sexual assault in the last 72 hours.").check();
+  await expect(dialog).toContainText("PEP to prevent HIV must start within 72 hours.");
+  await dialog.getByRole("button", { name: "Confirm the brief" }).click();
+  await expect(toast(page, "Brief confirmed and sent to the clinical team")).toBeVisible();
+
+  const sent = await referralOf(lc.kase.id);
+  expect(sent).toMatchObject({
+    status: "SUBMITTED",
+    urgency: "EMERGENCY",
+    service: "GBV_POST_RAPE_CARE",
+    sexualAssault72h: true,
+    abuseConcern: true,
+  });
+  required(sent?.submittedAt, "the submitted time");
+  expect(sent.dueAt?.getTime()).toBe(sent.submittedAt.getTime() + 60 * 60 * 1000);
+});
+
+test("terminating a case withdraws its brief the teacher has not confirmed", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lc = await leadCase(undo);
+  const brief = await seedBrief(lc);
+  await addClinicalSession(lc.kase.id, "S1");
+  undo(async () => {
+    const terminations = await db
+      .select({ id: clinicalCaseTermination.id })
+      .from(clinicalCaseTermination)
+      .where(eq(clinicalCaseTermination.caseId, lc.kase.id));
+    for (const { id } of terminations) {
+      await db.delete(clinicalCaseReview).where(eq(clinicalCaseReview.terminationId, id));
+    }
+    await db.delete(clinicalCaseTermination).where(eq(clinicalCaseTermination.caseId, lc.kase.id));
+    await db
+      .delete(clinicalSessionAttendance)
+      .where(eq(clinicalSessionAttendance.caseId, lc.kase.id));
+  });
+
+  await signIn(context, lc.lead.email);
+  await myCase(page, lc.pseudonym);
+  await openCaseAction(page, lc.pseudonym, "Terminate case");
+  const dialog = page.getByRole("dialog", { name: "Terminate Case" });
+  await dialog.getByRole("combobox").filter({ hasText: "Select session" }).click();
+  await page.getByRole("option", { name: /^S1 / }).click();
+  await dialog.getByRole("combobox").filter({ hasText: "Student no-show" }).click();
+  await page.getByRole("option", { name: "Student refused to return to sessions" }).click();
+  await dialog.getByRole("textbox", { name: /Termination Explanation/ }).fill("e2e brief");
+  await dialog.getByRole("button", { name: "Terminate Case" }).click();
+  await expect(dialog).toBeHidden();
+
+  expect(await referralOf(lc.kase.id)).toMatchObject({
+    status: "CLOSED",
+    closureOutcome: "BRIEF_WITHDRAWN",
+  });
+  expect((await eventsOf(brief.id)).at(-1)).toMatchObject({
+    type: "CLOSED",
+    actorRole: "CLINICAL_LEAD",
+    fromStatus: "BRIEF_SENT",
+    toStatus: "CLOSED",
   });
 });
