@@ -4,4 +4,5 @@ allowBuilds:
   esbuild: false
   protobufjs: false
 patchedDependencies:
+  "@vitejs/plugin-rsc@0.5.41": patches/@vitejs__plugin-rsc@0.5.41.patch
   vinext@1.4.9: patches/vinext@1.4.9.patch

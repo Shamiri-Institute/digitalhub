@@ -12,7 +12,7 @@ const useHeadless = process.env.CI ? { headless: true } : devices["Desktop Chrom
 export default defineConfig({
   testDir: "./tests/e2e",
   webServer: {
-    // CI and `pnpm run test:prod` set E2E_PROD=1 to serve a production build; `pnpm run test` uses `next dev`.
+    // CI and `pnpm run test:prod` set E2E_PROD=1 to serve a production build; `pnpm run test` uses the dev server.
     command: process.env.E2E_PROD ? "pnpm run start" : "pnpm run dev",
     timeout: 480 * 1000,
     port: Number(process.env.PORT ?? 3000),
@@ -20,7 +20,7 @@ export default defineConfig({
     stdout: showServerLogs,
     stderr: showServerLogs,
   },
-  // `next dev` compiles each page on first use, which can take longer than the default.
+  // The dev server compiles each page on first use, which can take longer than the default.
   timeout: process.env.E2E_PROD ? 30_000 : 3 * 60 * 1000,
   fullyParallel: true,
   forbidOnly: isCI,
@@ -30,7 +30,7 @@ export default defineConfig({
   // Workers share one server and database; more than one per two cores oversubscribes the machine.
   workers: isCI ? Math.max(1, Math.floor(availableParallelism() / 2)) : undefined,
   // Server actions write to a real database; 5s is short when several workers share one machine.
-  // `next dev` also compiles a page on first visit, so a cold dev server needs longer.
+  // The dev server also compiles a page on first visit, so a cold dev server needs longer.
   expect: { timeout: process.env.E2E_PROD ? 10_000 : 60_000 },
   use: {
     trace: "retain-on-failure",

@@ -43,7 +43,7 @@ env:
   NEXT_PUBLIC_APP_URL: http://localhost:3000
   # Baked in at build time: credential sign-in works, the development-only role switcher does not.
   NEXT_PUBLIC_ENV: testing
-  # Serve `next start` on the build; `next dev` hides bugs like #844.
+  # Serve `vinext start` on the build; the dev server hides bugs like #844.
   E2E_PROD: "1"
   TEST_USER_PASSWORD: TestPassword123!
 
@@ -172,11 +172,6 @@ jobs:
         with:
           browsers: "true"
       - uses: ./.github/actions/seaweedfs
-      - uses: actions/cache@v5
-        with:
-          path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Seed and build
         run: |
           (pnpm exec drizzle-kit migrate && pnpm exec tsx db/seed/seed.ts) > seed.log 2>&1 &

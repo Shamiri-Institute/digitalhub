@@ -1,3 +1,52 @@
+diff --git a/dist/client/dev-error-overlay-store.js b/dist/client/dev-error-overlay-store.js
+index 42fedcb7b7c18396b7190a56f9fdd3cb24790de7..1bfd609f314e57bd449d6850a0cd2bfb44a78ee8 100644
+--- a/dist/client/dev-error-overlay-store.js
++++ b/dist/client/dev-error-overlay-store.js
+@@ -1,5 +1,6 @@
+ // src/client/dev-error-overlay-store.ts
+ const MAX_DEV_OVERLAY_ERRORS = 50;
++const COLLAPSED_ERROR_SOURCES = new Set(["window-error", "unhandledrejection", "caught"]);
+ let snapshot = {
+ 	errors: [],
+ 	index: 0,
+@@ -30,7 +31,9 @@ function reportToOverlay(error) {
+ 	snapshot = {
+ 		errors,
+ 		index: errors.length - 1,
+-		minimized: false
++		// As in Next.js, runtime errors only count on the indicator until it is
++		// opened; build, server and uncaught render errors open the overlay.
++		minimized: COLLAPSED_ERROR_SOURCES.has(error.source) ? snapshot.errors.length === 0 || snapshot.minimized : false
+ 	};
+ 	emit();
+ 	return id;
+diff --git a/dist/server/app-browser-entry.js b/dist/server/app-browser-entry.js
+index a12a2bdb6db94578af4d933238fe092bc7600648..1da5a7b19e9af2c2d7fe6cd39cb45afe2146dc43 100644
+--- a/dist/server/app-browser-entry.js
++++ b/dist/server/app-browser-entry.js
+@@ -2,6 +2,7 @@ import { Fragment, createElement, startTransition, use, useEffect, useLayoutEffe
+ import { createFromFetch, createFromReadableStream, setServerCallback } from "@vitejs/plugin-rsc/browser";
+ import { flushSync } from "react-dom";
+ import { createRoot, hydrateRoot } from "react-dom/client";
++import * as devErrorOverlayModule from "../client/dev-error-overlay.js";
+ import "../client/instrumentation-client.js";
+ import { AppRouterAnnouncer } from "../client/app-router-announcer.js";
+ import { notifyAppRouterTransitionStart } from "../client/instrumentation-client-state.js";
+@@ -1064,10 +1065,12 @@ async function main() {
+ 	loadNavigationRuntimeRouteManifest();
+ 	if (hasServerActions) registerServerActionCallback();
+ 	installAppNavigationFailureListeners();
+-	if (HAS_CLIENT_REWRITES) await preloadHybridClientRouteOwner();
++	// No dynamic imports before hydrateRoot: the entry module graph delays the
++	// load event, so React is listening for events once the page has loaded.
++	if (HAS_CLIENT_REWRITES) preloadHybridClientRouteOwner();
+ 	let devErrorOverlay = null;
+ 	if (import.meta.env.DEV) {
+-		devErrorOverlay = await import("../client/dev-error-overlay.js");
++		devErrorOverlay = devErrorOverlayModule;
+ 		devErrorOverlay.installDevErrorOverlay();
+ 		devErrorOverlay.installViteHmrErrorHandler(import.meta.hot);
+ 		if (document.documentElement.id !== "__next_error__") devErrorOverlay.reportInitialDevServerErrors();
 diff --git a/dist/server/app-browser-server-action-client.js b/dist/server/app-browser-server-action-client.js
 index 4363ff449c40a0b93a4fb1d5e3825a7058187866..acba9eac7febe2f8ef78902db71eb8b376a6ec08 100644
 --- a/dist/server/app-browser-server-action-client.js
@@ -33,9 +82,31 @@ index 4cbd14e6a132627e9bb37dc1f3c6f952eeaab621..1c358cf08bd8d992693c9824830e4b14
  			redirectHeaders.set(ACTION_REDIRECT_STATUS_HEADER, String(actionRedirect.status));
  			for (const cookie of actionPendingCookies) redirectHeaders.append("Set-Cookie", cookie);
 diff --git a/dist/shims/app-router-navigation.js b/dist/shims/app-router-navigation.js
-index 60f3e4a1890264b8f4f26bc4358ee80814f455b1..d1cc1243e0a728a5b6b36d2c0a389f4fc7a61397 100644
+index 60f3e4a1890264b8f4f26bc4358ee80814f455b1..bb7ddc920af3a134f48a16ae9a61e4d58b4f086a 100644
 --- a/dist/shims/app-router-navigation.js
 +++ b/dist/shims/app-router-navigation.js
+@@ -1,3 +1,4 @@
++import * as hybridClientRouteOwnerImport from "./internal/hybrid-client-route-owner.js";
+ import { NEXT_ROUTER_PREFETCH_HEADER, NEXT_ROUTER_SEGMENT_PREFETCH_HEADER, VINEXT_INTERCEPTION_CONTEXT_HEADER, VINEXT_MOUNTED_SLOTS_HEADER, VINEXT_RSC_RENDER_MODE_HEADER } from "../server/app-rsc-vary.js";
+ import * as React from "react";
+ import { addNavigationTransitionTypes } from "./internal/navigation-transition-types.js";
+@@ -44,12 +45,11 @@ import { cancelAppPrefetchFetch, promoteAppPrefetchFetch, releaseAppPrefetchFetc
+ const HAS_PAGES_ROUTER = process.env.__VINEXT_HAS_PAGES_ROUTER !== "false";
+ const HAS_CLIENT_REWRITES = process.env.__VINEXT_HAS_CLIENT_REWRITES !== "false";
+ let hybridClientRouteOwnerModule = null;
+-let hybridClientRouteOwnerModulePromise = null;
+ /** Load rewrite-aware hybrid route ownership before navigation becomes interactive. */
+-async function preloadHybridClientRouteOwner() {
+-	if (hybridClientRouteOwnerModule) return;
+-	hybridClientRouteOwnerModulePromise ??= import("./internal/hybrid-client-route-owner.js");
+-	hybridClientRouteOwnerModule = await hybridClientRouteOwnerModulePromise;
++// Imported statically, so hydration does not wait on a dynamic import that
++// starts after the page's load event.
++function preloadHybridClientRouteOwner() {
++	hybridClientRouteOwnerModule = hybridClientRouteOwnerImport;
+ }
+ function resolveLoadedHybridClientRewriteHref(href, basePath) {
+ 	return hybridClientRouteOwnerModule?.resolveHybridClientRewriteHref(href, basePath) ?? null;
 @@ -1313,6 +1313,7 @@ function releaseScheduledAppRouterNavigationAfterCurrentTask(release) {
  }
  let inFlightAppRouterNavigationCount = 0;
@@ -69,10 +140,10 @@ index 60f3e4a1890264b8f4f26bc4358ee80814f455b1..d1cc1243e0a728a5b6b36d2c0a389f4f
  			rscNavigate(window.location.href, 0, "refresh", void 0, void 0, true).finally(pingVisibleLinksOnceNavigationsSettle);
  		};
 diff --git a/dist/shims/dynamic.js b/dist/shims/dynamic.js
-index 1f0a70c02d55455b86cddbfc603c0e2a15215218..9cdd35c9072baabde9ba7d587b26fcde445699b9 100644
+index 1f0a70c02d55455b86cddbfc603c0e2a15215218..f199b7072894c16d84d67facf17ca33b56843c04 100644
 --- a/dist/shims/dynamic.js
 +++ b/dist/shims/dynamic.js
-@@ -191,14 +191,22 @@ function dynamic(dynamicInput, options) {
+@@ -191,14 +191,29 @@ function dynamic(dynamicInput, options) {
  			SSRFalse.displayName = "DynamicSSRFalse";
  			return SSRFalse;
  		}
@@ -89,11 +160,18 @@ index 1f0a70c02d55455b86cddbfc603c0e2a15215218..9cdd35c9072baabde9ba7d587b26fcde
  			const isAppRouterTree = useIsAppRouterTree();
  			const mounted = React.useSyncExternalStore(subscribeNoop, getClientSnapshot, getServerSnapshot);
  			const { LazyComponent, retry, retryKey } = useRetryableLazyComponent(loader, InitialLazyComponent);
++			const rendered = React.useRef(null);
  			if (!mounted) return LoadingComponent ? React.createElement(LoadingComponent, createDynamicLoadingProps({ retry })) : null;
  			const fallback = LoadingComponent ? React.createElement(LoadingComponent, createDynamicLoadingProps({ retry })) : null;
 -			const lazyElement = createElementWithProps(LazyComponent, props);
-+			// A loaded component renders without suspending, so it is not held back by React's fallback throttle.
-+			const lazyElement = createElementWithProps(LazyComponent === InitialLazyComponent && LoadedComponent ? LoadedComponent : LazyComponent, props);
++			// A loaded component renders without suspending, so it is not held back by
++			// React's fallback throttle. The type is chosen once, so a load that
++			// finishes later does not remount what the lazy component rendered.
++			if (rendered.current?.lazy !== LazyComponent) rendered.current = {
++				lazy: LazyComponent,
++				type: LazyComponent === InitialLazyComponent && LoadedComponent ? LoadedComponent : LazyComponent
++			};
++			const lazyElement = createElementWithProps(rendered.current.type, props);
  			let content = lazyElement;
  			if (LoadingComponent && !isAppRouterTree) {
  				const ErrorBoundary = getDynamicErrorBoundary();

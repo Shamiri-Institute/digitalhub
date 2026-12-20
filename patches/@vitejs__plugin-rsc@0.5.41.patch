@@ -1,0 +1,104 @@
+diff --git a/dist/core/browser.js b/dist/core/browser.js
+index 8cdb4555a016f0d9f619f7985406b33d5fc9caae..8d5d8b143d6c8769e3b3cfea1741beb4fc2a22af 100644
+--- a/dist/core/browser.js
++++ b/dist/core/browser.js
+@@ -6,7 +6,15 @@ function setRequireModule(options) {
+ 	if (init) return;
+ 	init = true;
+ 	const requireModule = memoize((id) => {
+-		return options.load(removeReferenceCacheTag(id));
++		id = removeReferenceCacheTag(id);
++		// A reference its script has already run resolves at once, so React does
++		// not suspend hydration on it.
++		const loaded = globalThis.__vite_rsc_loaded_client_references__?.get(id);
++		if (loaded) return Object.assign(Promise.resolve(loaded), {
++			status: "fulfilled",
++			value: loaded
++		});
++		return options.load(id);
+ 	});
+ 	globalThis.__vite_rsc_client_require__ = requireModule;
+ 	setInternalRequire();
+diff --git a/dist/plugin-BRpRKOyv.js b/dist/plugin-BRpRKOyv.js
+index 6f48c9473aa495bdb59b7fe0082ee4e391798d34..043d897b0856f3c1d23397d622c4f5ebaaffdb6a 100644
+--- a/dist/plugin-BRpRKOyv.js
++++ b/dist/plugin-BRpRKOyv.js
+@@ -1260,20 +1260,43 @@ export function createRpcClient(params) {
+ 				}
+ 			}
+ 		},
+-		createVirtualPlugin(VIRTUAL_ENTRIES.browser.slice(8), async function() {
+-			assert(this.environment.mode === "dev");
+-			let code = "";
+-			if (await this.resolve("/@react-refresh")) code += `
++		{
++			name: "rsc:dev-client-reference-script",
++			apply: "serve",
++			configureServer(server) {
++				// A module that imports the browser entry, then one client reference,
++				// at the URLs the browser runtime imports them from, and registers the
++				// reference so hydration can require it without waiting.
++				server.middlewares.use((req, res, next) => {
++					if (!req.url?.startsWith("/@vite-rsc/client-reference?")) return next();
++					const id = new URLSearchParams(req.url.slice(req.url.indexOf("?") + 1)).get("id");
++					if (!id?.startsWith("/")) return next();
++					const base = server.config.base.replace(/\/?$/, "/");
++					res.setHeader("content-type", "text/javascript");
++					res.setHeader("cache-control", "no-cache");
++					res.end(`import ${JSON.stringify(base + "@id/__x00__" + VIRTUAL_ENTRIES.browser)};\nimport * as m from ${JSON.stringify(base + id.slice(1))};\n(globalThis.__vite_rsc_loaded_client_references__ ??= new Map()).set(${JSON.stringify(id)}, m);\n`);
++				});
++			}
++		},
++		createVirtualPlugin("vite-rsc/browser-preamble", function() {
++			return `
+ import RefreshRuntime from "/@react-refresh";
+ RefreshRuntime.injectIntoGlobalHook(window);
+ window.$RefreshReg$ = () => {};
+ window.$RefreshSig$ = () => (type) => type;
+ window.__vite_plugin_react_preamble_installed__ = true;
+ `;
++		}),
++		createVirtualPlugin(VIRTUAL_ENTRIES.browser.slice(8), async function() {
++			assert(this.environment.mode === "dev");
++			let code = "";
++			// Static imports, so the entry is part of the page's module graph and runs
++			// before the load event; the preamble module still evaluates first.
++			if (await this.resolve("/@react-refresh")) code += `import "virtual:vite-rsc/browser-preamble";\n`;
+ 			const source = getEntrySource(this.environment.config, "index");
+ 			const resolvedEntry = await this.resolve(source);
+ 			assert(resolvedEntry, `[vite-rsc] failed to resolve entry '${source}'`);
+-			code += `await import(${JSON.stringify(resolvedEntry.id)});`;
++			code += `import ${JSON.stringify(resolvedEntry.id)};`;
+ 			code += `
+ const ssrCss = document.querySelectorAll("link[rel='stylesheet']");
+ import.meta.hot.on("vite:beforeUpdate", () => {
+diff --git a/dist/shared-DJOndxGH.js b/dist/shared-DJOndxGH.js
+index 060311231dbbd6c7b4dc99a49f5f27dfb6f24736..d449cf31da0f94a0312a3898ee4f672449a50352 100644
+--- a/dist/shared-DJOndxGH.js
++++ b/dist/shared-DJOndxGH.js
+@@ -46,7 +46,7 @@ function initialize() {
+ 				/* @vite-ignore */
+ 				id
+ ), id, {
+-				js: [],
++				js: [import.meta.env.BASE_URL.replace(/\/?$/, "/") + "@vite-rsc/client-reference?id=" + encodeURIComponent(id)],
+ 				css: (await import(
+ 					/* @vite-ignore */
+ 					"/@id/__x00__" + toCssVirtual({
+@@ -87,6 +87,16 @@ function preloadDeps(deps) {
+ 	const nonce = resourceOptionsCallback?.()?.nonce;
+ 	const clientEntryJsSet = new Set(assetsManifest.clientEntryDeps?.js ?? []);
+ 	for (const href of deps.js) {
++		if (!import.meta.env.__vite_rsc_build__) {
++			// In dev each client reference is its own module: run it from a script
++			// tag, after the browser entry, as a build runs its chunks, so it has
++			// loaded by the load event and hydration does not wait on it.
++			ReactDOM.preinitModule(href, {
++				crossOrigin: "",
++				nonce
++			});
++			continue;
++		}
+ 		const options = {
+ 			as: "script",
+ 			crossOrigin: "",
