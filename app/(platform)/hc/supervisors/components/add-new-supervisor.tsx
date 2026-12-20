@@ -52,7 +52,7 @@ export default function AddNewSupervisor() {
         <Plus className="h-4 w-4" />
         Add supervisor
       </DialogTrigger>
-      <DialogContent className="w-2/5 max-w-none">
+      <DialogContent className="lg:w-2/5 lg:max-w-none">
         <AddNewSupervisorForm close={() => setIsOpen(false)} />
       </DialogContent>
     </Dialog>

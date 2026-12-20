@@ -60,7 +60,7 @@ type SchoolDetailsFormProps = {
 export default function SchoolDetailsForm(props: SchoolDetailsFormProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.setOpen}>
-      <DialogContent className="max-w-none sm:w-1/2">
+      <DialogContent className="sm:w-1/2 sm:max-w-none">
         <SchoolDetailsFormContent {...props} />
       </DialogContent>
     </Dialog>

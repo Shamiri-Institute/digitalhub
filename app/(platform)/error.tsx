@@ -1,6 +1,7 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
+import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { Button } from "#/components/ui/button";
@@ -15,26 +16,28 @@ export default function PlatformError({ error, retry }: { error: unknown; retry:
   }, [error]);
 
   return (
-    <div className="flex w-full items-start justify-center px-4 py-16">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border bg-background shadow-lg">
-        <div className="space-y-3 px-4 py-6 text-center sm:px-16">
-          <h1 className="text-xl font-semibold">Oops! Something went wrong!</h1>
+    <div className="flex w-full items-center justify-center px-6 py-20">
+      <div className="flex max-w-sm flex-col items-center gap-5 text-center">
+        <span
+          aria-hidden
+          className="grid size-14 place-items-center rounded-2xl bg-white text-shamiri-dark-orange shadow-panel"
+        >
+          <TriangleAlert className="size-7" />
+        </span>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-shamiri-black">Something went wrong</h1>
           <p className="text-sm text-muted-foreground">
             This page could not load. Try again. If the problem continues, email{" "}
             <Link
               href="mailto:tech-support@shamiri.institute"
-              className="text-shamiri-new-blue hover:underline"
+              className="font-medium text-shamiri-new-blue hover:underline"
             >
               tech-support@shamiri.institute
             </Link>
             .
           </p>
         </div>
-        <div className="border-t bg-background-secondary px-4 py-8 sm:px-16">
-          <Button className="w-full" onClick={retry}>
-            Try again
-          </Button>
-        </div>
+        <Button onClick={retry}>Try again</Button>
       </div>
     </div>
   );

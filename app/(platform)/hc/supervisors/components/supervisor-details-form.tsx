@@ -53,7 +53,7 @@ type SupervisorDetailsFormProps = {
 export default function SupervisorDetailsForm(props: SupervisorDetailsFormProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="w-2/5 max-w-none">
+      <DialogContent className="lg:w-2/5 lg:max-w-none">
         <SupervisorDetailsFormForm {...props} />
       </DialogContent>
     </Dialog>

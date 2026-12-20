@@ -66,7 +66,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0",
+        "fixed inset-0 z-50 bg-shamiri-black/40 transition-opacity duration-200 ease-out data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-150",
         className,
       )}
       {...props}
@@ -86,11 +86,12 @@ function DialogContent({
   return (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Viewport className="fixed inset-0 z-50 grid place-items-center overflow-y-auto py-4">
+      <DialogPrimitive.Viewport className="fixed inset-0 z-50 grid items-end justify-items-center overflow-y-auto overscroll-contain pt-10 sm:items-center sm:px-4 sm:py-6">
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           className={cn(
-            "relative z-50 grid w-full max-w-lg gap-4 border bg-background p-6 shadow-lg duration-200 outline-none data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:motion-safe:zoom-out-95 data-open:motion-safe:zoom-in-95 sm:rounded-lg",
+            // A sheet from the bottom edge on phones, where thumbs are; a centred card from sm up.
+            "relative z-50 grid w-full max-w-lg gap-4 rounded-t-2xl bg-background p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-dialog outline-none transition-[translate,scale,opacity] duration-300 ease-drawer data-starting-style:translate-y-full data-ending-style:translate-y-full data-ending-style:duration-200 sm:rounded-2xl sm:pb-6 sm:duration-200 sm:ease-out-quint sm:data-starting-style:translate-y-2 sm:data-starting-style:scale-[0.97] sm:data-starting-style:opacity-0 sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-[0.98] sm:data-ending-style:opacity-0 sm:data-ending-style:duration-150",
             className,
           )}
           initialFocus={() => {
@@ -105,12 +106,17 @@ function DialogContent({
           finalFocus={() => (openerRef.current?.isConnected ? openerRef.current : true)}
           {...props}
         >
+          <span
+            aria-hidden
+            className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-shamiri-light-grey sm:hidden"
+          />
           {children}
           <DialogPrimitive.Close
+            data-slot="dialog-close"
             disabled={isSaving}
-            className="absolute right-2 top-2 rounded-sm p-2 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-30"
+            className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-shamiri-text-grey transition-colors hover:bg-accent hover:text-shamiri-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue disabled:pointer-events-none disabled:opacity-30"
           >
-            <X className="h-4 w-4" />
+            <X className="size-4" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         </DialogPrimitive.Popup>
@@ -120,12 +126,12 @@ function DialogContent({
 }
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
+  <div className={cn("flex flex-col gap-1.5 pr-8 text-left", className)} {...props} />
 );
 DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex sm:flex-row sm:justify-end sm:space-x-2", className)} {...props} />
+  <div className={cn("flex flex-wrap gap-2 sm:flex-row sm:justify-end", className)} {...props} />
 );
 DialogFooter.displayName = "DialogFooter";
 
@@ -136,7 +142,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-xl leading-7", className)}
+      className={cn("text-lg leading-7 tracking-tight", className)}
       {...props}
     />
   );

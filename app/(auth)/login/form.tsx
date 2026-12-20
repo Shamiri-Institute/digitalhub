@@ -78,10 +78,11 @@ export function LoginForm() {
               toast({ title: "Could not start Google sign-in", variant: "destructive" });
             });
         }}
-        className="flex gap-2"
+        className="flex h-11 w-full gap-2.5 text-[0.9375rem]"
+        loading={clickedGoogle}
         data-testid="google-login"
       >
-        <Icons.google className="h-4 w-4" />
+        {!clickedGoogle && <Icons.google className="size-4" />}
         Continue with Google
       </Button>
 
@@ -92,7 +93,7 @@ export function LoginForm() {
               <span className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background-secondary px-2 text-muted-foreground">
+              <span className="bg-white px-2 tracking-caps text-muted-foreground">
                 Or continue with email
               </span>
             </div>
@@ -126,7 +127,7 @@ export function LoginForm() {
             <Button
               type="submit"
               variant="outline"
-              className="w-full"
+              className="h-10 w-full"
               disabled={isLoading}
               data-testid="credentials-login"
             >
@@ -134,7 +135,7 @@ export function LoginForm() {
             </Button>
           </form>
 
-          <div className="rounded-md bg-shamiri-light-orange/10 p-3 text-center">
+          <div className="rounded-lg bg-shamiri-light-orange/10 p-3 text-center">
             <p className="text-xs text-shamiri-dark-orange">
               Development mode - Email login is only available in non-production environments
             </p>

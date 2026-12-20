@@ -49,7 +49,7 @@ export default function RescheduleSession({
     <div>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogPortal>
-          <DialogContent className="flex w-1/3 max-w-none flex-col gap-4">
+          <DialogContent className="flex flex-col gap-4 lg:w-1/3 lg:max-w-none">
             <DialogHeader>
               <DialogTitle className="text-xl font-semibold">Reschedule session</DialogTitle>
             </DialogHeader>

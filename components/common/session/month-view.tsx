@@ -162,9 +162,12 @@ export function MonthCalendarCell({
             })}
           >
             <div
-              className={cn("flex h-6 w-6 items-center justify-center rounded-full p-0.5", {
-                "bg-shamiri-new-blue text-white": isSameDay(date, state.focusedDate),
-              })}
+              className={cn(
+                "flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm font-medium tabular-nums",
+                {
+                  "bg-shamiri-new-blue text-white": isSameDay(date, state.focusedDate),
+                },
+              )}
             >
               {formattedDate}
             </div>

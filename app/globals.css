@@ -12,9 +12,9 @@
 }
 
 /*
-  Figma "Shamiri Hub Redesign" type and elevation. Paragraphs are Inter Medium, headings Figtree
-  SemiBold, and no style uses another weight. Sizes stay on Tailwind's scale, which matches Figma's
-  P3 14/20, P2 16/24, H4 20/28, H3 24/32; only H2 36 needs its 48px line height.
+  Type. Inter for interface text (400 body, 500 labels and controls, 600 emphasis) and Figtree
+  SemiBold for headings. Inter's stylistic sets: cv11 (single-storey a) and ss01 (open digits) read
+  calmer at small sizes; tables and counters switch to tabular figures.
 */
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -24,14 +24,39 @@
 @theme {
   --text-4xl--line-height: 3rem;
   --tracking-caps: 0.04em;
+  --tracking-heading: -0.02em;
 
-  --shadow-xs: 0 1px 1px 0 rgb(0 0 0 / 0.06);
-  --shadow-sm:
-    0 1px 1px 0 rgb(0 0 0 / 0.08), 0 2px 1px 0 rgb(0 0 0 / 0.06), 0 1px 3px 0 rgb(0 0 0 / 0.1);
+  /*
+    Elevation. Surfaces resting on the page get a hairline ring and almost no shadow; only what
+    floats above the page (menus, popovers, dialogs) casts one. Shadows are tinted with the slate
+    of the neutrals rather than pure black, so they read as depth instead of dirt.
+  */
+  --shadow-xs: 0 1px 2px 0 rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 2px 0 rgb(16 24 40 / 0.06), 0 1px 3px 0 rgb(16 24 40 / 0.06);
   --shadow-md:
-    0 6px 10px 0 rgb(0 0 0 / 0.08), 0 1px 18px 0 rgb(0 0 0 / 0.06), 0 3px 5px 0 rgb(0 0 0 / 0.1);
+    0 0 0 1px rgb(16 24 40 / 0.04), 0 4px 8px -2px rgb(16 24 40 / 0.08),
+    0 2px 4px -2px rgb(16 24 40 / 0.04);
   --shadow-lg:
-    0 24px 38px 0 rgb(0 0 0 / 0.04), 0 9px 46px 0 rgb(0 0 0 / 0.06), 0 11px 15px 0 rgb(0 0 0 / 0.1);
+    0 0 0 1px rgb(16 24 40 / 0.04), 0 12px 24px -6px rgb(16 24 40 / 0.12),
+    0 4px 8px -4px rgb(16 24 40 / 0.06);
+  --shadow-xl:
+    0 0 0 1px rgb(16 24 40 / 0.05), 0 24px 48px -12px rgb(16 24 40 / 0.22),
+    0 8px 16px -8px rgb(16 24 40 / 0.08);
+  --shadow-popover:
+    0 0 0 1px rgb(16 24 40 / 0.06), 0 10px 24px -6px rgb(16 24 40 / 0.14),
+    0 3px 6px -3px rgb(16 24 40 / 0.08);
+  --shadow-dialog:
+    0 0 0 1px rgb(16 24 40 / 0.06), 0 24px 56px -12px rgb(16 24 40 / 0.28),
+    0 8px 16px -8px rgb(16 24 40 / 0.1);
+  --shadow-panel: 0 0 0 1px rgb(16 24 40 / 0.06), 0 1px 2px 0 rgb(16 24 40 / 0.04);
+  --shadow-button-brand:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.14), 0 1px 2px 0 rgb(0 52 102 / 0.3),
+    0 0 0 1px rgb(0 82 160 / 1);
+
+  /* Motion. Ease-out for anything entering or leaving, the drawer curve for sheets. */
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-quint: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
@@ -43,32 +68,40 @@
   --color-brand-foreground: hsl(var(--brand-foreground));
 
   /*
-    Figma "Shamiri Hub Redesign" variables. The Light/<hue>/Base values fail WCAG AA as text, so
-    fills, chart marks, borders and tints use them exactly, and text (and fills under white text)
-    uses the darker AA step of the same hue: new-blue, green, light-red, text-grey, dark-orange.
+    Brand and status colors from Figma "Shamiri Hub Redesign". The Light/<hue>/Base values fail
+    WCAG AA as text, so fills, chart marks, borders and tints use them exactly, and text (and fills
+    under white text) uses the darker AA step of the same hue: new-blue, green, light-red,
+    text-grey, dark-orange.
+
+    The neutrals are a cool slate: one hue family from the canvas to the text, so the greys sit
+    with the brand blue instead of against it. Every text grey passes AA on white and on the canvas.
   */
-  --color-background-secondary: #f7f7f7;
+  --color-background-secondary: #f8f9fa;
+  --color-shell: #f3f4f6;
   --color-shamiri-light-red: #cb1515;
   --color-shamiri-light-red-background-base: #ff3b3b;
   --color-shamiri-new-blue: #0069cc;
-  --color-shamiri-new-light-blue: #e5f3ff;
+  --color-shamiri-new-blue-hover: #005bb5;
+  --color-shamiri-new-blue-active: #004f9e;
+  --color-shamiri-new-light-blue: #eaf4ff;
   --color-shamiri-new-lighter-blue: #cce7ff;
   --color-shamiri-dark-blue: #002244;
-  --color-shamiri-text-grey: #686868;
-  --color-shamiri-text-dark-grey: #585757;
-  --color-shamiri-light-grey: #e8e8e8;
+  --color-shamiri-text-grey: #60646c;
+  --color-shamiri-text-dark-grey: #464b53;
+  --color-shamiri-light-grey: #e4e6ea;
   --color-shamiri-graph-blue: #0085ff;
   --color-shamiri-graph-green: #00ba34;
   --color-shamiri-graph-yellow: #facc15;
   --color-shamiri-graph-purple: #8b2ce9;
   --color-shamiri-graph-red: #e92c2c;
   --color-shamiri-red: var(--color-shamiri-light-red);
-  --color-shamiri-black: #1c1c1c;
-  --color-shamiri-light-green: #e5f8eb;
+  --color-shamiri-black: #1a1d21;
+  --color-shamiri-light-green: #e9f8ee;
   --color-shamiri-green: #008024;
-  --color-shamiri-border-green: #ccf1d6;
+  --color-shamiri-border-green: #c6ecd2;
   --color-shamiri-light-orange: #f98600;
   --color-shamiri-dark-orange: #a35700;
+  --color-shamiri-placeholder: #8b8f98;
   --color-canvas: hsl(var(--canvas));
 
   --color-primary: hsl(var(--primary));
@@ -94,7 +127,7 @@
 
   --color-grey-c3: var(--color-shamiri-text-grey);
   --color-grey-border: var(--color-shamiri-light-grey);
-  --color-grey-bg: #fcfcfc;
+  --color-grey-bg: #fbfbfc;
   --color-green-border: var(--color-shamiri-border-green);
   --color-green-bg: var(--color-shamiri-light-green);
   --color-green-base: var(--color-shamiri-green);
@@ -115,9 +148,31 @@
 
   --shadow-inner-2: 6px 0 6px 0 rgba(0, 0, 0, 0.06) inset, -6px 0 6px 0 rgba(0, 0, 0, 0.1) inset;
 
+  --animate-nav-progress: nav-progress 8s var(--ease-out-quint) forwards;
+  --animate-fade-in-late: fade-in 200ms ease-out 250ms both;
+
   @keyframes shimmer {
     100% {
       transform: translateX(100%);
+    }
+  }
+
+  /* Creeps toward the end without reaching it, so a slow page still shows progress. */
+  @keyframes nav-progress {
+    0% {
+      transform: scaleX(0);
+    }
+    20% {
+      transform: scaleX(0.45);
+    }
+    100% {
+      transform: scaleX(0.92);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
     }
   }
 }
@@ -151,57 +206,6 @@
   scrollbar-width: none; /* Firefox */
 }
 
-@utility nav-link {
-  @apply flex cursor-pointer gap-2 px-4 py-3 transition ease-in-out lg:px-0 lg:py-0;
-
-  & svg {
-    @apply text-shamiri-text-grey;
-  }
-
-  &:hover {
-    @apply text-shamiri-new-blue;
-  }
-
-  &:hover svg {
-    @apply text-shamiri-new-blue;
-  }
-}
-
-@utility tab-link {
-  border-bottom-width: 3px;
-  @apply flex items-center gap-2 whitespace-nowrap border-transparent py-2 font-medium transition ease-in-out;
-
-  & svg {
-    @apply shrink-0 text-shamiri-text-grey transition ease-in-out;
-  }
-
-  &.active {
-    @apply border-shamiri-new-blue text-shamiri-new-blue;
-  }
-
-  &:hover {
-    @apply border-shamiri-new-blue text-shamiri-new-blue;
-  }
-
-  &.active svg {
-    @apply text-shamiri-new-blue;
-  }
-
-  &:hover svg {
-    @apply text-shamiri-new-blue;
-  }
-}
-
-@utility active {
-  &.tab-link {
-    @apply border-shamiri-new-blue text-shamiri-new-blue;
-  }
-
-  &.tab-link svg {
-    @apply text-shamiri-new-blue;
-  }
-}
-
 @utility schedule-table {
   @apply w-full table-fixed border-separate overflow-hidden border border-grey-border bg-white [border-spacing:0];
 
@@ -210,7 +214,7 @@
   }
 
   & th {
-    @apply w-[150px] px-4 py-3 text-left lg:w-full;
+    @apply w-[150px] px-4 py-2.5 text-left text-[0.8125rem] font-medium text-shamiri-text-grey lg:w-full;
   }
 
   & td {
@@ -251,14 +255,10 @@
 }
 
 @utility data-table {
-  @apply border-separate border-spacing-0 rounded border border-grey-border;
+  @apply border-separate border-spacing-0 rounded-xl border border-grey-border;
 
   & tbody tr {
-    @apply transition ease-in-out;
-  }
-
-  & tbody td {
-    @apply transition ease-in-out;
+    @apply transition-colors duration-100;
   }
 }
 
@@ -266,34 +266,84 @@
   @apply w-[50px]! min-w-[50px]! max-w-[60px]!;
 }
 
+/* A segmented control: the chosen segment is a raised white chip inside a sunken track. */
 @utility form-toggle {
-  @apply mt-1.5 justify-start rounded-md border bg-background-secondary text-shamiri-text-dark-grey;
+  @apply mt-1.5 justify-start gap-0.5 rounded-[0.625rem] bg-shell p-0.5 text-shamiri-text-dark-grey ring-1 ring-black/[0.04] ring-inset;
 
   & .form-toggle-button {
-    @apply flex-1 text-base transition ease-in-out;
+    @apply h-8 flex-1 rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 hover:bg-black/[0.04] hover:text-shamiri-black;
   }
 
   & .form-toggle-button[data-pressed] {
-    @apply border bg-white text-shamiri-black drop-shadow-xl;
+    @apply bg-white text-shamiri-black shadow-panel hover:bg-white;
   }
 }
 
 @utility form-toggle-button {
   .form-toggle & {
-    @apply flex-1 text-base transition ease-in-out;
+    @apply h-8 flex-1 rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 hover:bg-black/[0.04] hover:text-shamiri-black;
   }
 
   .form-toggle &[data-pressed] {
-    @apply border bg-white text-shamiri-black drop-shadow-xl;
+    @apply bg-white text-shamiri-black shadow-panel hover:bg-white;
   }
 }
 
 @utility arrow-button {
-  @apply flex cursor-pointer items-center justify-center border px-3 py-1.5 text-shamiri-text-dark-grey hover:text-shamiri-new-blue hover:drop-shadow-sm active:scale-95;
+  @apply flex cursor-pointer items-center justify-center border bg-white px-3 py-1.5 text-shamiri-text-dark-grey transition-[background-color,color,scale] duration-150 hover:bg-background-secondary hover:text-shamiri-black active:scale-95;
 }
 
-@utility accordion-button {
-  @apply cursor-pointer rounded-md px-3 py-1.5 text-sm text-shamiri-new-blue hover:bg-accent active:scale-95;
+/* App shell items. Classes here rather than inline: every page's HTML repeats them per tab. */
+@utility sidebar-item {
+  @apply relative flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-shamiri-text-dark-grey outline-none transition-[background-color,color,box-shadow] duration-150 hover:bg-black/[0.045] hover:text-shamiri-black focus-visible:ring-2 focus-visible:ring-shamiri-new-blue;
+
+  &[aria-current="page"],
+  &[data-active="true"] {
+    @apply bg-white text-shamiri-black shadow-panel;
+  }
+
+  [data-sidebar="collapsed"] & {
+    @apply justify-center px-0;
+  }
+
+  & > .sidebar-icon {
+    @apply text-shamiri-text-grey;
+  }
+
+  &:hover > .sidebar-icon {
+    @apply text-shamiri-black;
+  }
+
+  &[aria-current="page"] > .sidebar-icon,
+  &[data-active="true"] > .sidebar-icon {
+    @apply text-shamiri-new-blue;
+  }
+}
+
+@utility tab-bar-item {
+  @apply flex flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium text-shamiri-text-grey outline-none;
+
+  &[aria-current="page"],
+  &[data-active="true"] {
+    @apply text-shamiri-new-blue;
+  }
+
+  & > .tab-bar-pill {
+    @apply grid h-7 w-14 place-items-center rounded-full transition-colors duration-200;
+  }
+
+  &:active > .tab-bar-pill {
+    @apply bg-black/5;
+  }
+
+  &[aria-current="page"] > .tab-bar-pill,
+  &[data-active="true"] > .tab-bar-pill {
+    @apply bg-shamiri-new-light-blue;
+  }
+
+  &:focus-visible > .tab-bar-pill {
+    @apply ring-2 ring-shamiri-new-blue;
+  }
 }
 
 @utility custom-radio {
@@ -375,15 +425,25 @@
 }
 
 @utility pagination {
-  @apply flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border shadow-sm transition ease-in-out hover:bg-shamiri-new-blue hover:text-white;
+  @apply flex size-9 cursor-pointer items-center justify-center rounded-lg border bg-white text-sm font-medium tabular-nums text-shamiri-text-dark-grey shadow-xs transition-[background-color,color,border-color] duration-150 hover:bg-background-secondary hover:text-shamiri-black;
 
   &[aria-current="page"] {
-    @apply cursor-default bg-shamiri-new-blue text-white;
+    @apply cursor-default border-shamiri-new-blue bg-shamiri-new-blue text-white shadow-button-brand hover:bg-shamiri-new-blue hover:text-white;
   }
 
   &:disabled {
     @apply pointer-events-none opacity-50 shadow-none hover:bg-transparent hover:text-shamiri-black;
   }
+}
+
+/* The sign-in page's brand panel: deep navy lit by soft blue light, drawn without an image. */
+@utility auth-backdrop {
+  background-color: var(--color-shamiri-dark-blue);
+  background-image:
+    radial-gradient(60% 50% at 85% 10%, rgb(0 133 255 / 0.55), transparent 70%),
+    radial-gradient(50% 45% at 10% 95%, rgb(0 105 204 / 0.6), transparent 70%),
+    radial-gradient(40% 35% at 70% 75%, rgb(139 44 233 / 0.22), transparent 70%),
+    linear-gradient(160deg, rgb(255 255 255 / 0.04), transparent 40%);
 }
 
 @utility transparent-number-arrows {
@@ -399,33 +459,33 @@
 
 @layer base {
   :root {
-    /* Figma Light/Grayscale: Content 1 #1c1c1c, Border #e8e8e8, Background Secondary #f7f7f7 */
+    /* Slate neutrals: text #1c2024, secondary text #60646c, hairlines #e6e7eb, inputs #dcdde3. */
     --background: 0 0% 100%;
-    --foreground: 0 0% 11%;
+    --foreground: 210 12% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 11%;
+    --card-foreground: 210 12% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 11%;
+    --popover-foreground: 210 12% 12%;
 
-    --primary: 0 0% 11%;
+    --primary: 210 12% 12%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 97%;
-    --secondary-foreground: 0 0% 11%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 210 12% 12%;
 
-    --muted: 0 0% 97%;
-    --muted-foreground: 0 0% 41%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 6% 40%;
 
-    --accent: 208 100% 95%;
-    --accent-foreground: 0 0% 11%;
+    --accent: 225 15% 95%;
+    --accent-foreground: 210 12% 12%;
 
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 91%;
-    --input: 0 0% 91%;
-    --ring: 209 100% 50%;
+    --border: 228 11% 91%;
+    --input: 231 11% 87%;
+    --ring: 209 100% 40%;
 
     --radius: 0.5rem;
 
@@ -433,6 +493,15 @@
     --brand-foreground: 0 0% 0%;
 
     --canvas: 0 0% 99%;
+
+    /* The phone tab bar's height, which fixed and sticky things at the bottom keep clear of. */
+    --tab-bar-height: 0px;
+
+    font-feature-settings: "cv11", "ss01";
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    interpolate-size: allow-keywords;
   }
 
   * {
@@ -440,7 +509,8 @@
   }
 
   body {
-    @apply bg-background font-sans font-medium text-foreground;
+    @apply bg-background font-sans font-normal text-foreground;
+    letter-spacing: -0.006em;
   }
 
   h1,
@@ -450,10 +520,83 @@
   h5,
   h6 {
     @apply font-heading font-semibold;
+    text-wrap: balance;
+  }
+
+  h1,
+  h2 {
+    letter-spacing: var(--tracking-heading);
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   label {
     @apply text-shamiri-black;
+  }
+
+  ::selection {
+    background-color: var(--color-shamiri-new-lighter-blue);
+    color: var(--color-shamiri-black);
+  }
+
+  /* Taps answer at once on phones: no double-tap-to-zoom wait on controls. */
+  a,
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* A visible focus ring for keyboard users wherever a component does not draw its own. */
+  :where(
+    a,
+    button,
+    [role="button"],
+    [role="tab"],
+    [tabindex],
+    summary,
+    input,
+    select,
+    textarea
+  ):focus-visible {
+    outline: 2px solid var(--color-shamiri-new-blue);
+    outline-offset: 2px;
+  }
+
+  table,
+  [data-numeric],
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-b-2 bg-background px-1 font-sans text-[0.6875rem] font-medium text-shamiri-text-grey;
+  }
+
+  /* Phones: inputs at 16px, or iOS zooms the page in when one gains focus. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    select,
+    textarea {
+      font-size: max(1rem, 1em);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-property: opacity, color, background-color, border-color, box-shadow !important;
+    }
   }
 }
 
@@ -487,5 +630,14 @@
 @layer components {
   #sentry-feedback {
     @apply z-1;
+    --actor-inset: auto 0 var(--tab-bar-height) auto;
+  }
+}
+
+/* The phone tab bar is fixed to the bottom; what else sits there keeps clear of it.
+   An attribute the shell sets, not :root:has(), which would restyle the page on every DOM change. */
+@media (width < 64rem) {
+  :root[data-tab-bar] {
+    --tab-bar-height: calc(4rem + 1px + env(safe-area-inset-bottom));
   }
 }

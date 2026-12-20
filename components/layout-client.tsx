@@ -1,38 +1,39 @@
 "use client";
 
 import {
-  Building2,
-  Calendar,
   ChartColumn,
-  ChevronDown,
-  CircleUser,
-  ClipboardList,
+  ChevronRight,
+  ChevronsUpDown,
   Cookie,
-  GraduationCap,
-  Hospital,
-  House,
-  LibraryBig,
+  Ellipsis,
   LogOut,
   type LucideIcon,
-  Menu,
-  Presentation,
-  School,
-  ShieldAlert,
-  Stethoscope,
-  Ticket,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
   UserRound,
-  Users,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import type { SessionUser } from "#/lib/auth/session-user";
-import { signOut } from "#/lib/auth-client";
-import { useState } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+
 import type { AdminProject } from "#/app/(platform)/layout";
 import type { CurrentPersonnel } from "#/app/auth";
-import { Button } from "#/components/ui/button";
-import type { ImplementerPersonnel } from "#/lib/actions/fetch-personnel";
+import { openCookieSettings } from "#/components/common/cookie-consent";
+import { Icons } from "#/components/icons";
+import {
+  type AdminTabs,
+  type NavLinkItem,
+  type RoleTab,
+  reportingLinks,
+  roleLabels,
+  roleTabs,
+  tabHref,
+} from "#/components/shell/nav-config";
+import { NavigationProgress } from "#/components/shell/navigation-progress";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,14 +42,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-
-import { roleHome } from "#/lib/auth/role-home";
-import { cn, getInitials } from "#/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { toastOnError } from "#/components/ui/use-toast";
-import { openCookieSettings } from "#/components/common/cookie-consent";
+import type { ImplementerPersonnel } from "#/lib/actions/fetch-personnel";
+import type { SessionUser } from "#/lib/auth/session-user";
+import { roleHome } from "#/lib/auth/role-home";
+import { signOut } from "#/lib/auth-client";
+import { SIDEBAR_COOKIE } from "#/lib/sidebar-cookie";
+import { cn, getInitials } from "#/lib/utils";
 
-export type AdminTabs = { users: boolean; surveys: boolean; payouts: boolean };
+export type { AdminTabs };
 
 // Loaded when opened: its form pulls in libphonenumber-js and the date picker, which no other part
 // of the shell needs on every page.
@@ -64,103 +67,91 @@ const ProjectSwitcher = dynamic(
   () => import("#/components/common/project-switcher").then((mod) => mod.ProjectSwitcher),
   { ssr: false },
 );
-const NotificationBell = dynamic(
-  () =>
-    import("#/components/common/notifications/notification-bell").then(
-      (mod) => mod.NotificationBell,
-    ),
-  { ssr: false },
-);
+type NotificationBellComponent =
+  typeof import("#/components/common/notifications/notification-bell").NotificationBell;
+
+/**
+ * The bell's code, loaded once the page has hydrated. Not next/dynamic: the bell moves between the
+ * sidebar and the phone header after hydration, and a Suspense boundary there would be held back by
+ * React's reveal throttle, delaying the unread count by a quarter of a second on phones.
+ */
+function useNotificationBell() {
+  const [Bell, setBell] = useState<NotificationBellComponent | null>(null);
+  // effect: imports the bell's module after hydration and keeps it for the rest of the session
+  useEffect(() => {
+    let live = true;
+    void import("#/components/common/notifications/notification-bell").then((mod) => {
+      if (live) setBell(() => mod.NotificationBell);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return Bell;
+}
 const RoleSwitcher = dynamic(
   () => import("#/components/common/role-switcher").then((mod) => mod.RoleSwitcher),
   { ssr: false },
 );
+const loadCommandMenu = () =>
+  import("#/components/shell/command-menu").then((mod) => mod.CommandMenu);
+const CommandMenu = dynamic(loadCommandMenu, { ssr: false });
 
-type RoleTab = { segment: string; label: string; icon: LucideIcon; alsoActiveOn?: string };
+const desktopQuery = "(min-width: 64rem)";
 
-const scheduleTab: RoleTab = { segment: "schedule", label: "Schedule", icon: Calendar };
-const schoolsTab: RoleTab = { segment: "schools", label: "Schools", icon: School };
-const supervisorsTab: RoleTab = { segment: "supervisors", label: "Supervisors", icon: Users };
-const fellowsTab: RoleTab = { segment: "fellows", label: "Fellows", icon: CircleUser };
-const studentsTab: RoleTab = { segment: "students", label: "Students", icon: GraduationCap };
-const clinicalTab: RoleTab = { segment: "clinical", label: "Clinical cases", icon: Stethoscope };
-const triageTab: RoleTab = { segment: "triage", label: "Triage", icon: ShieldAlert };
-const ticketsTab: RoleTab = { segment: "tickets", label: "Tickets", icon: Ticket };
-const surveysTab: RoleTab = { segment: "surveys", label: "Surveys", icon: ClipboardList };
-
-function roleTabs(mainRoute: string, adminTabs: AdminTabs) {
-  switch (mainRoute) {
-    case "admin":
-      // Hiding the Users, Surveys and Reporting tabs is cosmetic: their pages and actions check access themselves.
-      return [
-        scheduleTab,
-        { segment: "hubs", label: "Hubs", icon: Building2, alsoActiveOn: "schools" },
-        ticketsTab,
-        ...(adminTabs.users ? [{ segment: "users", label: "Users", icon: Users }] : []),
-        ...(adminTabs.surveys ? [surveysTab] : []),
-        ...(adminTabs.payouts
-          ? [{ segment: "reporting", label: "Reporting", icon: ChartColumn }]
-          : []),
-      ];
-    case "hc":
-      return [
-        scheduleTab,
-        schoolsTab,
-        supervisorsTab,
-        fellowsTab,
-        studentsTab,
-        ticketsTab,
-        surveysTab,
-      ];
-    case "sc":
-      return [scheduleTab, schoolsTab, fellowsTab, studentsTab, clinicalTab, triageTab, ticketsTab];
-    case "fel":
-      return [
-        scheduleTab,
-        schoolsTab,
-        { segment: "portal", label: "Fellow portal", icon: CircleUser },
-        ticketsTab,
-      ];
-    case "cl":
-      return [
-        supervisorsTab,
-        fellowsTab,
-        studentsTab,
-        clinicalTab,
-        triageTab,
-        { segment: "teachers", label: "Teachers", icon: Presentation },
-        { segment: "referrals", label: "Referrals", icon: ClipboardList },
-        ticketsTab,
-      ];
-    case "ct":
-      return [
-        supervisorsTab,
-        fellowsTab,
-        studentsTab,
-        clinicalTab,
-        { segment: "referrals", label: "Referrals", icon: ClipboardList },
-        { segment: "facilities", label: "Facilities", icon: Hospital },
-        ticketsTab,
-      ];
-    case "teacher":
-      return [
-        { segment: "", label: "Home", icon: House },
-        { segment: "referrals", label: "My referrals", icon: ClipboardList },
-        { segment: "summary", label: "School summary", icon: School },
-        { segment: "resources", label: "Resources", icon: LibraryBig },
-      ];
-    default:
-      return [];
-  }
+/** Whether the sidebar (rather than the phone bars) is showing. Before hydration, assume a desktop. */
+function useIsDesktop() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(desktopQuery);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(desktopQuery).matches,
+    () => true,
+  );
 }
 
-// Centres the active tab in the phone tab strip without scrolling the page.
-function revealActiveTab(activeTab: HTMLElement | null) {
-  const tabStrip = activeTab?.parentElement;
-  if (!activeTab || !tabStrip) return;
-  const tabBox = activeTab.getBoundingClientRect();
-  const stripBox = tabStrip.getBoundingClientRect();
-  tabStrip.scrollLeft += tabBox.left - stripBox.left - (stripBox.width - tabBox.width) / 2;
+function isTyping(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+/** A spinner in place of the icon while the link's page loads. */
+function LinkIcon({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span className={cn("relative grid shrink-0 place-items-center", className)} aria-hidden>
+      <Icon className={cn("size-[1.125rem]", pending && "invisible")} />
+      {pending && (
+        <span className="absolute animate-fade-in-late">
+          <span className="block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent opacity-70" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function CollapsedTooltip({
+  collapsed,
+  label,
+  children,
+}: {
+  collapsed: boolean;
+  label: string;
+  children: React.ReactElement;
+}) {
+  if (!collapsed) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent side="right" sideOffset={10}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 export function LayoutClient({
@@ -171,6 +162,7 @@ export function LayoutClient({
   adminTabs,
   adminProjects,
   personnel,
+  sidebarCollapsed,
 }: {
   children: React.ReactNode;
   user: SessionUser | null;
@@ -179,23 +171,102 @@ export function LayoutClient({
   adminTabs: AdminTabs;
   adminProjects: AdminProject[] | null;
   personnel: ImplementerPersonnel | null;
+  sidebarCollapsed: boolean;
 }) {
   const pathname = usePathname();
-  const [mainRoute = "", subRoute] = pathname.slice(1).split("/");
+  const [firstSegment = "", secondSegment] = pathname.slice(1).split("/");
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [collapsed, setCollapsed] = useState(sidebarCollapsed);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandLoaded, setCommandLoaded] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // The link the user just chose shows as the current one at once, before its page arrives.
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
+  const pendingHref = pending?.from === pathname ? pending.href : null;
+  const isDesktop = useIsDesktop();
+  const NotificationBell = useNotificationBell();
+  const bell = (className: string) =>
+    user && NotificationBell ? (
+      // oxlint-disable-next-line react/static-components -- a module export kept in state once imported, not created here
+      <NotificationBell className={className} />
+    ) : null;
+
+  const role = user?.activeMembership?.role;
+  const homeHref = role ? roleHome[role] : "/";
+  // Pages outside a role area (a notification's redirect, say) keep the navigation of the user's role.
+  const inRoleArea = roleTabs(firstSegment, adminTabs).length > 0;
+  const mainRoute = inRoleArea ? firstSegment : homeHref.slice(1);
+  const subRoute = inRoleArea ? secondSegment : undefined;
+  const tabs = roleTabs(mainRoute, adminTabs);
+  const reports = reportingLinks(mainRoute);
+  const reportingActive = pendingHref
+    ? reports.some((report) => report.href === pendingHref)
+    : subRoute === "reporting";
+
+  const isActive = (tab: RoleTab) => {
+    if (pendingHref) return pendingHref === tabHref(mainRoute, tab);
+    const segment = subRoute ?? "";
+    return segment === tab.segment || segment === tab.alsoActiveOn;
+  };
 
   const displayName = user?.name || user?.email || "";
   const userInitials = user?.name ? getInitials(user.name) : displayName.charAt(0).toUpperCase();
   const avatarUrl = user?.image ?? null;
-  const homeHref = user?.activeMembership ? roleHome[user.activeMembership.role] : "/";
   const hasSwitchers = adminProjects !== null || personnel !== null || isAdminUser;
-  const hasReporting = !["fel", "cl", "ct", "admin", "teacher"].includes(mainRoute);
-  const reportingActive = subRoute === "reporting";
+  const roleLabel = role ? roleLabels[role] : null;
 
-  const avatar = (
-    <Avatar className="h-8 w-8" aria-hidden>
+  const openCommandMenu = () => {
+    setCommandLoaded(true);
+    setCommandOpen(true);
+  };
+
+  const toggleSidebar = () => {
+    setCollapsed((was) => {
+      document.cookie = `${SIDEBAR_COOKIE}=${was ? "0" : "1"}; path=/; max-age=31536000; samesite=lax`;
+      return !was;
+    });
+  };
+
+  // effect: listens for the shell's keyboard shortcuts on the window, outside React
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandLoaded(true);
+        setCommandOpen((open) => !open);
+        return;
+      }
+      if (
+        event.key === "[" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !isTyping(event.target) &&
+        window.matchMedia(desktopQuery).matches
+      ) {
+        setCollapsed((was) => {
+          document.cookie = `${SIDEBAR_COOKIE}=${was ? "0" : "1"}; path=/; max-age=31536000; samesite=lax`;
+          return !was;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // effect: marks <html> while the phone tab bar exists, so widgets outside the shell keep clear of it
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-tab-bar", true);
+    return () => root.removeAttribute("data-tab-bar");
+  }, []);
+
+  const choose = (href: string) => setPending({ href, from: pathname });
+
+  const avatar = (className?: string) => (
+    <Avatar className={cn("size-8 shrink-0", className)} aria-hidden>
       {avatarUrl ? <AvatarImage src={avatarUrl} width={32} height={32} alt="" /> : null}
       <AvatarFallback>{userInitials}</AvatarFallback>
     </Avatar>
@@ -209,189 +280,405 @@ export function LayoutClient({
           setLoading={setLoading}
           user={user}
           projects={adminProjects}
-          className="nav-link"
         />
       )}
       {personnel && (
-        <div className="nav-link">
-          <RoleSwitcher
-            loading={loading}
-            setLoading={setLoading}
-            user={user}
-            implementerMembers={personnel}
-          />
-        </div>
+        <RoleSwitcher
+          loading={loading}
+          setLoading={setLoading}
+          user={user}
+          implementerMembers={personnel}
+        />
       )}
       {isAdminUser && (
-        <div className="nav-link">
-          <MembershipSwitcher
-            loading={loading}
-            setLoading={setLoading}
-            user={user}
-            isAdminUser={isAdminUser}
-          />
-        </div>
+        <MembershipSwitcher
+          loading={loading}
+          setLoading={setLoading}
+          user={user}
+          isAdminUser={isAdminUser}
+        />
       )}
     </div>
   );
 
-  // The phone menu and the desktop account menu show the same items; only one is visible.
+  // The phone menu and the sidebar's account menu show the same items; only one is visible.
   const accountMenuItems = (
     <>
-      <DropdownMenuItem
-        className="gap-2 px-4 py-3 lg:px-2 lg:py-1.5"
-        onClick={() => setIsProfileOpen(true)}
-      >
+      <DropdownMenuItem className="gap-2.5" onClick={() => setIsProfileOpen(true)}>
         <UserRound className="size-4 text-shamiri-text-grey" />
         My Profile
       </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 px-4 py-3 lg:px-2 lg:py-1.5" onClick={openCookieSettings}>
+      <DropdownMenuItem className="gap-2.5" onClick={openCookieSettings}>
         <Cookie className="size-4 text-shamiri-text-grey" />
         Cookie settings
       </DropdownMenuItem>
-      <DropdownMenuItem
-        className="gap-2 px-4 py-3 lg:px-2 lg:py-1.5"
-        onClick={toastOnError(signOut)}
-      >
+      <DropdownMenuSeparator />
+      <DropdownMenuItem className="gap-2.5" onClick={toastOnError(signOut)}>
         <LogOut className="size-4 text-shamiri-text-grey" />
         Sign out
       </DropdownMenuItem>
     </>
   );
 
+  const accountSummary = (
+    <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
+      {avatar("size-9")}
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium text-shamiri-black">{displayName}</span>
+        {user?.email && user.email !== displayName && (
+          <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+        )}
+      </span>
+    </DropdownMenuLabel>
+  );
+
+  // Phone tab bar: the first destinations, then "More" for the rest when they don't all fit.
+  const barTabs = tabs.length <= 5 && reports.length === 0 ? tabs : tabs.slice(0, 4);
+  const moreTabs = tabs.slice(barTabs.length);
+  const hasMore = moreTabs.length > 0 || reports.length > 0;
+  const moreActive = moreTabs.some(isActive) || reportingActive;
+  const commandPages: NavLinkItem[] = tabs.map((tab) => ({
+    href: tabHref(mainRoute, tab),
+    label: tab.label,
+    icon: tab.icon,
+  }));
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="bg-background-secondary border-b print:hidden">
-        <div className="container space-y-4 px-4 pt-2 lg:px-8">
-          <div className="flex flex-col items-center justify-between lg:flex-row">
-            <div className="flex w-full flex-row items-center justify-between px-3 py-2 lg:py-0">
-              <Link href={homeHref} className="text-shamiri-new-blue text-2xl font-semibold">
-                Shamiri Hub
-              </Link>
-              {/* One bell for every width: on desktop this row ends just before the account menu. */}
-              <div className="flex items-center gap-2">
-                {user && <NotificationBell />}
-                <div className="relative lg:hidden">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          aria-label="Account menu"
-                          className="bg-white"
-                        />
-                      }
-                    >
-                      <Menu className="text-muted-foreground h-4 w-4 shrink-0" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-[calc(100vw-2rem)] max-w-sm">
-                      <DropdownMenuLabel className="flex items-center gap-4 px-4 font-medium">
-                        {avatar}
-                        <span className="text-muted-foreground min-w-0 truncate text-base">
-                          {displayName}
-                        </span>
-                      </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {hasSwitchers && (
-                        <>
-                          {renderSwitchers("flex flex-col py-2")}
-                          <DropdownMenuSeparator />
-                        </>
-                      )}
-                      {accountMenuItems}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
-            </div>
-            <div className="hidden shrink-0 items-center gap-4 py-2 lg:flex">
-              {hasSwitchers && renderSwitchers("flex flex-row items-center gap-4")}
-              <DropdownMenu>
-                <DropdownMenuTrigger className="nav-link items-center rounded-md">
-                  {avatar}
-                  <span className="max-w-72 truncate">{displayName}</span>
-                  <ChevronDown className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44 max-w-none">
-                  {accountMenuItems}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-          <nav
-            aria-label="Main"
-            className="no-scrollbar flex items-center gap-8 overflow-x-auto ps-2 pe-10 mask-r-from-90% lg:mask-none"
+    <div
+      data-sidebar={collapsed ? "collapsed" : "expanded"}
+      className="group/shell min-h-dvh bg-shell lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:data-[sidebar=collapsed]:grid-cols-[4.25rem_minmax(0,1fr)]"
+    >
+      <Suspense>
+        <NavigationProgress />
+      </Suspense>
+      <a
+        href="#main-content"
+        className="sr-only z-100 rounded-md bg-white px-3 py-2 text-sm font-medium shadow-lg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
+
+      {/* Desktop sidebar */}
+      <aside
+        aria-label="Sidebar"
+        className="sticky top-0 hidden h-dvh flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3 no-scrollbar print:hidden lg:flex group-data-[sidebar=collapsed]/shell:px-2.5"
+      >
+        <div className="flex h-9 items-center gap-1 group-data-[sidebar=collapsed]/shell:flex-col group-data-[sidebar=collapsed]/shell:h-auto group-data-[sidebar=collapsed]/shell:gap-2">
+          <Link
+            href={homeHref}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
           >
-            {roleTabs(mainRoute, adminTabs).map((tab) => {
-              const segment = subRoute ?? "";
-              const active = segment === tab.segment || segment === tab.alsoActiveOn;
-              return (
-                <Link
-                  key={tab.segment}
-                  href={tab.segment ? `/${mainRoute}/${tab.segment}` : `/${mainRoute}`}
-                  ref={active ? revealActiveTab : undefined}
-                  aria-current={active ? "page" : undefined}
-                  className={cn("tab-link", active && "active")}
-                >
-                  <tab.icon className="size-5" />
-                  {tab.label}
-                </Link>
-              );
-            })}
-            {hasReporting && (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  ref={reportingActive ? revealActiveTab : undefined}
-                  className={cn("tab-link cursor-pointer", reportingActive && "active")}
-                >
-                  <ChartColumn className="size-5" />
-                  Reporting
-                  <ChevronDown className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem
-                    render={<Link href={`/${mainRoute}/reporting/expenses/fellows`} />}
-                  >
-                    Expenses
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    render={<Link href={`/${mainRoute}/reporting/school-reports`} />}
-                  >
-                    School Reports
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    render={<Link href={`/${mainRoute}/reporting/fellow-reports`} />}
-                  >
-                    Fellow Reports
-                  </DropdownMenuItem>
-                  {(mainRoute === "sc" || mainRoute === "hc") && (
-                    <DropdownMenuItem
-                      render={<Link href={`/${mainRoute}/reporting/monitoring-and-evaluation`} />}
-                    >
-                      Monitoring and Evaluation
-                    </DropdownMenuItem>
-                  )}
-                  {mainRoute === "sc" && (
-                    <DropdownMenuItem render={<Link href={`/${mainRoute}/reporting/recordings`} />}>
-                      Session Recordings
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </nav>
+            <Icons.logoMark className="size-7 shrink-0" />
+            <span className="truncate font-heading text-base font-semibold tracking-tight text-shamiri-black group-data-[sidebar=collapsed]/shell:sr-only">
+              Shamiri Hub
+            </span>
+          </Link>
+          <CollapsedTooltip collapsed={collapsed} label="Expand sidebar  [">
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-keyshortcuts="["
+              className="grid size-8 shrink-0 place-items-center rounded-md text-shamiri-text-grey transition-colors hover:bg-black/5 hover:text-shamiri-black focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="size-[1.125rem]" />
+              ) : (
+                <PanelLeftClose className="size-[1.125rem]" />
+              )}
+            </button>
+          </CollapsedTooltip>
         </div>
-      </header>
-      {/* overflow-x-clip (not -hidden): hidden makes <main> a scroll container, which breaks
-          position:sticky for every descendant; clip clips without capturing sticky.
-          pb-20 lets the last row and the footer scroll clear of the floating Sentry button. */}
-      <main className="bg-background-secondary flex min-h-0 grow items-stretch overflow-x-clip pb-20">
-        {children}
-      </main>
+
+        <CollapsedTooltip collapsed={collapsed} label="Search  ⌘K">
+          <button
+            type="button"
+            onClick={openCommandMenu}
+            onPointerEnter={() => void loadCommandMenu()}
+            aria-label="Search pages and commands"
+            aria-keyshortcuts="Control+K Meta+K"
+            className="flex h-9 w-full shrink-0 items-center gap-2 rounded-lg bg-white px-2.5 text-sm text-shamiri-placeholder shadow-panel transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none group-data-[sidebar=collapsed]/shell:justify-center group-data-[sidebar=collapsed]/shell:px-0"
+          >
+            <Search className="size-4 shrink-0 text-shamiri-text-grey" />
+            <span className="flex-1 text-left group-data-[sidebar=collapsed]/shell:hidden">
+              Search…
+            </span>
+            <kbd className="group-data-[sidebar=collapsed]/shell:hidden">⌘K</kbd>
+          </button>
+        </CollapsedTooltip>
+
+        <nav aria-label="Main" className="flex flex-col gap-0.5">
+          <p className="px-2.5 pt-2 pb-1.5 text-[0.6875rem] font-medium tracking-caps text-shamiri-text-grey uppercase group-data-[sidebar=collapsed]/shell:sr-only">
+            {roleLabel ?? "Menu"}
+          </p>
+          {tabs.map((tab) => {
+            const href = tabHref(mainRoute, tab);
+            const active = isActive(tab);
+            return (
+              <CollapsedTooltip key={tab.segment} collapsed={collapsed} label={tab.label}>
+                <Link
+                  href={href}
+                  onClick={() => choose(href)}
+                  aria-current={active ? "page" : undefined}
+                  className="sidebar-item"
+                >
+                  <LinkIcon icon={tab.icon} className="sidebar-icon" />
+                  <span className="truncate group-data-[sidebar=collapsed]/shell:sr-only">
+                    {tab.label}
+                  </span>
+                </Link>
+              </CollapsedTooltip>
+            );
+          })}
+          {reports.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                data-active={reportingActive}
+                className="sidebar-item cursor-pointer data-popup-open:bg-black/[0.045]"
+              >
+                <ChartColumn aria-hidden className="sidebar-icon size-[1.125rem] shrink-0" />
+                <span className="flex-1 truncate text-left group-data-[sidebar=collapsed]/shell:sr-only">
+                  Reporting
+                </span>
+                <ChevronRight
+                  aria-hidden
+                  className="size-4 text-shamiri-text-grey group-data-[sidebar=collapsed]/shell:hidden"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60">
+                {reports.map((report) => (
+                  <DropdownMenuItem
+                    key={report.href}
+                    className="gap-2.5"
+                    onClick={() => choose(report.href)}
+                    render={<Link href={report.href} />}
+                  >
+                    <report.icon className="size-4 text-shamiri-text-grey" />
+                    {report.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </nav>
+
+        <div className="mt-auto flex flex-col gap-2">
+          {hasSwitchers && !collapsed && isDesktop && renderSwitchers("flex flex-col gap-1.5")}
+          <div className="flex items-center gap-1 border-t border-black/[0.06] pt-2 group-data-[sidebar=collapsed]/shell:flex-col-reverse">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={displayName}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left outline-none transition-colors hover:bg-black/[0.045] focus-visible:ring-2 focus-visible:ring-shamiri-new-blue data-popup-open:bg-black/[0.045] group-data-[sidebar=collapsed]/shell:flex-none"
+              >
+                {avatar()}
+                <span className="min-w-0 flex-1 group-data-[sidebar=collapsed]/shell:hidden">
+                  <span className="block truncate text-sm font-medium text-shamiri-black">
+                    {displayName}
+                  </span>
+                  {roleLabel && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {roleLabel}
+                    </span>
+                  )}
+                </span>
+                <ChevronsUpDown
+                  aria-hidden
+                  className="size-4 shrink-0 text-shamiri-text-grey group-data-[sidebar=collapsed]/shell:hidden"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-64">
+                {accountSummary}
+                <DropdownMenuSeparator />
+                {accountMenuItems}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {isDesktop && bell("size-9 shrink-0")}
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex min-h-dvh min-w-0 flex-col lg:py-2 lg:pr-2">
+        {/* Phone top bar */}
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-white px-3 pt-[env(safe-area-inset-top)] print:hidden lg:hidden">
+          <Link
+            href={homeHref}
+            className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+          >
+            <Icons.logoMark className="size-7 shrink-0" />
+            <span className="truncate font-heading text-[1.0625rem] font-semibold tracking-tight text-shamiri-black">
+              Shamiri Hub
+            </span>
+          </Link>
+          <div className="ml-auto flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={openCommandMenu}
+              aria-label="Search pages and commands"
+              className="grid size-10 place-items-center rounded-full text-shamiri-text-dark-grey transition-colors active:bg-black/5"
+            >
+              <Search className="size-5" />
+            </button>
+            {!isDesktop && bell("size-10")}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Account menu"
+                className="grid size-10 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+              >
+                {avatar()}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-sm">
+                {accountSummary}
+                <DropdownMenuSeparator />
+                {hasSwitchers && (
+                  <>
+                    {renderSwitchers("flex flex-col gap-2 p-2")}
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                {accountMenuItems}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+
+        {/* overflow-clip (not -hidden): hidden makes <main> a scroll container, which breaks
+            position:sticky for every descendant; clip clips without capturing sticky.
+            *:min-w-0 lets a page shrink to the column, so a wide table scrolls inside itself.
+            The bottom padding lets the last row and the footer scroll clear of the phone tab bar
+            and the floating Sentry button. */}
+        <main
+          id="main-content"
+          className="flex min-h-0 grow items-stretch overflow-clip bg-background-secondary *:min-w-0 pb-[calc(9rem+1px+env(safe-area-inset-bottom))] lg:rounded-xl lg:pb-20 lg:shadow-panel"
+        >
+          {children}
+        </main>
+      </div>
+
+      {/* Phone tab bar */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_12px_0] shadow-black/5 print:hidden lg:hidden"
+      >
+        <ul className="mx-auto grid h-16 max-w-xl auto-cols-fr grid-flow-col px-1">
+          {barTabs.map((tab) => {
+            const href = tabHref(mainRoute, tab);
+            const active = isActive(tab);
+            return (
+              <li key={tab.segment} className="flex">
+                <Link
+                  href={href}
+                  onClick={() => choose(href)}
+                  aria-current={active ? "page" : undefined}
+                  className="tab-bar-item"
+                >
+                  <span className="tab-bar-pill">
+                    <LinkIcon icon={tab.icon} />
+                  </span>
+                  <span className="max-w-full truncate px-0.5">{tab.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+          {hasMore && (
+            <li className="flex">
+              <button
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                aria-haspopup="dialog"
+                data-active={moreActive}
+                className="tab-bar-item"
+              >
+                <span className="tab-bar-pill">
+                  <Ellipsis aria-hidden className="size-5" />
+                </span>
+                More
+              </button>
+            </li>
+          )}
+        </ul>
+      </nav>
+
+      {hasMore && (
+        <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
+          <DialogContent className="gap-3 px-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <DialogTitle className="px-2 pt-1">More</DialogTitle>
+            <MoreLinks
+              items={moreTabs.map((tab) => ({
+                href: tabHref(mainRoute, tab),
+                label: tab.label,
+                icon: tab.icon,
+              }))}
+              isCurrent={(href) =>
+                moreTabs.some((tab) => tabHref(mainRoute, tab) === href && isActive(tab))
+              }
+              onChoose={(href) => {
+                choose(href);
+                setMoreOpen(false);
+              }}
+            />
+            {reports.length > 0 && (
+              <>
+                <p className="px-2 pt-2 text-xs font-medium tracking-caps text-shamiri-text-grey uppercase">
+                  Reporting
+                </p>
+                <MoreLinks
+                  items={reports}
+                  isCurrent={(href) => pathname.startsWith(href)}
+                  onChoose={(href) => {
+                    choose(href);
+                    setMoreOpen(false);
+                  }}
+                />
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {commandLoaded && (
+        <CommandMenu
+          open={commandOpen}
+          onOpenChange={setCommandOpen}
+          pages={commandPages}
+          reports={reports}
+          onOpenProfile={() => setIsProfileOpen(true)}
+        />
+      )}
       {isProfileOpen && (
         <ProfileDialog isOpen={isProfileOpen} onOpenChange={setIsProfileOpen} profile={profile} />
       )}
     </div>
+  );
+}
+
+function MoreLinks({
+  items,
+  isCurrent,
+  onChoose,
+}: {
+  items: NavLinkItem[];
+  isCurrent: (href: string) => boolean;
+  onChoose: (href: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="grid grid-cols-1 gap-1">
+      {items.map((item) => (
+        <li key={item.href}>
+          <Link
+            href={item.href}
+            onClick={() => onChoose(item.href)}
+            aria-current={isCurrent(item.href) ? "page" : undefined}
+            className="flex h-12 items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-medium text-shamiri-black transition-colors active:bg-black/5 aria-[current=page]:bg-shamiri-new-light-blue aria-[current=page]:text-shamiri-new-blue"
+          >
+            <span className="grid size-8 place-items-center rounded-lg bg-background-secondary text-shamiri-text-dark-grey">
+              <item.icon aria-hidden className="size-[1.125rem]" />
+            </span>
+            {item.label}
+            <ChevronRight aria-hidden className="ml-auto size-4 text-shamiri-text-grey" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

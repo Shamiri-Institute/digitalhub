@@ -26,6 +26,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Inbox,
   Search,
   Settings,
 } from "lucide-react";
@@ -122,13 +123,15 @@ function SortToggle<TData>({ column, children }: { column: Column<TData>; childr
       size="base"
       onClick={() => column.toggleSorting()}
       className={cn(
-        "min-h-6 max-w-full gap-1 text-left font-semibold hover:text-shamiri-text-dark-grey",
+        "-mx-1 min-h-6 max-w-full gap-1 rounded-md px-1 text-left font-medium hover:bg-black/[0.04] hover:text-shamiri-black",
         // The label's right edge lines up with the numbers under it.
         column.columnDef.meta?.numeric && "flex-row-reverse text-right",
       )}
     >
       <span>{children}</span>
-      <SortIcon className={cn("h-4 w-4 shrink-0", !sortDirection && "opacity-40")} />
+      <SortIcon
+        className={cn("size-3.5 shrink-0", sortDirection ? "text-shamiri-new-blue" : "opacity-40")}
+      />
     </Button>
   );
 }
@@ -323,7 +326,7 @@ function DataTableContent<TData, TValue>({
   const rowCount = table.getRowCount();
 
   return (
-    <div className="no-scrollbar overflow-hidden">
+    <div className="no-scrollbar w-full overflow-hidden">
       <div
         className={cn(
           "flex p-1 lg:flex-row lg:justify-between",
@@ -336,7 +339,7 @@ function DataTableContent<TData, TValue>({
         <div className={title ? "min-w-0 flex-1" : "shrink-0"}>
           {title && (
             <div className="min-w-0">
-              <h3 className="truncate text-xl font-semibold">{title}</h3>
+              <h3 className="truncate text-lg font-semibold tracking-tight">{title}</h3>
               {description && (
                 <p className="truncate text-sm text-muted-foreground" title={description}>
                   {description}
@@ -417,18 +420,18 @@ function DataTableContent<TData, TValue>({
         className={cn(
           "",
           !isSubComponent
-            ? "no-scrollbar relative mt-4 overflow-hidden rounded-lg border lg:mt-0 lg:border-none"
+            ? "no-scrollbar relative mt-4 overflow-hidden rounded-xl border lg:mt-0 lg:border-none"
             : "",
           title && "mt-0",
         )}
       >
         {!isSubComponent ? (
-          <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-lg shadow-inner-2 lg:hidden" />
+          <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-xl shadow-inner-2 lg:hidden" />
         ) : null}
         <Table
           className={cn(
             !isSubComponent
-              ? "rounded-lg lg:border lg:border-solid"
+              ? "rounded-xl bg-white lg:border lg:border-solid"
               : "lg:border-x-none rounded-none lg:border-none",
             "overflow-x-scroll",
             className,
@@ -451,7 +454,7 @@ function DataTableContent<TData, TValue>({
                       id={header.id}
                       aria-sort={columnSorts ? ariaSort(header.column.getIsSorted()) : undefined}
                       className={cn(
-                        "min-w-20 bg-background-secondary/50 px-4! py-2 text-sm font-semibold leading-5 text-shamiri-text-grey",
+                        "h-10 min-w-20 bg-background-secondary px-4! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:rounded-tl-xl last:rounded-tr-xl",
                         actionColumnLabel && "action-cell",
                         header.column.columnDef.meta?.numeric && "text-right",
                         header.column.columnDef.meta?.headerClassName,
@@ -476,7 +479,7 @@ function DataTableContent<TData, TValue>({
                   <TableRow
                     id={row.id}
                     className={cn(
-                      "text-sm font-medium leading-5 text-shamiri-text-dark-grey transition ease-in-out hover:bg-shamiri-new-blue/5 data-[state=Selected]:bg-shamiri-new-blue/5",
+                      "text-sm leading-5 text-shamiri-text-dark-grey hover:bg-background-secondary data-[state=Selected]:bg-shamiri-new-light-blue/70",
                       isSubComponent ? "bg-background-secondary/50" : "",
                     )}
                     data-state={row.getIsSelected() && "Selected"}
@@ -492,10 +495,8 @@ function DataTableContent<TData, TValue>({
                             !cellIsAction && typeof cellValue === "string" ? cellValue : undefined
                           }
                           className={cn(
-                            "truncate border-y border-l first:border-l-0",
-                            cellIsAction
-                              ? "relative cursor-pointer border-l-0 p-0!"
-                              : "max-w-64 px-4! py-2",
+                            "h-12 truncate border-t",
+                            cellIsAction ? "relative cursor-pointer p-0!" : "max-w-64 px-4! py-2",
                             cell.column.columnDef.meta?.numeric && "text-right tabular-nums",
                           )}
                         >
@@ -515,11 +516,18 @@ function DataTableContent<TData, TValue>({
               ))
             ) : (
               <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="text-center text-shamiri-text-dark-grey"
-                >
-                  {emptyStateMessage}
+                <TableCell colSpan={columns.length} className="border-t px-4 py-12">
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <span
+                      aria-hidden
+                      className="grid size-10 place-items-center rounded-xl bg-background-secondary ring-1 ring-black/5"
+                    >
+                      <Inbox className="size-5 text-shamiri-text-grey" />
+                    </span>
+                    <p className="max-w-sm text-sm text-shamiri-text-dark-grey">
+                      {emptyStateMessage}
+                    </p>
+                  </div>
                 </TableCell>
               </TableRow>
             )}

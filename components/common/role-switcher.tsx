@@ -90,33 +90,32 @@ export function RoleSwitcher({ loading, setLoading, user, implementerMembers }: 
           <Button
             variant="outline"
             aria-expanded={open}
-            className="-mt-1 w-full lg:min-w-[300px] justify-between bg-white px-2 text-left filter disabled:pointer-events-none disabled:grayscale"
+            className="h-auto min-h-9 w-full min-w-0 justify-between bg-white px-2.5 py-1.5 text-left shadow-panel border-0 filter hover:bg-white hover:shadow-md disabled:pointer-events-none disabled:grayscale"
             disabled={loading || !activeMembership}
           />
         }
       >
-        <div className="flex flex-col items-start">
-          <span className="text-base font-medium">
+        <div className="flex min-w-0 flex-col items-start">
+          <span className="w-full truncate text-sm font-medium">
             {activeMembership ? (
-              <div className="flex flex-row items-baseline gap-3">
-                <span className="font-medium">
+              <span className="flex min-w-0 flex-col items-start">
+                <span className="w-full truncate font-medium">
                   {
                     implementerMembers.personnel.find(
                       (member) => member.id === implementerMembers.activePersonnelId,
                     )?.label
                   }
                 </span>
-                <span className="text-xs uppercase tracking-caps text-shamiri-new-blue">
-                  {" - "}
+                <span className="text-[0.6875rem] uppercase tracking-caps text-shamiri-new-blue">
                   {activeMembership.role.replace("_", " ")}
                 </span>
-              </div>
+              </span>
             ) : (
               "Select member"
             )}
           </span>
         </div>
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="ml-2 size-4 shrink-0 text-shamiri-text-grey" />
       </PopoverTrigger>
       <PopoverContent className="w-full p-0" align="start">
         <Command>

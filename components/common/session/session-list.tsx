@@ -162,7 +162,7 @@ export function SessionDetail({
   const chipFace = (
     <div
       className={cn(
-        "w-full select-none rounded-lg border transition-all duration-75 ease-in-out",
+        "w-full select-none rounded-md border transition-[box-shadow,width] duration-100 ease-out",
         { "absolute left-0 top-0": isCompact },
         {
           // A compact chip truncates the school; hovering or focusing it shows the full line.
@@ -187,7 +187,7 @@ export function SessionDetail({
     >
       <div
         className={cn("font-semibold", {
-          "text-sm": withDropdown,
+          "text-[0.8125rem] leading-[1.125rem]": withDropdown,
           "text-base": !withDropdown,
           "text-green-base": completed,
           "text-blue-base": !completed,
@@ -217,7 +217,7 @@ export function SessionDetail({
           )}
         </div>
         {isExpanded && (
-          <div className="text-left">
+          <div className="text-left font-medium opacity-90">
             <div className="truncate">{schoolName}</div>
             <div>
               {durationLabel}

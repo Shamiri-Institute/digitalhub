@@ -4,7 +4,12 @@ import { signInAs } from "#/tests/helpers";
 import { discoverPagePaths, resolveRoutes } from "#/tests/platform-routes";
 import { getUrl } from "#/tests/pages/helpers";
 
-const ERROR_TEXTS = ["Oops! Something went wrong!", "Application error", "Internal Server Error"];
+const ERROR_TEXTS = [
+  "Oops! Something went wrong!",
+  "This page could not load",
+  "Application error",
+  "Internal Server Error",
+];
 // Every role with a page under app/(platform), so a new role's pages are covered too.
 const ROLES = [...new Set(discoverPagePaths().map((route) => route.role))];
 
