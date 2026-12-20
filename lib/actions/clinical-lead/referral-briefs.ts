@@ -24,8 +24,8 @@ import { type ReferralBriefInput, ReferralBriefSchema } from "./referral-brief-s
 
 /**
  * Escalates one of the lead's cases to the school's teacher. The referral waits as a brief until
- * the teacher confirms it. The case keeps its status and holder. A brief cannot be withdrawn or
- * edited: its rows are only ever inserted.
+ * the teacher confirms it. The case keeps its status and holder. A brief cannot be edited: its
+ * rows are only ever inserted. Until the teacher confirms it, the lead can withdraw it.
  */
 export async function sendReferralBrief(data: ReferralBriefInput): Promise<ActionResponse> {
   try {
@@ -126,5 +126,56 @@ export async function sendReferralBrief(data: ReferralBriefInput): Promise<Actio
     return { success: true, message: "Brief sent to the school's teacher" };
   } catch (error) {
     return actionFailure(error, "Sorry, could not send the brief.");
+  }
+}
+
+/**
+ * The lead who holds the case withdraws its brief before the teacher confirms it: the case was
+ * terminated, the school or the student left, the teacher cannot act on it, or it was sent by
+ * mistake. It closes as "Withdrawn by Shamiri", and the student can be referred again. The holder,
+ * not the sender: a case referred on to another lead takes its brief with it.
+ */
+export async function withdrawBrief(referralId: string): Promise<ActionResponse> {
+  try {
+    const lead = await currentClinicalLead();
+    if (!lead) throw new ForbiddenRoleError("Forbidden: this action requires a clinical lead");
+    await db.transaction(async (tx) => {
+      // Locked, so that the teacher confirming it at the same moment either goes first and this
+      // finds it confirmed, or waits and finds it withdrawn.
+      const [brief] = await tx
+        .select({ id: teacherReferral.id, status: teacherReferral.status })
+        .from(teacherReferral)
+        .innerJoin(clinicalScreeningInfo, eq(clinicalScreeningInfo.id, teacherReferral.caseId))
+        .where(
+          and(
+            eq(teacherReferral.id, referralId),
+            eq(clinicalScreeningInfo.clinicalLeadId, lead.profile.id),
+          ),
+        )
+        .for("update", { of: teacherReferral });
+      if (!brief) throw new NotFoundError("Brief");
+      if (brief.status !== "BRIEF_SENT") {
+        throw new ActionError("The teacher has already acted on this brief. Refresh the page.");
+      }
+      assertTransition(brief.status, "CLOSED", "CLINICAL_LEAD");
+      await tx
+        .update(teacherReferral)
+        .set({ status: "CLOSED", closedAt: new Date(), closureOutcome: "BRIEF_WITHDRAWN" })
+        .where(eq(teacherReferral.id, brief.id));
+      await tx.insert(teacherReferralEvent).values({
+        referralId: brief.id,
+        actorRole: "CLINICAL_LEAD",
+        actorId: lead.profile.id,
+        type: "CLOSED",
+        audience: "ALL",
+        fromStatus: "BRIEF_SENT",
+        toStatus: "CLOSED",
+        payload: { outcome: "BRIEF_WITHDRAWN" },
+      });
+    });
+    refresh();
+    return { success: true, message: "Brief withdrawn" };
+  } catch (error) {
+    return actionFailure(error, "Sorry, could not withdraw the brief.");
   }
 }

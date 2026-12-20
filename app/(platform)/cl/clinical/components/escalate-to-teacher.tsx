@@ -31,7 +31,7 @@ import {
   type ReferralBrief,
   ReferralBriefSchema,
 } from "#/lib/actions/clinical-lead/referral-brief-schemas";
-import { sendReferralBrief } from "#/lib/actions/clinical-lead/referral-briefs";
+import { sendReferralBrief, withdrawBrief } from "#/lib/actions/clinical-lead/referral-briefs";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { zodResolver } from "#/lib/zod-resolver";
 
@@ -43,6 +43,28 @@ const TEXTS: { name: FieldPath<ReferralBrief>; label: string; required?: boolean
   { name: "practicalNotes", label: "Practical notes" },
   { name: "clinicalNote", label: "Clinical note (only the clinical team sees it)" },
 ];
+
+function WithdrawBriefForm({ referralId, onDone }: { referralId: string; onDone: () => void }) {
+  const { isSaving, submit } = useSubmit(onDone);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(() => withdrawBrief(referralId));
+      }}
+      className="space-y-4"
+    >
+      <DialogHeader>
+        <DialogTitle>Withdraw the brief</DialogTitle>
+      </DialogHeader>
+      <p className="text-sm">
+        The teacher can no longer confirm it, and it closes as withdrawn by Shamiri. You can
+        escalate the case again later.
+      </p>
+      <DialogFormFooter isSaving={isSaving} label="Withdraw brief" />
+    </form>
+  );
+}
 
 function BriefForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
   const { isSaving, submit } = useSubmit(onDone);
@@ -172,12 +194,15 @@ export function EscalateToTeacher({
   caseId,
   referralStatus,
   briefBlocker,
+  pendingBrief,
 }: {
   caseId: string;
   referralStatus: TeacherReferralStatus | null;
   briefBlocker: string | null;
+  pendingBrief: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   return (
     <section
       aria-label="Referral"
@@ -192,7 +217,21 @@ export function EscalateToTeacher({
       >
         Escalate to school teacher
       </Button>
+      {pendingBrief && (
+        <Button type="button" variant="outline" onClick={() => setWithdrawing(true)}>
+          Withdraw the brief
+        </Button>
+      )}
       {briefBlocker && <p className="text-sm text-shamiri-text-dark-grey">{briefBlocker}</p>}
+      {pendingBrief && (
+        <Dialog open={withdrawing} onOpenChange={setWithdrawing}>
+          <DialogContent aria-describedby={undefined}>
+            {withdrawing && (
+              <WithdrawBriefForm referralId={pendingBrief} onDone={() => setWithdrawing(false)} />
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="lg:max-w-2xl" aria-describedby={undefined}>
           {open && <BriefForm caseId={caseId} onDone={() => setOpen(false)} />}

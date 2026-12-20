@@ -41,7 +41,7 @@ describe("what a teacher can do on a referral", () => {
       }
     }
     // A brief is the clinical lead's until the teacher confirms it (ticket 7).
-    // A brief the teacher cannot confirm: nobody else can close it.
+    // A brief no longer needed is the lead's to withdraw, with its own outcome.
     expect(closingOutcomes("BRIEF_SENT")).toEqual(["FAMILY_DECLINED", "STUDENT_LEFT_SCHOOL"]);
     expect(closingOutcomes("SUBMITTED")).toEqual([]);
   });

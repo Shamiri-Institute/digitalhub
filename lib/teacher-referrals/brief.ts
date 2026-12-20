@@ -30,7 +30,7 @@ export function briefBlocker(facts: {
 
 /**
  * Why the teacher can no longer confirm a brief, or null. What the lead checked when sending it
- * may have changed: the brief can then only be closed.
+ * may have changed: the lead then withdraws it, as the teacher may not be able to sign in.
  */
 export function confirmBlocker(facts: {
   caseTerminated: boolean;
@@ -44,7 +44,10 @@ export function confirmBlocker(facts: {
       : !facts.onRegister
         ? "This student is no longer on the school's register"
         : null;
-  return reason && `${reason}, so the brief can no longer be confirmed. Close the referral.`;
+  return (
+    reason &&
+    `${reason}, so the brief can no longer be confirmed. Shamiri's clinical lead will withdraw it.`
+  );
 }
 
 /** The tag a case shows for the referral linked to it: the open one, else the latest closed. */

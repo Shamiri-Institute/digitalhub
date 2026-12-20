@@ -37,6 +37,11 @@ export async function caseEscalations(caseIds: string[]) {
     .select({
       id: clinicalScreeningInfo.id,
       referralStatus: caseReferralStatus(clinicalScreeningInfo.id),
+      // The case's brief the teacher has not confirmed yet, which the case's lead can withdraw.
+      pendingBrief: sql<string | null>`(
+        SELECT ${r.id} FROM ${r}
+        WHERE ${r.caseId} = ${clinicalScreeningInfo.id} AND ${r.status} = 'BRIEF_SENT'
+        LIMIT 1)`,
       openReferral: sql<string | null>`(
         SELECT ${r.reference} FROM ${r}
         WHERE ${r.studentId} = ${clinicalScreeningInfo.studentId} AND ${r.status} <> 'CLOSED'
@@ -54,12 +59,17 @@ export async function caseEscalations(caseIds: string[]) {
   return new Map(
     rows.map((row) => [
       row.id,
-      { referralStatus: row.referralStatus, briefBlocker: briefBlocker(row) },
+      {
+        referralStatus: row.referralStatus,
+        pendingBrief: row.pendingBrief,
+        briefBlocker: briefBlocker(row),
+      },
     ]),
   );
 }
 
 export type CaseEscalation = {
   referralStatus: TeacherReferralStatus | null;
+  pendingBrief: string | null;
   briefBlocker: string | null;
 };

@@ -30,7 +30,7 @@ const CLOSING_OUTCOMES: Partial<Record<Status, ReferralClosureOutcome[]>> = {
     "FAMILY_DECLINED",
     "STUDENT_LEFT_SCHOOL",
   ],
-  // A brief the teacher cannot confirm ends here: nobody else can close it.
+  // The teacher closes a brief the family declined; the lead withdraws one that is no longer needed.
   BRIEF_SENT: STALLED,
   CONSENT_PENDING: STALLED,
   INFO_NEEDED: STALLED,

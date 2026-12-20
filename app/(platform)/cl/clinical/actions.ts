@@ -161,6 +161,7 @@ export async function getClinicalCasesCreatedByClinicalLead() {
       treatmentPlanUploaded: !!caseInfo.followUptreatmentPlan,
       referralStatus: escalations.get(caseInfo.id)?.referralStatus ?? null,
       briefBlocker: escalations.get(caseInfo.id)?.briefBlocker ?? null,
+      pendingBrief: escalations.get(caseInfo.id)?.pendingBrief ?? null,
     };
   });
 }

@@ -506,9 +506,91 @@ test("a brief whose case was terminated since it was sent can only be closed", a
   await expect(
     toast(
       page,
-      "Shamiri has closed this case, so the brief can no longer be confirmed. Close the referral.",
+      "Shamiri has closed this case, so the brief can no longer be confirmed. Shamiri's clinical lead will withdraw it.",
     ),
   ).toBeVisible();
   expect(await referralOf(lc.kase.id)).toMatchObject({ status: "BRIEF_SENT", submittedAt: null });
   expect((await eventsOf(brief.id)).map((e) => e.type)).not.toContain("CONFIRMED");
+
+  // The lead withdraws it, with a reason that is true, and the student is free to be referred again.
+  await signIn(context, lc.lead.email);
+  const panel = await openCase(page, lc.pseudonym);
+  await panel.getByRole("button", { name: "Withdraw the brief" }).click();
+  const withdrawing = page.getByRole("dialog", { name: "Withdraw the brief" });
+  await withdrawing.getByRole("button", { name: "Withdraw brief" }).click();
+  await expect(toast(page, "Brief withdrawn")).toBeVisible();
+  await expect(panel).toContainText("Referral closed");
+  await expect(panel.getByRole("button", { name: "Withdraw the brief" })).toHaveCount(0);
+  expect(await referralOf(lc.kase.id)).toMatchObject({
+    status: "CLOSED",
+    closureOutcome: "BRIEF_WITHDRAWN",
+  });
+  expect((await eventsOf(brief.id)).at(-1)).toMatchObject({
+    type: "CLOSED",
+    actorRole: "CLINICAL_LEAD",
+    fromStatus: "BRIEF_SENT",
+    toStatus: "CLOSED",
+  });
+
+  await signIn(context, lc.setup.email);
+  await page.goto(getUrl(`/teacher/referrals/${brief.id}`));
+  await expect(page.getByText("Closed: Withdrawn by Shamiri").first()).toBeVisible();
+});
+
+test("a brief the teacher has confirmed can no longer be withdrawn", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lc = await leadCase(undo);
+  const brief = await seedBrief(lc);
+
+  await signIn(context, lc.lead.email);
+  const panel = await openCase(page, lc.pseudonym);
+  await panel.getByRole("button", { name: "Withdraw the brief" }).click();
+  // The teacher confirms it while the lead has the dialog open.
+  await db
+    .update(teacherReferral)
+    .set({ status: "SUBMITTED", submittedAt: new Date() })
+    .where(eq(teacherReferral.id, brief.id));
+  await page
+    .getByRole("dialog", { name: "Withdraw the brief" })
+    .getByRole("button", { name: "Withdraw brief" })
+    .click();
+  await expect(
+    toast(page, "The teacher has already acted on this brief. Refresh the page."),
+  ).toBeVisible();
+  expect(await referralOf(lc.kase.id)).toMatchObject({ status: "SUBMITTED", closedAt: null });
+});
+
+test("a case referred on to another lead takes its brief with it: the new lead can withdraw it", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const lc = await leadCase(undo);
+  const brief = await seedBrief(lc);
+  // Another lead sent the brief, then referred the case on to this one.
+  const sender = await db.query.clinicalLead.findFirst({
+    where: (cl, { ne }) => ne(cl.id, lc.lead.id),
+    columns: { id: true },
+  });
+  required(sender, "another clinical lead");
+  await db
+    .update(teacherReferral)
+    .set({ clinicalLeadId: sender.id })
+    .where(eq(teacherReferral.id, brief.id));
+
+  await signIn(context, lc.lead.email);
+  const panel = await openCase(page, lc.pseudonym);
+  await panel.getByRole("button", { name: "Withdraw the brief" }).click();
+  await page
+    .getByRole("dialog", { name: "Withdraw the brief" })
+    .getByRole("button", { name: "Withdraw brief" })
+    .click();
+  await expect(toast(page, "Brief withdrawn")).toBeVisible();
+  expect(await referralOf(lc.kase.id)).toMatchObject({
+    status: "CLOSED",
+    closureOutcome: "BRIEF_WITHDRAWN",
+  });
 });

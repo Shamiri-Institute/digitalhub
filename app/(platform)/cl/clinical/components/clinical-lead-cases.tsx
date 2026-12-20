@@ -39,6 +39,7 @@ export default function ClinicalLeadCases({
               caseId={row.original.id}
               referralStatus={row.original.referralStatus}
               briefBlocker={row.original.briefBlocker}
+              pendingBrief={row.original.pendingBrief}
             />
             <ClinicalDiagnosingBoard
               key={`${row.original.id}-${presentingIssuesPhase(row.original)}`}

@@ -140,13 +140,13 @@ describe("a brief the teacher confirms", () => {
     const ok = { caseTerminated: false, onRegister: true, schoolActive: true };
     expect(confirmBlocker(ok)).toBeNull();
     expect(confirmBlocker({ ...ok, caseTerminated: true })).toBe(
-      "Shamiri has closed this case, so the brief can no longer be confirmed. Close the referral.",
+      "Shamiri has closed this case, so the brief can no longer be confirmed. Shamiri's clinical lead will withdraw it.",
     );
     expect(confirmBlocker({ ...ok, schoolActive: false })).toBe(
-      "The school is no longer on the programme, so the brief can no longer be confirmed. Close the referral.",
+      "The school is no longer on the programme, so the brief can no longer be confirmed. Shamiri's clinical lead will withdraw it.",
     );
     expect(confirmBlocker({ ...ok, onRegister: false })).toBe(
-      "This student is no longer on the school's register, so the brief can no longer be confirmed. Close the referral.",
+      "This student is no longer on the school's register, so the brief can no longer be confirmed. Shamiri's clinical lead will withdraw it.",
     );
   });
 });
