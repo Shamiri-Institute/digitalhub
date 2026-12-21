@@ -12,7 +12,7 @@ import { getActiveProjectId } from "#/lib/active-project-id";
 import { ForbiddenRoleError, NotFoundError } from "#/lib/auth/require-auth-role";
 import { seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
 import { reopenedAfterCare } from "#/lib/teacher-referrals/activity";
-import { closingOutcomes } from "#/lib/teacher-referrals/follow-through";
+import { closingOutcomes, waitingAfterReopen } from "#/lib/teacher-referrals/follow-through";
 import { assertTransition } from "#/lib/teacher-referrals/transitions";
 import type { ActionResponse } from "#/types/actions.types";
 import {
@@ -316,7 +316,11 @@ export async function closeReferral(referralId: string, data: CloseReferral) {
         .select({ reopened: reopenedAfterCare(referral.id) })
         .from(teacherReferral)
         .where(eq(teacherReferral.id, referral.id));
-      const outcomes = closingOutcomes(referral.status, "CLINICAL_TEAM", facts?.reopened);
+      const afterReopen = waitingAfterReopen({
+        firstSeenAt: referral.firstSeenAt,
+        reopenedAfterCare: facts?.reopened ?? false,
+      });
+      const outcomes = closingOutcomes(referral.status, "CLINICAL_TEAM", afterReopen);
       if (!outcomes.includes(outcome)) {
         throw new ActionError("This referral has changed. Refresh the page and try again.");
       }

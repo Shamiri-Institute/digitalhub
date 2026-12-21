@@ -72,8 +72,8 @@ type Referral = {
   facilityId: string | null;
   appointmentWith: string | null;
   appointmentBring: string | null;
-  /** Reopened by an emergency after care was completed. */
-  reopenedAfterCare: boolean;
+  /** Reopened by an emergency after care, with no visit since. */
+  waitingAfterReopen: boolean;
 };
 
 type DialogKind = "ask" | "facility" | "appointment" | "stage" | "close" | null;
@@ -504,7 +504,7 @@ function CloseForm({ referral, onDone }: { referral: Referral; onDone: () => voi
                 onValueChange={field.onChange}
                 className="grid gap-2"
               >
-                {closingOutcomes(referral.status, "CLINICAL_TEAM", referral.reopenedAfterCare).map(
+                {closingOutcomes(referral.status, "CLINICAL_TEAM", referral.waitingAfterReopen).map(
                   (outcome) => (
                     <label key={outcome} htmlFor={`outcome-${outcome}`} className={optionClass}>
                       <RadioGroupItem id={`outcome-${outcome}`} value={outcome} />
@@ -597,7 +597,7 @@ export function ReferralActions({
       onClick: () => setOpen("stage"),
     });
   }
-  if (closingOutcomes(status, "CLINICAL_TEAM", referral.reopenedAfterCare).length > 0) {
+  if (closingOutcomes(status, "CLINICAL_TEAM", referral.waitingAfterReopen).length > 0) {
     buttons.push({ key: "close", label: "Close the referral", onClick: () => setOpen("close") });
   }
   buttons.sort((a, b) => Number(Boolean(b.primary)) - Number(Boolean(a.primary)));

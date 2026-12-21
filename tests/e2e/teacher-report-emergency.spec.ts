@@ -577,7 +577,7 @@ test("the clinical team closes a reopened referral with how the earlier care end
     payload: { concern: "He collapsed at home.", escalatedFrom: "URGENT" },
   });
 
-  // The family took him to hospital themselves; his care there continues.
+  // The family moved him to a school far away before he could be seen again.
   await signInWithEmail(context, member.email);
   await page.goto(getUrl(`/ct/referrals/${referral.id}`));
   const close = page.getByRole("button", { name: "Close the referral" });
@@ -585,13 +585,55 @@ test("the clinical team closes a reopened referral with how the earlier care end
   await close.click();
   const closing = page.getByRole("dialog", { name: "Close the referral" });
   await expect(closing.getByRole("radio")).toHaveCount(4);
-  await closing.getByLabel("Continuing care privately").check();
+  await closing.getByLabel("Student left the school").check();
   await closing.getByRole("button", { name: "Close referral" }).click();
   await expect(closing).toBeHidden();
   expect((await openReferralsOf(setup.students.brian.id)).length).toBe(0);
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
-  await expect(page.getByText("Closed: Continuing care privately").first()).toBeVisible();
+  // He was seen before the reopen: the page keeps his progress and does not say he never was.
+  await expect(page.getByText("Closed without a new visit")).toBeVisible();
   await expect(page.getByText("Closed before a visit")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Progress" })).toBeVisible();
+});
+
+test("a reopened referral with a new visit ends through its stages and the school's follow-up", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const member = await pickUser("CLINICAL_TEAM");
+  const profile = await db.query.clinicalTeam.findFirst({
+    where: (ct, { eq }) => eq(ct.id, member.identifier ?? ""),
+    columns: { assignedHubId: true },
+  });
+  required(profile?.assignedHubId, "the clinical team member's hub");
+  const setup = await teacherWithSchool(undo, { hubId: profile.assignedHubId });
+  // Reopened by an emergency, then seen again and care completed a second time.
+  const referral = await seedReferral(setup, setup.students.brian.id, {
+    status: "CARE_COMPLETED",
+    urgency: "EMERGENCY",
+    facilityId: setup.facility.id,
+    submittedAt: hoursAgo(48),
+    firstSeenAt: hoursAgo(47.5),
+  });
+  await db.insert(teacherReferralEvent).values({
+    referralId: referral.id,
+    actorRole: "TEACHER",
+    actorId: setup.teacherId,
+    type: "CONCERN_RAISED",
+    audience: "ALL",
+    occurredAt: hoursAgo(48),
+    fromStatus: "CARE_COMPLETED",
+    toStatus: "SUBMITTED",
+    payload: { concern: "He collapsed at home.", escalatedFrom: "URGENT" },
+  });
+
+  await signInWithEmail(context, member.email);
+  await page.goto(getUrl(`/ct/referrals/${referral.id}`));
+  await expect(
+    page.getByText("Care completed. The school follows up and closes the referral."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close the referral" })).toHaveCount(0);
 });

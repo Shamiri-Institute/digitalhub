@@ -16,7 +16,11 @@ import { confirmBlocker } from "#/lib/teacher-referrals/brief";
 import { onRegister, schoolActive } from "#/lib/teacher-referrals/case-referral";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { referralTimeline } from "#/lib/teacher-referrals/timeline";
-import { lastClinicalTeamStepAt, lastEmergencyReportAt } from "#/lib/teacher-referrals/activity";
+import {
+  lastClinicalTeamStepAt,
+  lastEmergencyReportAt,
+  reopenedAfterCare,
+} from "#/lib/teacher-referrals/activity";
 
 // Teachers read these. Every column is named, so a clinical column added later is not sent to a
 // teacher by default: the clinical note and the coordination notes are never selected here.
@@ -98,6 +102,7 @@ export async function fetchTeacherReferral(schoolId: string, referralId: string)
         firstSeenAt: r.firstSeenAt,
         lastClinicalTeamStepAt,
         lastEmergencyReportAt,
+        reopenedAfterCare: reopenedAfterCare(r.id),
         closedAt: r.closedAt,
       },
       student: {

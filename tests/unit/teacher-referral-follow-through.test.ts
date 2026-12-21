@@ -9,6 +9,8 @@ import {
 } from "#/lib/actions/teacher/referral-schemas";
 import {
   closingOutcomes,
+  everSeen,
+  waitingAfterReopen,
   escalation,
   teacherActions,
 } from "#/lib/teacher-referrals/follow-through";
@@ -315,5 +317,21 @@ describe("the timeline", () => {
     expect(
       describe({ type: "CONCERN_RAISED", toStatus: null, payload: { concern: "Crying." } }),
     ).toBe("The school raised a concern: Crying.");
+  });
+});
+
+describe("a referral reopened after care", () => {
+  const seen = new Date("2026-01-05T07:00:00Z");
+
+  it("counts the student as seen before, though the new emergency is not yet", () => {
+    expect(everSeen({ firstSeenAt: null, reopenedAfterCare: true })).toBe(true);
+    expect(everSeen({ firstSeenAt: seen, reopenedAfterCare: false })).toBe(true);
+    expect(everSeen({ firstSeenAt: null, reopenedAfterCare: false })).toBe(false);
+  });
+
+  it("waits for a visit only until the new episode has one", () => {
+    expect(waitingAfterReopen({ firstSeenAt: null, reopenedAfterCare: true })).toBe(true);
+    expect(waitingAfterReopen({ firstSeenAt: seen, reopenedAfterCare: true })).toBe(false);
+    expect(waitingAfterReopen({ firstSeenAt: null, reopenedAfterCare: false })).toBe(false);
   });
 });

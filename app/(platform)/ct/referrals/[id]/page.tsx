@@ -1,5 +1,6 @@
 import { ClinicalReferralDetail } from "#/components/referrals/clinical-referral-detail";
 import { fetchReferral } from "#/lib/teacher-referrals/clinical-queries";
+import { waitingAfterReopen } from "#/lib/teacher-referrals/follow-through";
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
 import { CoordinationNoteForm } from "./components/coordination-note-form";
 import { ReferralActions } from "./components/referral-actions";
@@ -26,7 +27,10 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
             facilityId: r.facilityId,
             appointmentWith: r.appointmentWith,
             appointmentBring: r.appointmentBring,
-            reopenedAfterCare: detail.reopenedAfterCare,
+            waitingAfterReopen: waitingAfterReopen({
+              firstSeenAt: r.firstSeenAt,
+              reopenedAfterCare: detail.reopenedAfterCare,
+            }),
           }}
           hubId={detail.hub.id}
           facilities={detail.facilities}
