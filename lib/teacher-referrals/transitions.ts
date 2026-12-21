@@ -13,6 +13,7 @@ export type ReferralActor = "TEACHER" | "CLINICAL_LEAD" | "CLINICAL_TEAM";
 // case can withdraw its brief until the teacher confirms it: a brief the teacher cannot or will not act
 // on would otherwise stay open, and block the student, for good.
 // A student going on their own whose concern becomes an emergency is sent to the clinical team.
+// So is one whose care is completed: the referral reopens as a new emergency.
 // From an appointment on, the clinical team moves between the care stages, rebooks and changes the
 // facility freely (spec section 4.3).
 const T: ReferralActor[] = ["TEACHER"];
@@ -80,7 +81,7 @@ const TRANSITIONS: Record<Status | "NEW", Partial<Record<Status, ReferralActor[]
     FACILITY_ASSIGNED: TEAM,
     CLOSED: TEAM,
   },
-  CARE_COMPLETED: { CLOSED: BOTH },
+  CARE_COMPLETED: { SUBMITTED: T, CLOSED: BOTH },
   CLOSED: {},
 };
 

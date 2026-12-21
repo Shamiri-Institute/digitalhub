@@ -9,9 +9,12 @@ import {
 } from "#/lib/actions/teacher/referral-schemas";
 import {
   closingOutcomes,
+  everSeen,
+  waitingAfterReopen,
   escalation,
   teacherActions,
 } from "#/lib/teacher-referrals/follow-through";
+import type { TeacherReferralEventType } from "#/db/enums";
 import { describeEvent } from "#/lib/teacher-referrals/timeline";
 import { canTransition } from "#/lib/teacher-referrals/transitions";
 
@@ -66,6 +69,17 @@ describe("what a teacher can do on a referral", () => {
     ] as const) {
       expect(closingOutcomes(status, "CLINICAL_TEAM"), status).toEqual([]);
     }
+    // Reopened by an emergency after care was completed: the team closes it with how care ended.
+    const afterCare = [
+      "CARE_COMPLETED",
+      "CONTINUING_CARE_PRIVATELY",
+      "REFERRED_ONWARD_ATTENDING",
+      "STUDENT_LEFT_SCHOOL",
+    ];
+    for (const status of ["SUBMITTED", "INFO_NEEDED", "ACCEPTED", "DID_NOT_ATTEND"] as const) {
+      expect(closingOutcomes(status, "CLINICAL_TEAM", true), status).toEqual(afterCare);
+    }
+    expect(closingOutcomes("CLOSED", "CLINICAL_TEAM", true)).toEqual([]);
     // Never sent, so the rule allows it; the clinical team does not see a brief before it is sent.
     expect(closingOutcomes("BRIEF_SENT", "CLINICAL_TEAM")).toEqual([
       "FAMILY_DECLINED",
@@ -215,20 +229,64 @@ describe("an emergency for a student with an open referral", () => {
       SEEN: "FLAG",
       IN_CARE: "FLAG",
       REFERRED_ONWARD: "FLAG",
-      CARE_COMPLETED: "FLAG",
+      CARE_COMPLETED: "REOPEN",
       CLOSED: null,
     });
   });
 
-  it("can send every referral it sends", () => {
-    const sent = enumValues(TeacherReferralStatus).filter((s) => escalation(s) === "SEND");
+  it("can send every referral it sends or reopens", () => {
+    const sent = enumValues(TeacherReferralStatus).filter(
+      (s) => escalation(s) === "SEND" || escalation(s) === "REOPEN",
+    );
     expect(sent.filter((s) => !canTransition(s, "SUBMITTED", "TEACHER"))).toEqual([]);
   });
 });
 
 describe("the timeline", () => {
-  const line = (type: "REBOOK_REQUESTED" | "SUPPORT_REQUESTED", payload: Record<string, string>) =>
+  const line = (type: TeacherReferralEventType, payload: Record<string, string>) =>
     describeEvent({ type, toStatus: null, payload }, (iso) => iso);
+
+  it("keeps the facility, appointment and care feedback, so a reopened referral still shows them", () => {
+    expect(
+      line("FACILITY_ASSIGNED", {
+        facilityName: "Mathare Clinic",
+        how: "Called and sent the referral form.",
+        contactPerson: "Nurse Grace",
+      }),
+    ).toBe(
+      "Facility assigned: Mathare Clinic. How: Called and sent the referral form. Contact: Nurse Grace",
+    );
+    expect(line("FACILITY_ASSIGNED", { facilityName: "Mathare Clinic" })).toBe(
+      "Facility assigned: Mathare Clinic",
+    );
+    expect(
+      line("FACILITY_CHANGED", { facilityName: "Kibera Clinic", reason: "Closer to home" }),
+    ).toBe("Facility changed: Kibera Clinic. Why: Closer to home");
+    expect(
+      line("APPOINTMENT_SET", {
+        at: "2026-01-05T07:00:00.000Z",
+        with: "Nurse Grace",
+        bring: "SHA card",
+        kind: "SET",
+      }),
+    ).toBe("Appointment set: 2026-01-05T07:00:00.000Z. With: Nurse Grace. Bring: SHA card");
+    expect(
+      describeEvent(
+        {
+          type: "STAGE_UPDATED",
+          toStatus: "CARE_COMPLETED",
+          payload: {
+            referredOnwardTo: null,
+            nextStep: "Four sessions completed.",
+            schoolSupport: "Check in every two weeks.",
+          },
+        },
+        (iso) => iso,
+      ),
+    ).toBe(
+      "Care completed: Next step: Four sessions completed. School support: Check in every two weeks",
+    );
+  });
 
   it("says why a rebooking or support was asked for", () => {
     expect(line("REBOOK_REQUESTED", { reason: "No fare; the bursar will cover it." })).toBe(
@@ -259,5 +317,21 @@ describe("the timeline", () => {
     expect(
       describe({ type: "CONCERN_RAISED", toStatus: null, payload: { concern: "Crying." } }),
     ).toBe("The school raised a concern: Crying.");
+  });
+});
+
+describe("a referral reopened after care", () => {
+  const seen = new Date("2026-01-05T07:00:00Z");
+
+  it("counts the student as seen before, though the new emergency is not yet", () => {
+    expect(everSeen({ firstSeenAt: null, reopenedAfterCare: true })).toBe(true);
+    expect(everSeen({ firstSeenAt: seen, reopenedAfterCare: false })).toBe(true);
+    expect(everSeen({ firstSeenAt: null, reopenedAfterCare: false })).toBe(false);
+  });
+
+  it("waits for a visit only until the new episode has one", () => {
+    expect(waitingAfterReopen({ firstSeenAt: null, reopenedAfterCare: true })).toBe(true);
+    expect(waitingAfterReopen({ firstSeenAt: seen, reopenedAfterCare: true })).toBe(false);
+    expect(waitingAfterReopen({ firstSeenAt: null, reopenedAfterCare: false })).toBe(false);
   });
 });

@@ -37,15 +37,32 @@ const CLOSING_OUTCOMES: Partial<Record<Status, ReferralClosureOutcome[]>> = {
   DID_NOT_ATTEND: STALLED,
 };
 
+type VisitFacts = { firstSeenAt: Date | null; reopenedAfterCare: boolean };
+
+/**
+ * The student has been seen at a facility: in this episode, or before an emergency reopened the
+ * referral after care. Reopening clears the first-seen time, so the new emergency counts as unseen.
+ */
+export const everSeen = (r: VisitFacts) => r.firstSeenAt !== null || r.reopenedAfterCare;
+
+/** Reopened by an emergency after care, with no visit since. */
+export const waitingAfterReopen = (r: VisitFacts) => r.reopenedAfterCare && r.firstSeenAt === null;
+
 /**
  * The outcomes the teacher or the clinical team can close this referral with; none if they cannot
  * close it. The clinical team closes only referrals it was never sent: one it works ends through
- * its stages and the school's follow-up.
+ * its stages and the school's follow-up. The exception is a referral reopened by an emergency after
+ * care, with no visit since: the earlier care is real, so the team can close it with how that care
+ * ended. Once the new episode has a visit, it ends through its stages again.
  */
 export function closingOutcomes(
   status: Status,
   actor: "TEACHER" | "CLINICAL_TEAM" = "TEACHER",
+  afterReopen = false,
 ): ReferralClosureOutcome[] {
+  if (actor === "CLINICAL_TEAM" && afterReopen) {
+    return canTransition(status, "CLOSED", actor) ? (CLOSING_OUTCOMES.CARE_COMPLETED ?? []) : [];
+  }
   if (actor === "CLINICAL_TEAM" && !NOT_SENT.includes(status)) return [];
   return canTransition(status, "CLOSED", actor) ? (CLOSING_OUTCOMES[status] ?? []) : [];
 }
@@ -71,9 +88,11 @@ export function teacherActions(status: Status): TeacherAction[] {
  * How a teacher reports an emergency for a student whose referral is open, keeping the one
  * referral. One waiting on the teacher is sent to the clinical team as an emergency, with its
  * answers updated. One the clinical team holds becomes an emergency with a note, and keeps its
- * stage. A closed referral has none: the teacher starts a new one.
+ * stage. One whose care is completed reopens with a note: it goes back to the clinical team as a
+ * new emergency, as any other emergency does. A closed referral has none: the teacher starts a new
+ * one.
  */
-export type Escalation = "SEND" | "FLAG";
+export type Escalation = "SEND" | "FLAG" | "REOPEN";
 
 const WAITING_ON_TEACHER: Status[] = [
   "BRIEF_SENT",
@@ -84,6 +103,7 @@ const WAITING_ON_TEACHER: Status[] = [
 
 export function escalation(status: Status): Escalation | null {
   if (status === "CLOSED") return null;
+  if (status === "CARE_COMPLETED") return "REOPEN";
   return WAITING_ON_TEACHER.includes(status) ? "SEND" : "FLAG";
 }
 

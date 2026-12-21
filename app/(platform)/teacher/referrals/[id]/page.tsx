@@ -26,7 +26,7 @@ import {
   type TeacherReferralStatus,
 } from "#/db/enums";
 import { formatCalendarDate, formatDateTimeIn } from "#/lib/date-utils";
-import { escalation } from "#/lib/teacher-referrals/follow-through";
+import { escalation, everSeen } from "#/lib/teacher-referrals/follow-through";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
 import { emergencyUnanswered, isOverdue, notYetSeen } from "#/lib/teacher-referrals/queue";
@@ -80,7 +80,9 @@ function Deadline({
   }
   const due = formatAt(r.dueAt);
   if (!notYetSeen(r)) {
-    if (!r.firstSeenAt) return <>Closed before a visit</>;
+    if (!r.firstSeenAt) {
+      return r.reopenedAfterCare ? <>Closed without a new visit</> : <>Closed before a visit</>;
+    }
     return <>{r.firstSeenAt <= r.dueAt ? "Seen on time" : "Seen after the deadline"}</>;
   }
   if (r.status === "INFO_NEEDED") return <>Paused while the clinical team waits for your reply</>;
@@ -163,7 +165,7 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   const facilities = emergency && school.hubId ? await hubFacilities(school.hubId) : [];
   const at = (date: Date) => (timeZone ? formatDateTimeIn(date, timeZone) : null);
   // A referral closed before a visit stopped part way: its closing note says why.
-  const step = r.status === "CLOSED" && !r.firstSeenAt ? -1 : progressStep(r.status);
+  const step = r.status === "CLOSED" && !everSeen(r) ? -1 : progressStep(r.status);
 
   const progress: Detail[] = [
     {

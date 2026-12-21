@@ -20,7 +20,12 @@ import { getActiveProjectId } from "#/lib/active-project-id";
 import { queueTrack, seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { payloadText, referralTimeline, supportReason } from "#/lib/teacher-referrals/timeline";
-import { lastClinicalTeamAt, lastClinicalTeamStepAt, lastEmergencyReportAt } from "./activity";
+import {
+  lastClinicalTeamAt,
+  lastClinicalTeamStepAt,
+  lastEmergencyReportAt,
+  reopenedAfterCare,
+} from "./activity";
 
 /**
  * Who reads referrals here. The clinical team works the referrals of its implementer's hubs in the
@@ -142,6 +147,7 @@ export async function fetchReferral(referralId: string, viewer: ClinicalViewer) 
   const [row] = await db
     .select({
       referral: teacherReferral,
+      reopenedAfterCare: reopenedAfterCare(teacherReferral.id),
       student: {
         name: student.studentName,
         admissionNumber: student.admissionNumber,
