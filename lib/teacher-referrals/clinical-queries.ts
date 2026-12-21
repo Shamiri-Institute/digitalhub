@@ -15,6 +15,7 @@ import {
   teacherReferralBrief,
   teacherReferralClinicalNote,
   teacherReferralEvent,
+  teacherReferralFollowUp,
 } from "#/db/schema";
 import { getActiveProjectId } from "#/lib/active-project-id";
 import { queueTrack, seenByClinicalTeam } from "#/lib/teacher-referrals/clinical-team-view";
@@ -136,6 +137,109 @@ export async function fetchOpenSupportRequests(viewer: ClinicalViewer) {
     note: payloadText(payload, "note"),
   }));
 }
+
+// A subquery is null when it finds no row. Drizzle never decodes a null, but `mapWith` types the
+// result as the column's type without it.
+const orNull = <T>(query: SQL<T>) => query as SQL<T | null>;
+
+/**
+ * Every referral the clinical team sees, one row each, for the CSV export. No student name,
+ * admission number, parent contact or free text: the reference and the internal IDs lead back to
+ * the referral and the student. Counts come from the referral's events in order, because a step
+ * repeated after a missed visit is recorded as if it were the first.
+ *
+ * An emergency after care reopens the referral as new, with a new sent time and no first visit, so
+ * a row describes the care since the latest reopen: an earlier episode's steps would contradict it.
+ */
+export async function fetchReferralExport() {
+  const scope = await scopeOf("CLINICAL_TEAM");
+  const r = teacherReferral;
+  const e = teacherReferralEvent;
+  const f = teacherReferralFollowUp;
+  const reopened = sql`${e.type} = 'CONCERN_RAISED' AND ${e.fromStatus} = 'CARE_COMPLETED'`;
+  const episodeStart = sql`coalesce((SELECT max(${e.occurredAt}) FROM ${e}
+    WHERE ${e.referralId} = ${r.id} AND ${reopened}), '-infinity')`;
+  const inEpisode = sql`${e.referralId} = ${r.id} AND ${e.occurredAt} >= ${episodeStart}`;
+  const firstAt = (status: string) =>
+    orNull(
+      sql`(SELECT min(${e.occurredAt}) FROM ${e}
+      WHERE ${inEpisode} AND ${e.toStatus} = ${status})`.mapWith(e.occurredAt),
+    );
+  const events = (where: SQL) =>
+    sql<number>`(SELECT count(*) FROM ${e} WHERE ${inEpisode} AND ${where})`.mapWith(Number);
+  const latestFollowUp = (column: SQL) =>
+    sql`(SELECT ${column} FROM ${f} WHERE ${f.referralId} = ${r.id} AND ${f.createdAt} >= ${episodeStart}
+      ORDER BY ${f.followUpDate} DESC, ${f.createdAt} DESC LIMIT 1)`;
+  return db
+    .select({
+      id: r.id,
+      reference: r.reference,
+      studentId: r.studentId,
+      schoolName: school.schoolName,
+      hubName: hub.hubName,
+      origin: r.origin,
+      urgency: r.urgency,
+      service: r.service,
+      parentConsent: r.parentConsent,
+      shaStatus: r.shaStatus,
+      facilityName: referralFacility.name,
+      status: r.status,
+      closureOutcome: r.closureOutcome,
+      enteredFromPaper: r.enteredFromPaper,
+      reopenedAfterCare: sql<boolean>`EXISTS (SELECT 1 FROM ${e}
+        WHERE ${e.referralId} = ${r.id} AND ${reopened})`,
+      // A referral entered from paper has its first event at the paper's date.
+      createdAt: sql<Date>`coalesce((SELECT min(${e.occurredAt}) FROM ${e}
+        WHERE ${e.referralId} = ${r.id}), ${r.createdAt})`.mapWith(r.createdAt),
+      submittedAt: r.submittedAt,
+      acceptedAt: firstAt("ACCEPTED"),
+      facilityAssignedAt: firstAt("FACILITY_ASSIGNED"),
+      appointmentSetAt: firstAt("APPOINTMENT_SET"),
+      firstSeenAt: r.firstSeenAt,
+      careCompletedAt: firstAt("CARE_COMPLETED"),
+      closedAt: r.closedAt,
+      dueAt: r.dueAt,
+      infoRequestedAt: r.infoRequestedAt,
+      missedVisits: events(sql`${e.toStatus} = 'DID_NOT_ATTEND'`),
+      // A booking after a missed visit, or after the teacher asked to rebook. A follow-up visit after
+      // the student was seen is booked the same way, and moving a booked time is not a booking.
+      rebooks: sql<number>`(SELECT count(*) FROM (
+        SELECT ${e.occurredAt} AS at, ${e.payload} ->> 'kind' AS kind,
+          lag(${e.occurredAt}) OVER (ORDER BY ${e.occurredAt}, ${e.id}) AS previous
+        FROM ${e}
+        WHERE ${inEpisode} AND ${e.type} = 'APPOINTMENT_SET'
+          AND coalesce(${e.payload} ->> 'kind', 'SET') <> 'CHANGED'
+      ) AS booking WHERE kind = 'REBOOKED' OR EXISTS (
+        SELECT 1 FROM ${e} WHERE ${e.referralId} = ${r.id} AND ${e.type} = 'REBOOK_REQUESTED'
+          AND ${e.occurredAt} > booking.previous AND ${e.occurredAt} < booking.at))`.mapWith(
+        Number,
+      ),
+      // Every facility that differs from the one before it.
+      facilityChanges: sql<number>`(SELECT count(*) FROM (
+        SELECT ${e.payload} ->> 'facilityId' AS facility,
+          lag(${e.payload} ->> 'facilityId') OVER (ORDER BY ${e.occurredAt}, ${e.id}) AS previous
+        FROM ${e}
+        WHERE ${inEpisode} AND ${e.type} IN ('FACILITY_ASSIGNED', 'FACILITY_CHANGED')
+      ) AS assigned WHERE previous IS NOT NULL AND facility IS DISTINCT FROM previous)`.mapWith(
+        Number,
+      ),
+      selfNavigation: events(sql`${e.type} = 'SELF_NAVIGATION'`),
+      supportRequests: events(sql`${e.type} = 'SUPPORT_REQUESTED'`),
+      followUpDate: orNull(latestFollowUp(sql`${f.followUpDate}`).mapWith(f.followUpDate)),
+      followUpAttendance: orNull(
+        latestFollowUp(sql`${f.schoolAttendance}`).mapWith(f.schoolAttendance),
+      ),
+      followUpRating: orNull(latestFollowUp(sql`${f.studentRating}`).mapWith(f.studentRating)),
+    })
+    .from(r)
+    .innerJoin(school, eq(school.id, r.schoolId))
+    .innerJoin(hub, eq(hub.id, school.hubId))
+    .leftJoin(referralFacility, eq(referralFacility.id, r.facilityId))
+    .where(and(seenByClinicalTeam, scope.hubs))
+    .orderBy(asc(r.createdAt));
+}
+
+export type ExportReferral = Awaited<ReturnType<typeof fetchReferralExport>>[number];
 
 export type SupportRequest = Awaited<ReturnType<typeof fetchOpenSupportRequests>>[number];
 
