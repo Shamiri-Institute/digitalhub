@@ -414,6 +414,12 @@ export async function confirmBrief(referralId: string, data: ConfirmBriefInput) 
   return response;
 }
 
+/**
+ * The clock stopped when the clinical team asked the school, so the wait is added to the pause
+ * whether the school replies or the teacher closes the referral.
+ */
+const pausedAfterWait = sql`${teacherReferral.pausedFor} + greatest(now() - ${teacherReferral.infoRequestedAt}, interval '0')`;
+
 export async function replyToClinicalTeam(referralId: string, data: Reply) {
   const response = await act(
     referralId,
@@ -427,7 +433,7 @@ export async function replyToClinicalTeam(referralId: string, data: Reply) {
         .update(teacherReferral)
         .set({
           status: "SUBMITTED",
-          pausedFor: sql`${teacherReferral.pausedFor} + greatest(now() - ${teacherReferral.infoRequestedAt}, interval '0')`,
+          pausedFor: pausedAfterWait,
           infoRequest: null,
           infoRequestedAt: null,
         })
@@ -566,6 +572,7 @@ export async function closeReferral(referralId: string, data: CloseReferral) {
           closureOutcome: values.outcome,
           followUpDate: null,
           infoRequestedAt: null,
+          ...(referral.status === "INFO_NEEDED" && { pausedFor: pausedAfterWait }),
         })
         .where(eq(teacherReferral.id, referral.id));
       await recordEvent(tx, referral, actor, "CLOSED", {

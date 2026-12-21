@@ -1,6 +1,7 @@
 import { PhoneLink } from "#/components/referrals/phone-link";
 import { FACILITY_SERVICE_LABELS } from "#/db/enums";
 import type { HubFacility } from "#/lib/teacher-referrals/hub-facilities";
+import { emergencyNumbers } from "./emergency-steps";
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -16,11 +17,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 /** Whom to phone in an emergency: the hub's facilities that take emergencies. */
 export function EmergencyNumbersCard({ facilities }: { facilities: HubFacility[] }) {
-  const numbers = facilities.flatMap((f) =>
-    f.handlesEmergencies && f.emergencyPhone
-      ? [{ id: f.id, name: f.name, phone: f.emergencyPhone }]
-      : [],
-  );
+  const numbers = emergencyNumbers(facilities);
   return (
     <Card title="Emergency numbers">
       {numbers.length > 0 ? (

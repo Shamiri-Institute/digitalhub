@@ -20,6 +20,7 @@ const date = (value: string) => new Date(`${value}T00:00:00.000Z`);
 function referral(values: Partial<TeacherFacts> = {}): TeacherFacts {
   return {
     status: "SUBMITTED",
+    closureOutcome: null,
     urgency: "PRIORITY",
     dueAt: hoursFromNow(48),
     firstSeenAt: null,
@@ -114,6 +115,7 @@ describe("the teacher's lists", () => {
       referral({ status: "ACCEPTED", dueAt: hoursFromNow(-3) }),
       referral({ status: "APPOINTMENT_SET" }),
       referral({ status: "CLOSED", dueAt: null }),
+      referral({ status: "CLOSED", dueAt: null, closureOutcome: "BRIEF_WITHDRAWN" }),
     ];
     expect(teacherCounts(rows, now)).toEqual({ action: 2, open: 3, overdue: 1, closed: 1 });
   });
