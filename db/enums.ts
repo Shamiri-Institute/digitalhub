@@ -602,6 +602,7 @@ export const ReferralClosureOutcome = {
   SEEN_SELF_NAVIGATING: "SEEN_SELF_NAVIGATING",
   FAMILY_DECLINED: "FAMILY_DECLINED",
   STUDENT_LEFT_SCHOOL: "STUDENT_LEFT_SCHOOL",
+  BRIEF_WITHDRAWN: "BRIEF_WITHDRAWN",
 } as const;
 export type ReferralClosureOutcome =
   (typeof ReferralClosureOutcome)[keyof typeof ReferralClosureOutcome];
@@ -613,6 +614,7 @@ export const REFERRAL_CLOSURE_OUTCOME_LABELS: Record<ReferralClosureOutcome, str
   SEEN_SELF_NAVIGATING: "Seen, went on their own",
   FAMILY_DECLINED: "Family declined",
   STUDENT_LEFT_SCHOOL: "Student left the school",
+  BRIEF_WITHDRAWN: "Withdrawn by Shamiri",
 };
 
 export const TeacherReferralEventType = {

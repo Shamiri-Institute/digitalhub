@@ -246,17 +246,32 @@ export function ClinicalReferralDetail({
             />
           </Section>
 
-          <Section title="What the teacher noticed">
-            <SignList signs={r.signs} />
-            {r.concernNote && (
-              <p className="rounded-lg bg-grey-bg p-3 text-sm whitespace-pre-line">
-                {r.concernNote}
-              </p>
-            )}
-            {r.askedAboutSuicide && (
-              <p className="text-sm">The teacher asked the student directly about suicide.</p>
-            )}
-          </Section>
+          {detail.brief && (
+            <Section title="Handoff brief">
+              <Details
+                items={[
+                  { term: "What to tell the parent", value: detail.brief.parentScript },
+                  { term: "What to tell the student", value: detail.brief.studentScript },
+                  { term: "Warning signs", value: detail.brief.warningSigns },
+                  { term: "Do not disclose", value: detail.brief.doNotDisclose },
+                  { term: "Practical notes", value: detail.brief.practicalNotes },
+                ]}
+              />
+            </Section>
+          )}
+          {(r.origin === "TEACHER" || r.signs.length > 0 || r.concernNote) && (
+            <Section title="What the teacher noticed">
+              <SignList signs={r.signs} />
+              {r.concernNote && (
+                <p className="rounded-lg bg-grey-bg p-3 text-sm whitespace-pre-line">
+                  {r.concernNote}
+                </p>
+              )}
+              {r.askedAboutSuicide && (
+                <p className="text-sm">The teacher asked the student directly about suicide.</p>
+              )}
+            </Section>
+          )}
 
           {detail.clinicalNote && (
             <Section title="Clinical note from the clinical lead">

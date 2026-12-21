@@ -28,7 +28,7 @@ describe("what a teacher can do on a referral", () => {
     expect(teacherActions("CARE_COMPLETED")).toEqual(["close", "followUp", "support"]);
     expect(teacherActions("SELF_NAVIGATING")).toEqual(["followUp", "close"]);
     // Never sent to the clinical team, so a support request would reach nobody.
-    expect(teacherActions("BRIEF_SENT")).toEqual([]);
+    expect(teacherActions("BRIEF_SENT")).toEqual(["confirmBrief", "close"]);
     expect(teacherActions("SUBMITTED")).toEqual(["support"]);
     expect(teacherActions("ACCEPTED")).toEqual(["support"]);
     expect(teacherActions("CLOSED")).toEqual([]);
@@ -41,7 +41,8 @@ describe("what a teacher can do on a referral", () => {
       }
     }
     // A brief is the clinical lead's until the teacher confirms it (ticket 7).
-    expect(closingOutcomes("BRIEF_SENT")).toEqual([]);
+    // A brief no longer needed is the lead's to withdraw, with its own outcome.
+    expect(closingOutcomes("BRIEF_SENT")).toEqual(["FAMILY_DECLINED", "STUDENT_LEFT_SCHOOL"]);
     expect(closingOutcomes("SUBMITTED")).toEqual([]);
   });
 
@@ -65,7 +66,11 @@ describe("what a teacher can do on a referral", () => {
     ] as const) {
       expect(closingOutcomes(status, "CLINICAL_TEAM"), status).toEqual([]);
     }
-    expect(closingOutcomes("BRIEF_SENT", "CLINICAL_TEAM")).toEqual([]);
+    // Never sent, so the rule allows it; the clinical team does not see a brief before it is sent.
+    expect(closingOutcomes("BRIEF_SENT", "CLINICAL_TEAM")).toEqual([
+      "FAMILY_DECLINED",
+      "STUDENT_LEFT_SCHOOL",
+    ]);
   });
 
   it("closes a stalled referral only as declined or left, and a completed one in care", () => {

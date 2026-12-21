@@ -582,6 +582,13 @@
       "when": 1797595605132,
       "tag": "0082_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797759417049,
+      "tag": "0083_referral_brief_withdrawn",
+      "breakpoints": true
     }
   ]
 }
