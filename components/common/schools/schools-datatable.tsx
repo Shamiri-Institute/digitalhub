@@ -82,6 +82,8 @@ export default function SchoolsDatatable({
           "Point teacher email": false,
           "Point supervisor phone no.": false,
           "Point supervisor email": false,
+          "Date added": false,
+          Type: false,
         }}
         renderTableActions={renderTableActions()}
         disablePagination={disablePagination}

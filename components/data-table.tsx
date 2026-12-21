@@ -112,18 +112,17 @@ const actionColumnLabels = new Map([
   ["expand", "Details"],
 ]);
 
-// On a phone a row's actions stay at the right edge rather than past the end of a wide row.
+// Keep row actions anchored to the right edge whenever a wide table scrolls horizontally,
+// casting a crisp hairline + soft shadow only while columns remain hidden to the right.
 const pinnedActions =
-  "max-sm:sticky max-sm:right-0 max-sm:z-20 max-sm:shadow-[-8px_0_8px_-8px] max-sm:shadow-black/15";
+  "sticky right-0 z-20 transition-shadow duration-150 group-data-[overflow-end=true]/table:shadow-[-1px_0_0_0_var(--color-grey-border),-8px_0_12px_-10px_rgba(0,0,0,0.16)]";
 
-/** Marks which sides of the table's scroll box have columns out of view, for the edge fades. */
+/** Marks which sides of the table's scroll box have columns out of view, for the edge cues. */
 function markOverflow(wrapper: HTMLElement) {
   const table = wrapper.querySelector<HTMLElement>("[data-slot=table]");
   const scroller = table?.parentElement;
   if (!table || !scroller) return;
   const { scrollLeft, scrollWidth, clientWidth } = scroller;
-  // The fades start where the table does, below any margin a caller gives it.
-  wrapper.style.setProperty("--table-top", `${table.offsetTop}px`);
   wrapper.dataset.overflowStart = String(scrollLeft > 1);
   wrapper.dataset.overflowEnd = String(scrollLeft + clientWidth < scrollWidth - 1);
 }
@@ -415,6 +414,9 @@ function DataTableContent<TData, TValue>({
   const { pageIndex } = table.getState().pagination;
   const pageCount = table.getPageCount();
   const rowCount = table.getRowCount();
+  const hasPinnedActionColumn = table
+    .getVisibleLeafColumns()
+    .some((column) => column.id === "button");
 
   return (
     <div className="no-scrollbar w-full overflow-hidden">
@@ -530,9 +532,8 @@ function DataTableContent<TData, TValue>({
       </div>
       <div
         className={cn(
-          "",
           !isSubComponent
-            ? "group/table no-scrollbar relative mt-4 overflow-hidden rounded-xl border lg:mt-0 lg:border-none"
+            ? "group/table no-scrollbar relative mt-4 overflow-hidden rounded-xl border border-grey-border bg-white"
             : "",
           title && "mt-0",
         )}
@@ -543,28 +544,20 @@ function DataTableContent<TData, TValue>({
       >
         {!isSubComponent ? (
           <>
-            {/* Edge fades on the side with more columns: a wide table says it scrolls, at any width. */}
+            {/* Crisp inset edge cues inside the framed viewport only when columns lie off-screen. */}
             <div
               aria-hidden
-              className="pointer-events-none absolute top-[var(--table-top,0px)] bottom-0 left-0 z-10 w-6 rounded-l-xl bg-linear-to-r from-black/8 to-transparent opacity-0 transition-opacity duration-200 group-data-[overflow-start=true]/table:opacity-100"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-3 shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.14)] opacity-0 transition-opacity duration-150 group-data-[overflow-start=true]/table:opacity-100"
             />
-            <div
-              aria-hidden
-              className="pointer-events-none absolute top-[var(--table-top,0px)] bottom-0 right-0 z-10 w-6 rounded-r-xl bg-linear-to-l from-black/8 to-transparent opacity-0 transition-opacity duration-200 group-data-[overflow-end=true]/table:opacity-100"
-            />
+            {!hasPinnedActionColumn && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-3 shadow-[inset_-8px_0_8px_-8px_rgba(0,0,0,0.14)] opacity-0 transition-opacity duration-150 group-data-[overflow-end=true]/table:opacity-100"
+              />
+            )}
           </>
         ) : null}
-        <Table
-          className={cn(
-            !isSubComponent
-              ? "rounded-xl bg-white lg:border lg:border-solid"
-              : "lg:border-x-none rounded-none lg:border-none",
-            "overflow-x-scroll",
-            className,
-            // A titled header sets the gap above the table; drop margins callers add for the untitled layout.
-            title && "mt-0 lg:mt-0",
-          )}
-        >
+        <Table className={cn("bg-white", className, "mt-0! rounded-none! border-0! lg:mt-0!")}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} id={headerGroup.id}>
@@ -580,7 +573,7 @@ function DataTableContent<TData, TValue>({
                       id={header.id}
                       aria-sort={columnSorts ? ariaSort(header.column.getIsSorted()) : undefined}
                       className={cn(
-                        "h-10 min-w-20 whitespace-nowrap bg-background-secondary px-4! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:rounded-tl-xl last:rounded-tr-xl",
+                        "h-10 min-w-20 whitespace-nowrap bg-background-secondary px-3! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:pl-4!",
                         actionColumnLabel && "action-cell",
                         header.column.id === "button" && pinnedActions,
                         header.column.columnDef.meta?.numeric && "text-right",
@@ -623,11 +616,13 @@ function DataTableContent<TData, TValue>({
                           }
                           className={cn(
                             "h-12 truncate border-t",
-                            cellIsAction ? "relative cursor-pointer p-0!" : "max-w-64 px-4! py-2",
+                            cellIsAction
+                              ? "relative cursor-pointer p-0!"
+                              : "max-w-64 px-3! py-2 first:pl-4!",
                             cell.column.id === "button" &&
                               cn(
                                 pinnedActions,
-                                "max-sm:bg-white max-sm:group-hover/row:bg-background-secondary max-sm:group-data-[state=Selected]/row:bg-shamiri-new-light-blue/70",
+                                "bg-white group-hover/row:bg-background-secondary group-data-[state=Selected]/row:bg-shamiri-new-light-blue/70",
                               ),
                             cell.column.columnDef.meta?.numeric && "text-right tabular-nums",
                           )}

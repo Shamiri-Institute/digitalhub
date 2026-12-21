@@ -278,7 +278,7 @@
 }
 
 @utility data-table {
-  @apply border-separate border-spacing-0 rounded-xl border border-grey-border;
+  @apply border-separate border-spacing-0;
 
   & tbody tr {
     @apply transition-colors duration-100;

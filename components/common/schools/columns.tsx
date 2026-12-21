@@ -97,7 +97,7 @@ export const columns = ({
     },
     {
       accessorKey: "numbersExpected",
-      header: "Expected students",
+      header: "Students",
       meta: { numeric: true },
       id: "Expected number of students",
     },
