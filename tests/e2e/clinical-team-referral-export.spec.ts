@@ -133,6 +133,7 @@ test("the clinical team downloads one row per referral, with no student names", 
     SHA: "Registered",
     Facility: setup.facility.name,
     "Entered from paper": "Yes",
+    "Reopened after care": "No",
     Status: "In care",
     "Deadline met": "Yes",
     "Days to first visit": "2.5",
@@ -171,4 +172,121 @@ test("the clinical team downloads one row per referral, with no student names", 
   await context.clearCookies();
   const signedOut = await page.request.get(getUrl("/api/referrals/export"), { maxRedirects: 0 });
   expect(signedOut.status()).toBe(401);
+});
+
+test("the export shows the care since a reopen, and counts only real rebooks", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const member = await pickUser("CLINICAL_TEAM");
+  const profile = await db.query.clinicalTeam.findFirst({
+    where: (ct, { eq }) => eq(ct.id, member.identifier ?? ""),
+    columns: { assignedHubId: true },
+  });
+  required(profile?.assignedHubId, "the clinical team member's hub");
+  const setup = await teacherWithSchool(undo, { hubId: profile.assignedHubId });
+  const { amina, brian } = setup.students;
+  // Seen, given two follow-up visits, completed, then reopened by an emergency five hours ago.
+  const reopened = await seedReferral(setup, amina.id, {
+    urgency: "EMERGENCY",
+    submittedAt: hoursAgo(5),
+  });
+  // Seen, given three follow-up visits, then missed one and was rebooked.
+  const followed = await seedReferral(setup, brian.id, {
+    status: "IN_CARE",
+    facilityId: setup.facility.id,
+    submittedAt: hoursAgo(100),
+    firstSeenAt: hoursAgo(80),
+  });
+  const event = (
+    referralId: string,
+    hours: number,
+    values: Pick<
+      typeof teacherReferralEvent.$inferInsert,
+      "type" | "toStatus" | "fromStatus" | "payload"
+    >,
+  ) => ({
+    referralId,
+    actorRole: "CLINICAL_TEAM" as const,
+    actorId: member.identifier ?? "",
+    audience: "ALL" as const,
+    occurredAt: hoursAgo(hours),
+    ...values,
+  });
+  const booked = {
+    type: "APPOINTMENT_SET",
+    toStatus: "APPOINTMENT_SET",
+    payload: { kind: "SET" },
+  } as const;
+  await db.insert(teacherReferralEvent).values([
+    event(reopened.id, 300, { type: "ACCEPTED", toStatus: "ACCEPTED" }),
+    event(reopened.id, 290, {
+      type: "FACILITY_ASSIGNED",
+      toStatus: "FACILITY_ASSIGNED",
+      payload: { facilityId: setup.facility.id },
+    }),
+    event(reopened.id, 280, booked),
+    event(reopened.id, 270, { type: "STAGE_UPDATED", toStatus: "DID_NOT_ATTEND" }),
+    event(reopened.id, 265, { ...booked, payload: { kind: "REBOOKED" } }),
+    event(reopened.id, 260, { type: "STAGE_UPDATED", toStatus: "SEEN" }),
+    event(reopened.id, 250, booked),
+    event(reopened.id, 240, { type: "STAGE_UPDATED", toStatus: "CARE_COMPLETED" }),
+    {
+      ...event(reopened.id, 5, {
+        type: "CONCERN_RAISED",
+        fromStatus: "CARE_COMPLETED",
+        toStatus: "SUBMITTED",
+        payload: { concern: "He collapsed at home.", escalatedFrom: "URGENT" },
+      }),
+      actorRole: "TEACHER",
+      actorId: setup.teacherId,
+    },
+    event(followed.id, 95, { type: "ACCEPTED", toStatus: "ACCEPTED" }),
+    event(followed.id, 90, booked),
+    event(followed.id, 80, { type: "STAGE_UPDATED", toStatus: "SEEN" }),
+    event(followed.id, 60, booked),
+    event(followed.id, 40, booked),
+    event(followed.id, 20, booked),
+    event(followed.id, 15, { type: "STAGE_UPDATED", toStatus: "DID_NOT_ATTEND" }),
+    event(followed.id, 10, { ...booked, payload: { kind: "REBOOKED" } }),
+  ]);
+  await db.insert(teacherReferralFollowUp).values({
+    referralId: reopened.id,
+    loggedByTeacherId: setup.teacherId,
+    type: "DAY_30",
+    followUpDate: hoursAgo(200),
+    schoolAttendance: "YES",
+    studentRating: 4,
+    createdAt: hoursAgo(200),
+  });
+
+  await signInWithEmail(context, member.email);
+  await page.goto(getUrl("/ct/referrals"));
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download CSV" }).click(),
+  ]);
+  const path = await download.path();
+  required(path, "the downloaded file");
+  const rows = rowsOf(await readFile(path, "utf8"));
+
+  expect(rows.find((r) => r.Reference === reopened.reference)).toMatchObject({
+    "Reopened after care": "Yes",
+    Urgency: "Emergency",
+    Accepted: "",
+    "Facility assigned": "",
+    "Appointment set": "",
+    "First seen": "",
+    "Care completed": "",
+    "Missed visits": "0",
+    Rebooks: "0",
+    "Facility changes": "0",
+    "Latest follow-up": "",
+  });
+  expect(rows.find((r) => r.Reference === followed.reference)).toMatchObject({
+    "Reopened after care": "No",
+    "Missed visits": "1",
+    Rebooks: "1",
+  });
 });

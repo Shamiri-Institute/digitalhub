@@ -147,24 +147,28 @@ const orNull = <T>(query: SQL<T>) => query as SQL<T | null>;
  * admission number, parent contact or free text: the reference and the internal IDs lead back to
  * the referral and the student. Counts come from the referral's events in order, because a step
  * repeated after a missed visit is recorded as if it were the first.
+ *
+ * An emergency after care reopens the referral as new, with a new sent time and no first visit, so
+ * a row describes the care since the latest reopen: an earlier episode's steps would contradict it.
  */
 export async function fetchReferralExport() {
   const scope = await scopeOf("CLINICAL_TEAM");
   const r = teacherReferral;
   const e = teacherReferralEvent;
   const f = teacherReferralFollowUp;
-  // When the referral first reached a status, from its events.
+  const reopened = sql`${e.type} = 'CONCERN_RAISED' AND ${e.fromStatus} = 'CARE_COMPLETED'`;
+  const episodeStart = sql`coalesce((SELECT max(${e.occurredAt}) FROM ${e}
+    WHERE ${e.referralId} = ${r.id} AND ${reopened}), '-infinity')`;
+  const inEpisode = sql`${e.referralId} = ${r.id} AND ${e.occurredAt} >= ${episodeStart}`;
   const firstAt = (status: string) =>
     orNull(
       sql`(SELECT min(${e.occurredAt}) FROM ${e}
-      WHERE ${e.referralId} = ${r.id} AND ${e.toStatus} = ${status})`.mapWith(e.occurredAt),
+      WHERE ${inEpisode} AND ${e.toStatus} = ${status})`.mapWith(e.occurredAt),
     );
   const events = (where: SQL) =>
-    sql<number>`(SELECT count(*) FROM ${e} WHERE ${e.referralId} = ${r.id} AND ${where})`.mapWith(
-      Number,
-    );
+    sql<number>`(SELECT count(*) FROM ${e} WHERE ${inEpisode} AND ${where})`.mapWith(Number);
   const latestFollowUp = (column: SQL) =>
-    sql`(SELECT ${column} FROM ${f} WHERE ${f.referralId} = ${r.id}
+    sql`(SELECT ${column} FROM ${f} WHERE ${f.referralId} = ${r.id} AND ${f.createdAt} >= ${episodeStart}
       ORDER BY ${f.followUpDate} DESC, ${f.createdAt} DESC LIMIT 1)`;
   return db
     .select({
@@ -182,6 +186,8 @@ export async function fetchReferralExport() {
       status: r.status,
       closureOutcome: r.closureOutcome,
       enteredFromPaper: r.enteredFromPaper,
+      reopenedAfterCare: sql<boolean>`EXISTS (SELECT 1 FROM ${e}
+        WHERE ${e.referralId} = ${r.id} AND ${reopened})`,
       // A referral entered from paper has its first event at the paper's date.
       createdAt: sql<Date>`coalesce((SELECT min(${e.occurredAt}) FROM ${e}
         WHERE ${e.referralId} = ${r.id}), ${r.createdAt})`.mapWith(r.createdAt),
@@ -195,16 +201,25 @@ export async function fetchReferralExport() {
       dueAt: r.dueAt,
       infoRequestedAt: r.infoRequestedAt,
       missedVisits: events(sql`${e.toStatus} = 'DID_NOT_ATTEND'`),
-      // Every booking after the first, however it was asked for. Moving a booked time is not one.
-      rebooks: sql<number>`(SELECT greatest(count(*) - 1, 0) FROM ${e}
-        WHERE ${e.referralId} = ${r.id} AND ${e.type} = 'APPOINTMENT_SET'
-          AND coalesce(${e.payload} ->> 'kind', 'SET') <> 'CHANGED')`.mapWith(Number),
+      // A booking after a missed visit, or after the teacher asked to rebook. A follow-up visit after
+      // the student was seen is booked the same way, and moving a booked time is not a booking.
+      rebooks: sql<number>`(SELECT count(*) FROM (
+        SELECT ${e.occurredAt} AS at, ${e.payload} ->> 'kind' AS kind,
+          lag(${e.occurredAt}) OVER (ORDER BY ${e.occurredAt}, ${e.id}) AS previous
+        FROM ${e}
+        WHERE ${inEpisode} AND ${e.type} = 'APPOINTMENT_SET'
+          AND coalesce(${e.payload} ->> 'kind', 'SET') <> 'CHANGED'
+      ) AS booking WHERE kind = 'REBOOKED' OR EXISTS (
+        SELECT 1 FROM ${e} WHERE ${e.referralId} = ${r.id} AND ${e.type} = 'REBOOK_REQUESTED'
+          AND ${e.occurredAt} > booking.previous AND ${e.occurredAt} < booking.at))`.mapWith(
+        Number,
+      ),
       // Every facility that differs from the one before it.
       facilityChanges: sql<number>`(SELECT count(*) FROM (
         SELECT ${e.payload} ->> 'facilityId' AS facility,
           lag(${e.payload} ->> 'facilityId') OVER (ORDER BY ${e.occurredAt}, ${e.id}) AS previous
         FROM ${e}
-        WHERE ${e.referralId} = ${r.id} AND ${e.type} IN ('FACILITY_ASSIGNED', 'FACILITY_CHANGED')
+        WHERE ${inEpisode} AND ${e.type} IN ('FACILITY_ASSIGNED', 'FACILITY_CHANGED')
       ) AS assigned WHERE previous IS NOT NULL AND facility IS DISTINCT FROM previous)`.mapWith(
         Number,
       ),

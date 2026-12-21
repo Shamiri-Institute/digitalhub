@@ -41,6 +41,7 @@ const COLUMNS: [string, (r: ExportReferral, now: Date) => string][] = [
   ["Closure outcome", (r) => label(REFERRAL_CLOSURE_OUTCOME_LABELS, r.closureOutcome)],
   ["Created", (r) => time(r.createdAt)],
   ["Entered from paper", (r) => yesNo(r.enteredFromPaper)],
+  ["Reopened after care", (r) => yesNo(r.reopenedAfterCare)],
   ["Sent to the clinical team", (r) => time(r.submittedAt)],
   ["Accepted", (r) => time(r.acceptedAt)],
   ["Facility assigned", (r) => time(r.facilityAssignedAt)],
