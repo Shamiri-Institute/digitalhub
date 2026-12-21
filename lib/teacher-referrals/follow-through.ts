@@ -37,15 +37,34 @@ const CLOSING_OUTCOMES: Partial<Record<Status, ReferralClosureOutcome[]>> = {
   DID_NOT_ATTEND: STALLED,
 };
 
+/** Outcomes that mean the student was in care. */
+export const ENDED_IN_CARE: ReferralClosureOutcome[] = [
+  "CARE_COMPLETED",
+  "CONTINUING_CARE_PRIVATELY",
+  "REFERRED_ONWARD_ATTENDING",
+];
+
+/** The referral closed with an outcome that means the student was in care. */
+export function closedInCare<T extends { closureOutcome: ReferralClosureOutcome | null }>(
+  r: T,
+): r is T & { closureOutcome: ReferralClosureOutcome } {
+  return r.closureOutcome !== null && ENDED_IN_CARE.includes(r.closureOutcome);
+}
+
 /**
  * The outcomes the teacher or the clinical team can close this referral with; none if they cannot
  * close it. The clinical team closes only referrals it was never sent: one it works ends through
- * its stages and the school's follow-up.
+ * its stages and the school's follow-up. The exception is a referral reopened by an emergency after
+ * care was completed: the earlier care is real, so the team can close it with how that care ended.
  */
 export function closingOutcomes(
   status: Status,
   actor: "TEACHER" | "CLINICAL_TEAM" = "TEACHER",
+  reopenedAfterCare = false,
 ): ReferralClosureOutcome[] {
+  if (actor === "CLINICAL_TEAM" && reopenedAfterCare) {
+    return canTransition(status, "CLOSED", actor) ? (CLOSING_OUTCOMES.CARE_COMPLETED ?? []) : [];
+  }
   if (actor === "CLINICAL_TEAM" && !NOT_SENT.includes(status)) return [];
   return canTransition(status, "CLOSED", actor) ? (CLOSING_OUTCOMES[status] ?? []) : [];
 }

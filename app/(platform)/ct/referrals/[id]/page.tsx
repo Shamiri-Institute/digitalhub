@@ -26,6 +26,7 @@ export default async function ReferralPage(props: { params: Promise<{ id: string
             facilityId: r.facilityId,
             appointmentWith: r.appointmentWith,
             appointmentBring: r.appointmentBring,
+            reopenedAfterCare: detail.reopenedAfterCare,
           }}
           hubId={detail.hub.id}
           facilities={detail.facilities}

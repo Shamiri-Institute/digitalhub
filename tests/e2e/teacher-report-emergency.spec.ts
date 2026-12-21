@@ -45,7 +45,9 @@ test("a student going on their own has an emergency: the same referral goes to t
 
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl("/teacher/referrals/new"));
-  await page.getByRole("button", { name: "Student", exact: true }).click();
+  const pickStudent = page.getByRole("button", { name: "Student", exact: true });
+  await waitForHydration(pickStudent);
+  await pickStudent.click();
   await page.getByPlaceholder("Name or admission number").fill(setup.students.amina.name);
   await page.getByRole("option", { name: new RegExp(setup.students.amina.name) }).click();
   await page.getByRole("link", { name: `Report an emergency on ${referral.reference}` }).click();
@@ -241,8 +243,10 @@ test("an emergency after the first visit keeps the deadline that visit was measu
   const report = page.getByRole("alert").filter({ hasText: "The school reported an emergency" });
   await expect(report).toContainText("He ran away from the clinic.");
   // A note only the clinical team reads tells the school nothing: the emergency stays open.
+  const addNote = page.getByRole("button", { name: "Add note" });
+  await waitForHydration(addNote);
   await page.getByLabel("New coordination note").fill("Trying to reach the facility.");
-  await page.getByRole("button", { name: "Add note" }).click();
+  await addNote.click();
   await expect(page.getByText("Trying to reach the facility.")).toBeVisible();
   await page.reload();
   await expect(report).toBeVisible();
@@ -475,9 +479,9 @@ test("an emergency after care is completed reopens the referral for the clinical
   await signInWithEmail(context, setup.email);
   await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
   await page.getByRole("link", { name: "Report an emergency" }).click();
-  await page.getByLabel("What is happening now?").fill("He is talking about ending his life.");
   const tell = page.getByRole("button", { name: "Tell the clinical team" });
   await waitForHydration(tell);
+  await page.getByLabel("What is happening now?").fill("He is talking about ending his life.");
   await tell.click();
   await expect(page).toHaveURL(new RegExp(`/teacher/referrals/${referral.id}$`));
   await expect(page.getByRole("alert").filter({ hasText: "Emergency." })).toBeVisible();
@@ -542,4 +546,52 @@ test("an emergency after care is completed reopens the referral for the clinical
     status: "FACILITY_ASSIGNED",
     facilityId: setup.facility.id,
   });
+});
+
+test("the clinical team closes a reopened referral with how the earlier care ended", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const member = await pickUser("CLINICAL_TEAM");
+  const profile = await db.query.clinicalTeam.findFirst({
+    where: (ct, { eq }) => eq(ct.id, member.identifier ?? ""),
+    columns: { assignedHubId: true },
+  });
+  required(profile?.assignedHubId, "the clinical team member's hub");
+  const setup = await teacherWithSchool(undo, { hubId: profile.assignedHubId });
+  // Care was completed, then the school reported an emergency and the referral reopened.
+  const referral = await seedReferral(setup, setup.students.brian.id, {
+    status: "SUBMITTED",
+    urgency: "EMERGENCY",
+    submittedAt: hoursAgo(0.5),
+  });
+  await db.insert(teacherReferralEvent).values({
+    referralId: referral.id,
+    actorRole: "TEACHER",
+    actorId: setup.teacherId,
+    type: "CONCERN_RAISED",
+    audience: "ALL",
+    fromStatus: "CARE_COMPLETED",
+    toStatus: "SUBMITTED",
+    payload: { concern: "He collapsed at home.", escalatedFrom: "URGENT" },
+  });
+
+  // The family took him to hospital themselves; his care there continues.
+  await signInWithEmail(context, member.email);
+  await page.goto(getUrl(`/ct/referrals/${referral.id}`));
+  const close = page.getByRole("button", { name: "Close the referral" });
+  await waitForHydration(close);
+  await close.click();
+  const closing = page.getByRole("dialog", { name: "Close the referral" });
+  await expect(closing.getByRole("radio")).toHaveCount(4);
+  await closing.getByLabel("Continuing care privately").check();
+  await closing.getByRole("button", { name: "Close referral" }).click();
+  await expect(closing).toBeHidden();
+  expect((await openReferralsOf(setup.students.brian.id)).length).toBe(0);
+
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl(`/teacher/referrals/${referral.id}`));
+  await expect(page.getByText("Closed: Continuing care privately").first()).toBeVisible();
+  await expect(page.getByText("Closed before a visit")).toHaveCount(0);
 });

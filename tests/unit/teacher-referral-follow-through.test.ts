@@ -67,6 +67,17 @@ describe("what a teacher can do on a referral", () => {
     ] as const) {
       expect(closingOutcomes(status, "CLINICAL_TEAM"), status).toEqual([]);
     }
+    // Reopened by an emergency after care was completed: the team closes it with how care ended.
+    const afterCare = [
+      "CARE_COMPLETED",
+      "CONTINUING_CARE_PRIVATELY",
+      "REFERRED_ONWARD_ATTENDING",
+      "STUDENT_LEFT_SCHOOL",
+    ];
+    for (const status of ["SUBMITTED", "INFO_NEEDED", "ACCEPTED", "DID_NOT_ATTEND"] as const) {
+      expect(closingOutcomes(status, "CLINICAL_TEAM", true), status).toEqual(afterCare);
+    }
+    expect(closingOutcomes("CLOSED", "CLINICAL_TEAM", true)).toEqual([]);
     // Never sent, so the rule allows it; the clinical team does not see a brief before it is sent.
     expect(closingOutcomes("BRIEF_SENT", "CLINICAL_TEAM")).toEqual([
       "FAMILY_DECLINED",
