@@ -26,9 +26,10 @@ function toast({ title, description, variant = "default", action }: ToastOptions
     title,
     description,
     type: variant,
-    // An error stays until dismissed, so it can be read and acted on (WCAG 2.2.1); a confirmation
-    // times out as usual.
-    ...(isError && { timeout: 0 }),
+    // An error stays twice as long as a confirmation, and its timer pauses while it is hovered or
+    // focused. It does not stay for good: the toast sits over a dialog's buttons, and the action
+    // that failed is often the one to try again.
+    ...(isError && { timeout: 10_000 }),
     actionProps: action && { children: action.label, onClick: action.onClick },
     // Only while it is still the one on screen: the toast it replaced closes after this one opens.
     onClose: () => {
