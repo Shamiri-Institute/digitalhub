@@ -85,7 +85,7 @@ export default function ViewEditSchoolFeedback({
   return (
     <Dialog open={open} onOpenChange={setDialogOpen}>
       <DialogTrigger render={children} nativeButton={false} />
-      <DialogContent className="z-10 max-h-[90%] min-w-max overflow-x-auto bg-white p-5">
+      <DialogContent className="z-10 max-h-[90%] min-w-max overflow-auto bg-white p-5">
         <DialogHeader className="bg-white">
           <DialogTitle>{`${action === "view" ? "View" : "Edit"} School Feedback`}</DialogTitle>
         </DialogHeader>

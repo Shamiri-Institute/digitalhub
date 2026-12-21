@@ -35,7 +35,7 @@ function RadioGroupItem({
       nativeButton
       render={(buttonProps) => <button type="button" {...buttonProps} />}
       className={cn(
-        "relative inline-flex aspect-square h-4 w-4 items-center after:absolute after:-inset-1 justify-center rounded-full border border-shamiri-placeholder/70 bg-white text-shamiri-new-blue shadow-xs transition-colors duration-100 hover:border-shamiri-text-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:ring-offset-1 data-checked:border-shamiri-new-blue data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "relative inline-flex aspect-square h-4 w-4 items-center after:absolute after:-inset-1 justify-center rounded-full border border-input bg-white text-shamiri-new-blue shadow-xs transition-colors duration-100 hover:border-shamiri-text-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:ring-offset-1 data-checked:border-shamiri-new-blue data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}
       {...props}

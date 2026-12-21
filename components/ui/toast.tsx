@@ -40,11 +40,11 @@ function ToastList() {
         {toast.description && <ToastPrimitive.Description className="text-sm opacity-90" />}
       </div>
       {toast.actionProps && (
-        <ToastPrimitive.Action className="inline-flex h-8 shrink-0 items-center justify-center rounded-md border bg-transparent px-3 text-sm font-medium transition-colors hover:bg-secondary focus:outline-hidden focus:ring-1 focus:ring-ring group-data-[type=destructive]:border-muted/40 hover:group-data-[type=destructive]:bg-destructive hover:group-data-[type=destructive]:text-destructive-foreground" />
+        <ToastPrimitive.Action className="relative touch-target inline-flex h-8 shrink-0 items-center justify-center rounded-md border bg-transparent px-3 text-sm font-medium transition-colors hover:bg-secondary focus:outline-hidden focus:ring-1 focus:ring-ring group-data-[type=destructive]:border-muted/40 hover:group-data-[type=destructive]:bg-destructive hover:group-data-[type=destructive]:text-destructive-foreground" />
       )}
       <ToastPrimitive.Close
         aria-label="Close"
-        className="absolute right-2 top-2 rounded-md p-1 text-foreground/60 transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue group-data-[type=destructive]:text-white/80 hover:group-data-[type=destructive]:text-white"
+        className="absolute right-2 top-2 touch-target rounded-md p-1 text-foreground/60 transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue group-data-[type=destructive]:text-white/80 hover:group-data-[type=destructive]:text-white"
       >
         <X className="h-4 w-4" />
       </ToastPrimitive.Close>

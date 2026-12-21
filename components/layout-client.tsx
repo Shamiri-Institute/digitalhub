@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  ArrowLeftRight,
+  LifeBuoy,
+  Bell as BellIcon,
   ChartColumn,
   ChevronRight,
   ChevronsUpDown,
@@ -16,7 +19,7 @@ import {
 import dynamic from "next/dynamic";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
 import type { AdminProject } from "#/app/(platform)/layout";
 import type { CurrentPersonnel } from "#/app/auth";
@@ -26,6 +29,7 @@ import {
   type AdminTabs,
   type NavLinkItem,
   type RoleTab,
+  phoneTabOrder,
   reportingLinks,
   roleLabels,
   roleTabs,
@@ -48,7 +52,7 @@ import type { ImplementerPersonnel } from "#/lib/actions/fetch-personnel";
 import type { SessionUser } from "#/lib/auth/session-user";
 import { roleHome } from "#/lib/auth/role-home";
 import { signOut } from "#/lib/auth-client";
-import { SIDEBAR_COOKIE } from "#/lib/sidebar-cookie";
+import { SIDEBAR_COOKIE, type SidebarPreference, sidebarCookieValue } from "#/lib/sidebar-cookie";
 import { cn, getInitials } from "#/lib/utils";
 
 export type { AdminTabs };
@@ -97,18 +101,36 @@ const loadCommandMenu = () =>
   import("#/components/shell/command-menu").then((mod) => mod.CommandMenu);
 const CommandMenu = dynamic(loadCommandMenu, { ssr: false });
 
-const desktopQuery = "(min-width: 64rem)";
+// The one support channel the app has: the tech team's inbox, as on the error pages.
+const SUPPORT_MAILTO = "mailto:tech-support@shamiri.institute?subject=Help%20with%20Shamiri%20Hub";
 
-/** Whether the sidebar (rather than the phone bars) is showing. Before hydration, assume a desktop. */
-function useIsDesktop() {
+const desktopQuery = "(min-width: 48rem)";
+// Below this the sidebar opens as a rail unless the user has chosen; app/globals.css `rail` matches.
+const railQuery = "(width < 80rem)";
+
+function useMediaQuery(query: string, serverValue: boolean) {
   return useSyncExternalStore(
     (onChange) => {
-      const query = window.matchMedia(desktopQuery);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
+      const list = window.matchMedia(query);
+      list.addEventListener("change", onChange);
+      return () => list.removeEventListener("change", onChange);
     },
-    () => window.matchMedia(desktopQuery).matches,
-    () => true,
+    () => window.matchMedia(query).matches,
+    () => serverValue,
+  );
+}
+
+/** Whether the sidebar (rather than the phone bars) is showing. Before hydration, assume a desktop. */
+const useIsDesktop = () => useMediaQuery(desktopQuery, true);
+
+const isApple = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** ⌘K on Apple devices, Ctrl K elsewhere (most of this app's users); Ctrl K before hydration. */
+function useShortcutLabel() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => (isApple() ? "⌘K" : "Ctrl K"),
+    () => "Ctrl K",
   );
 }
 
@@ -162,7 +184,8 @@ export function LayoutClient({
   adminTabs,
   adminProjects,
   personnel,
-  sidebarCollapsed,
+  sidebarPreference,
+  workplace,
 }: {
   children: React.ReactNode;
   user: SessionUser | null;
@@ -171,14 +194,20 @@ export function LayoutClient({
   adminTabs: AdminTabs;
   adminProjects: AdminProject[] | null;
   personnel: ImplementerPersonnel | null;
-  sidebarCollapsed: boolean;
+  sidebarPreference: SidebarPreference;
+  /** The user's hub, or a teacher's school: the shell keeps it in view. */
+  workplace: string | null;
 }) {
   const pathname = usePathname();
   const [firstSegment = "", secondSegment] = pathname.slice(1).split("/");
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [collapsed, setCollapsed] = useState(sidebarCollapsed);
+  // "auto" until the user picks: a rail below 80rem, the full sidebar above. CSS draws it from
+  // data-sidebar, so the server's HTML is right at any width; the JS below only follows.
+  const [sidebar, setSidebar] = useState(sidebarPreference);
+  const isNarrow = useMediaQuery(railQuery, false);
+  const collapsed = sidebar === "auto" ? isNarrow : sidebar === "collapsed";
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandLoaded, setCommandLoaded] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -187,10 +216,20 @@ export function LayoutClient({
   const pendingHref = pending?.from === pathname ? pending.href : null;
   const isDesktop = useIsDesktop();
   const NotificationBell = useNotificationBell();
+  // Until its code arrives the bell is drawn in place, so nothing beside it moves when it does.
   const bell = (className: string) =>
-    user && NotificationBell ? (
-      // oxlint-disable-next-line react/static-components -- a module export kept in state once imported, not created here
-      <NotificationBell className={className} />
+    user ? (
+      NotificationBell ? (
+        // oxlint-disable-next-line react/static-components -- a module export kept in state once imported, not created here
+        <NotificationBell className={className} />
+      ) : (
+        <span
+          aria-hidden
+          className={cn("grid place-items-center text-shamiri-text-grey", className)}
+        >
+          <BellIcon className="size-[1.125rem]" />
+        </span>
+      )
     ) : null;
 
   const role = user?.activeMembership?.role;
@@ -216,6 +255,10 @@ export function LayoutClient({
   const avatarUrl = user?.image ?? null;
   const hasSwitchers = adminProjects !== null || personnel !== null || isAdminUser;
   const roleLabel = role ? roleLabels[role] : null;
+  // The roles whose schools and people ⌘K finds (lib/actions/workspace-search.ts).
+  const searchesRecords =
+    role === "HUB_COORDINATOR" || role === "SUPERVISOR" || role === "FELLOW" || role === "ADMIN";
+  const shortcut = useShortcutLabel();
 
   const openCommandMenu = () => {
     setCommandLoaded(true);
@@ -223,11 +266,12 @@ export function LayoutClient({
   };
 
   const toggleSidebar = () => {
-    setCollapsed((was) => {
-      document.cookie = `${SIDEBAR_COOKIE}=${was ? "0" : "1"}; path=/; max-age=31536000; samesite=lax`;
-      return !was;
-    });
+    const next = collapsed ? "expanded" : "collapsed";
+    document.cookie = `${SIDEBAR_COOKIE}=${sidebarCookieValue[next]}; path=/; max-age=31536000; samesite=lax`;
+    setSidebar(next);
   };
+
+  const onSidebarShortcut = useEffectEvent(toggleSidebar);
 
   // effect: listens for the shell's keyboard shortcuts on the window, outside React
   useEffect(() => {
@@ -246,10 +290,7 @@ export function LayoutClient({
         !isTyping(event.target) &&
         window.matchMedia(desktopQuery).matches
       ) {
-        setCollapsed((was) => {
-          document.cookie = `${SIDEBAR_COOKIE}=${was ? "0" : "1"}; path=/; max-age=31536000; samesite=lax`;
-          return !was;
-        });
+        onSidebarShortcut();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -312,6 +353,10 @@ export function LayoutClient({
         <Cookie className="size-4 text-shamiri-text-grey" />
         Cookie settings
       </DropdownMenuItem>
+      <DropdownMenuItem className="gap-2.5" onClick={() => window.location.assign(SUPPORT_MAILTO)}>
+        <LifeBuoy className="size-4 text-shamiri-text-grey" />
+        Get help
+      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem className="gap-2.5" onClick={toastOnError(signOut)}>
         <LogOut className="size-4 text-shamiri-text-grey" />
@@ -328,13 +373,19 @@ export function LayoutClient({
         {user?.email && user.email !== displayName && (
           <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
         )}
+        {(roleLabel || workplace) && (
+          <span className="block truncate text-xs text-muted-foreground">
+            {[roleLabel, workplace].filter(Boolean).join(" · ")}
+          </span>
+        )}
       </span>
     </DropdownMenuLabel>
   );
 
   // Phone tab bar: the first destinations, then "More" for the rest when they don't all fit.
-  const barTabs = tabs.length <= 5 && reports.length === 0 ? tabs : tabs.slice(0, 4);
-  const moreTabs = tabs.slice(barTabs.length);
+  const phoneTabs = phoneTabOrder(mainRoute, tabs);
+  const barTabs = tabs.length <= 5 && reports.length === 0 ? phoneTabs : phoneTabs.slice(0, 4);
+  const moreTabs = phoneTabs.slice(barTabs.length);
   const hasMore = moreTabs.length > 0 || reports.length > 0;
   const moreActive = moreTabs.some(isActive) || reportingActive;
   const commandPages: NavLinkItem[] = tabs.map((tab) => ({
@@ -345,8 +396,8 @@ export function LayoutClient({
 
   return (
     <div
-      data-sidebar={collapsed ? "collapsed" : "expanded"}
-      className="group/shell min-h-dvh bg-shell lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:data-[sidebar=collapsed]:grid-cols-[4.25rem_minmax(0,1fr)]"
+      data-sidebar={sidebar}
+      className="group/shell min-h-dvh bg-shell md:grid md:grid-cols-[15.5rem_minmax(0,1fr)] md:rail:grid-cols-[4.25rem_minmax(0,1fr)]"
     >
       <Suspense>
         <NavigationProgress />
@@ -361,16 +412,23 @@ export function LayoutClient({
       {/* Desktop sidebar */}
       <aside
         aria-label="Sidebar"
-        className="sticky top-0 hidden h-dvh flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3 no-scrollbar print:hidden lg:flex group-data-[sidebar=collapsed]/shell:px-2.5"
+        className="sticky top-0 hidden h-dvh flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3 no-scrollbar print:hidden md:flex rail:px-2.5"
       >
-        <div className="flex h-9 items-center gap-1 group-data-[sidebar=collapsed]/shell:flex-col group-data-[sidebar=collapsed]/shell:h-auto group-data-[sidebar=collapsed]/shell:gap-2">
+        <div className="flex h-9 items-center gap-1 rail:flex-col rail:h-auto rail:gap-2">
           <Link
             href={homeHref}
             className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
           >
             <Icons.logoMark className="size-7 shrink-0" />
-            <span className="truncate font-heading text-base font-semibold tracking-tight text-shamiri-black group-data-[sidebar=collapsed]/shell:sr-only">
-              Shamiri Hub
+            <span className="min-w-0 rail:sr-only">
+              <span className="block truncate font-heading text-[0.9375rem] leading-5 font-semibold tracking-tight text-shamiri-black">
+                Shamiri Hub
+              </span>
+              {workplace && (
+                <span className="block truncate text-xs leading-4 text-shamiri-text-grey">
+                  {workplace}
+                </span>
+              )}
             </span>
           </Link>
           <CollapsedTooltip collapsed={collapsed} label="Expand sidebar  [">
@@ -390,25 +448,23 @@ export function LayoutClient({
           </CollapsedTooltip>
         </div>
 
-        <CollapsedTooltip collapsed={collapsed} label="Search  ⌘K">
+        <CollapsedTooltip collapsed={collapsed} label={`Search  ${shortcut}`}>
           <button
             type="button"
             onClick={openCommandMenu}
             onPointerEnter={() => void loadCommandMenu()}
-            aria-label="Search pages and commands"
+            aria-label={searchesRecords ? "Search records and pages" : "Search pages and commands"}
             aria-keyshortcuts="Control+K Meta+K"
-            className="flex h-9 w-full shrink-0 items-center gap-2 rounded-lg bg-white px-2.5 text-sm text-shamiri-placeholder shadow-panel transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none group-data-[sidebar=collapsed]/shell:justify-center group-data-[sidebar=collapsed]/shell:px-0"
+            className="flex h-9 w-full shrink-0 items-center gap-2 rounded-lg bg-white px-2.5 text-sm text-shamiri-placeholder shadow-panel transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none rail:justify-center rail:bg-transparent rail:px-0 rail:shadow-none rail:hover:bg-black/[0.045]"
           >
             <Search className="size-4 shrink-0 text-shamiri-text-grey" />
-            <span className="flex-1 text-left group-data-[sidebar=collapsed]/shell:hidden">
-              Search…
-            </span>
-            <kbd className="group-data-[sidebar=collapsed]/shell:hidden">⌘K</kbd>
+            <span className="flex-1 text-left rail:hidden">Search…</span>
+            <kbd className="rail:hidden">{shortcut}</kbd>
           </button>
         </CollapsedTooltip>
 
         <nav aria-label="Main" className="flex flex-col gap-0.5">
-          <p className="px-2.5 pt-2 pb-1.5 text-[0.6875rem] font-medium tracking-caps text-shamiri-text-grey uppercase group-data-[sidebar=collapsed]/shell:sr-only">
+          <p className="px-2.5 pt-2 pb-1.5 text-[0.6875rem] font-medium tracking-caps text-shamiri-text-grey uppercase rail:sr-only">
             {roleLabel ?? "Menu"}
           </p>
           {tabs.map((tab) => {
@@ -423,9 +479,7 @@ export function LayoutClient({
                   className="sidebar-item"
                 >
                   <LinkIcon icon={tab.icon} className="sidebar-icon" />
-                  <span className="truncate group-data-[sidebar=collapsed]/shell:sr-only">
-                    {tab.label}
-                  </span>
+                  <span className="truncate rail:sr-only">{tab.label}</span>
                 </Link>
               </CollapsedTooltip>
             );
@@ -437,13 +491,8 @@ export function LayoutClient({
                 className="sidebar-item cursor-pointer data-popup-open:bg-black/[0.045]"
               >
                 <ChartColumn aria-hidden className="sidebar-icon size-[1.125rem] shrink-0" />
-                <span className="flex-1 truncate text-left group-data-[sidebar=collapsed]/shell:sr-only">
-                  Reporting
-                </span>
-                <ChevronRight
-                  aria-hidden
-                  className="size-4 text-shamiri-text-grey group-data-[sidebar=collapsed]/shell:hidden"
-                />
+                <span className="flex-1 truncate text-left rail:sr-only">Reporting</span>
+                <ChevronRight aria-hidden className="size-4 text-shamiri-text-grey rail:hidden" />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60">
                 {reports.map((report) => (
@@ -464,14 +513,27 @@ export function LayoutClient({
 
         <div className="mt-auto flex flex-col gap-2">
           {hasSwitchers && !collapsed && isDesktop && renderSwitchers("flex flex-col gap-1.5")}
-          <div className="flex items-center gap-1 border-t border-black/[0.06] pt-2 group-data-[sidebar=collapsed]/shell:flex-col-reverse">
+          {hasSwitchers && collapsed && (
+            // The switchers need the width of the full sidebar; from the rail, this opens it.
+            <CollapsedTooltip collapsed label="Switch project or role">
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-label="Switch project or role"
+                className="sidebar-item cursor-pointer"
+              >
+                <ArrowLeftRight aria-hidden className="sidebar-icon size-[1.125rem] shrink-0" />
+              </button>
+            </CollapsedTooltip>
+          )}
+          <div className="flex items-center gap-1 border-t border-black/[0.06] pt-2 rail:flex-col-reverse">
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={displayName}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left outline-none transition-colors hover:bg-black/[0.045] focus-visible:ring-2 focus-visible:ring-shamiri-new-blue data-popup-open:bg-black/[0.045] group-data-[sidebar=collapsed]/shell:flex-none"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left outline-none transition-colors hover:bg-black/[0.045] focus-visible:ring-2 focus-visible:ring-shamiri-new-blue data-popup-open:bg-black/[0.045] rail:flex-none"
               >
                 {avatar()}
-                <span className="min-w-0 flex-1 group-data-[sidebar=collapsed]/shell:hidden">
+                <span className="min-w-0 flex-1 rail:hidden">
                   <span className="block truncate text-sm font-medium text-shamiri-black">
                     {displayName}
                   </span>
@@ -483,7 +545,7 @@ export function LayoutClient({
                 </span>
                 <ChevronsUpDown
                   aria-hidden
-                  className="size-4 shrink-0 text-shamiri-text-grey group-data-[sidebar=collapsed]/shell:hidden"
+                  className="size-4 shrink-0 text-shamiri-text-grey rail:hidden"
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-64">
@@ -497,23 +559,32 @@ export function LayoutClient({
         </div>
       </aside>
 
-      <div className="flex min-h-dvh min-w-0 flex-col lg:py-2 lg:pr-2">
+      <div className="flex min-h-dvh min-w-0 flex-col md:py-2 md:pr-2">
         {/* Phone top bar */}
-        <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-white px-3 pt-[env(safe-area-inset-top)] print:hidden lg:hidden">
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-white px-3 pt-[env(safe-area-inset-top)] print:hidden md:hidden">
           <Link
             href={homeHref}
             className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
           >
             <Icons.logoMark className="size-7 shrink-0" />
-            <span className="truncate font-heading text-[1.0625rem] font-semibold tracking-tight text-shamiri-black">
-              Shamiri Hub
+            <span className="min-w-0">
+              <span className="block truncate font-heading text-[1.0625rem] leading-5 font-semibold tracking-tight text-shamiri-black">
+                Shamiri Hub
+              </span>
+              {workplace && (
+                <span className="block truncate text-xs leading-4 text-shamiri-text-grey">
+                  {workplace}
+                </span>
+              )}
             </span>
           </Link>
           <div className="ml-auto flex items-center gap-0.5">
             <button
               type="button"
               onClick={openCommandMenu}
-              aria-label="Search pages and commands"
+              aria-label={
+                searchesRecords ? "Search records and pages" : "Search pages and commands"
+              }
               className="grid size-10 place-items-center rounded-full text-shamiri-text-dark-grey transition-colors active:bg-black/5"
             >
               <Search className="size-5" />
@@ -548,7 +619,7 @@ export function LayoutClient({
             and the floating Sentry button. */}
         <main
           id="main-content"
-          className="flex min-h-0 grow items-stretch overflow-clip bg-background-secondary *:min-w-0 pb-[calc(9rem+1px+env(safe-area-inset-bottom))] lg:rounded-xl lg:pb-20 lg:shadow-panel"
+          className="flex min-h-0 grow items-stretch overflow-clip bg-background-secondary *:min-w-0 pb-[calc(9rem+1px+env(safe-area-inset-bottom))] md:rounded-xl md:pb-20 md:shadow-panel"
         >
           {children}
         </main>
@@ -557,7 +628,7 @@ export function LayoutClient({
       {/* Phone tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_12px_0] shadow-black/5 print:hidden lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_12px_0] shadow-black/5 print:hidden md:hidden"
       >
         <ul className="mx-auto grid h-16 max-w-xl auto-cols-fr grid-flow-col px-1">
           {barTabs.map((tab) => {
@@ -642,6 +713,8 @@ export function LayoutClient({
           pages={commandPages}
           reports={reports}
           onOpenProfile={() => setIsProfileOpen(true)}
+          currentHref={tabs.filter(isActive).map((tab) => tabHref(mainRoute, tab))[0] ?? null}
+          searchesRecords={searchesRecords}
         />
       )}
       {isProfileOpen && (

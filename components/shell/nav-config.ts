@@ -106,6 +106,25 @@ export function roleTabs(mainRoute: string, adminTabs: AdminTabs): RoleTab[] {
   }
 }
 
+// The phone tab bar holds four; these come first in it, by how often and how urgently each role
+// needs them (a supervisor's and a clinician's safety queues ahead of their lists). The sidebar keeps
+// the order above.
+const phonePriority: Record<string, string[]> = {
+  sc: ["schedule", "clinical", "triage", "fellows"],
+  cl: ["clinical", "triage", "referrals", "supervisors"],
+  ct: ["clinical", "referrals", "students", "supervisors"],
+};
+
+/** The role's tabs in phone tab bar order: its priorities first, then the rest as the sidebar has them. */
+export function phoneTabOrder(mainRoute: string, tabs: RoleTab[]): RoleTab[] {
+  const priority = phonePriority[mainRoute] ?? [];
+  const rank = (tab: RoleTab) => {
+    const index = priority.indexOf(tab.segment);
+    return index === -1 ? priority.length : index;
+  };
+  return tabs.toSorted((a, b) => rank(a) - rank(b));
+}
+
 export function tabHref(mainRoute: string, tab: RoleTab) {
   return tab.segment ? `/${mainRoute}/${tab.segment}` : `/${mainRoute}`;
 }

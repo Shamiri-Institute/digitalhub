@@ -24,7 +24,7 @@ export default function ClinicalCaseSessionsAttendanceHistory({
   return (
     <Dialog open={open} onOpenChange={setDialogOpen}>
       <DialogTrigger render={children} nativeButton={false} />
-      <DialogContent className="z-10 max-h-[90%] max-w-[90vw] overflow-x-auto bg-white p-5">
+      <DialogContent className="z-10 max-h-[90%] max-w-[90vw] overflow-auto bg-white p-5">
         <DialogHeader className="bg-white">
           <DialogTitle>Clinical attendance history</DialogTitle>
         </DialogHeader>

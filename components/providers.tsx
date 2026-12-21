@@ -5,6 +5,7 @@ import { I18nProvider } from "react-aria";
 
 import { Toaster } from "#/components/ui/toast";
 import { TooltipProvider } from "#/components/ui/tooltip";
+import "#/lib/zod-messages";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

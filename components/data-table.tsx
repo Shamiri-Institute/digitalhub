@@ -31,7 +31,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, startTransition, useMemo, useState } from "react";
+import { Fragment, type ReactNode, startTransition, useMemo, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -102,6 +102,32 @@ const actionColumnLabels = new Map([
   ["checkbox", "Select"],
   ["expand", "Details"],
 ]);
+
+// On a phone a row's actions stay at the right edge rather than past the end of a wide row.
+const pinnedActions =
+  "max-sm:sticky max-sm:right-0 max-sm:z-20 max-sm:shadow-[-8px_0_8px_-8px] max-sm:shadow-black/15";
+
+/** Marks which sides of the table's scroll box have columns out of view, for the edge fades. */
+function markOverflow(wrapper: HTMLElement) {
+  const table = wrapper.querySelector<HTMLElement>("[data-slot=table]");
+  const scroller = table?.parentElement;
+  if (!table || !scroller) return;
+  const { scrollLeft, scrollWidth, clientWidth } = scroller;
+  // The fades start where the table does, below any margin a caller gives it.
+  wrapper.style.setProperty("--table-top", `${table.offsetTop}px`);
+  wrapper.dataset.overflowStart = String(scrollLeft > 1);
+  wrapper.dataset.overflowEnd = String(scrollLeft + clientWidth < scrollWidth - 1);
+}
+
+/** Keeps the marks right as the table or its column resizes, without a render. */
+function trackHorizontalOverflow(wrapper: HTMLDivElement | null) {
+  if (!wrapper) return;
+  const table = wrapper.querySelector("[data-slot=table]");
+  const observer = new ResizeObserver(() => markOverflow(wrapper));
+  observer.observe(wrapper);
+  if (table) observer.observe(table);
+  return () => observer.disconnect();
+}
 
 export const isActionColumn = (columnId: string) => actionColumnLabels.has(columnId);
 
@@ -230,6 +256,16 @@ function DataTableContent<TData, TValue>({
     pageSize: DEFAULT_PAGE_SIZE,
   });
   const [typedPageNumber, setTypedPageNumber] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const linkedSearch = urlView?.get("q") ?? "";
+  // Once the user edits the search, the link's `?q=` no longer describes the table; drop it.
+  const forgetLinkedSearch = () => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("q")) return;
+    params.delete("q");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  };
 
   const handleRowSelectionChange: OnChangeFn<RowSelectionState> = (updater) => {
     const nextRowSelection = functionalUpdate(updater, rowSelection);
@@ -291,7 +327,11 @@ function DataTableContent<TData, TValue>({
     autoResetPageIndex: false,
     getFilteredRowModel: getFilteredRowModel(),
     globalFilterFn: fuzzyFilter,
+    // ⌘K opens a person on their list with `?q=<name>`; the search starts with it.
+    initialState: { globalFilter: linkedSearch },
   });
+  const globalFilter = String(table.getState().globalFilter ?? "");
+  const searchMissed = globalFilter !== "" && table.getCoreRowModel().rows.length > 0;
 
   if (urlView) {
     // The page is clamped to the rows the data and search leave, and the sort to the columns that
@@ -376,7 +416,10 @@ function DataTableContent<TData, TValue>({
                 strokeWidth={1.75}
               />
               <Input
+                ref={searchInputRef}
+                defaultValue={linkedSearch}
                 onChange={(e) => {
+                  forgetLinkedSearch();
                   const nextFilter = String(e.target.value);
                   startTransition(() => {
                     table.setGlobalFilter(nextFilter);
@@ -420,13 +463,25 @@ function DataTableContent<TData, TValue>({
         className={cn(
           "",
           !isSubComponent
-            ? "no-scrollbar relative mt-4 overflow-hidden rounded-xl border lg:mt-0 lg:border-none"
+            ? "group/table no-scrollbar relative mt-4 overflow-hidden rounded-xl border lg:mt-0 lg:border-none"
             : "",
           title && "mt-0",
         )}
+        ref={isSubComponent ? undefined : trackHorizontalOverflow}
+        onScrollCapture={isSubComponent ? undefined : (event) => markOverflow(event.currentTarget)}
       >
         {!isSubComponent ? (
-          <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-xl shadow-inner-2 lg:hidden" />
+          <>
+            {/* Edge fades on the side with more columns: a wide table says it scrolls, at any width. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-[var(--table-top,0px)] bottom-0 left-0 z-10 w-6 rounded-l-xl bg-linear-to-r from-black/8 to-transparent opacity-0 transition-opacity duration-200 group-data-[overflow-start=true]/table:opacity-100"
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-[var(--table-top,0px)] bottom-0 right-0 z-10 w-6 rounded-r-xl bg-linear-to-l from-black/8 to-transparent opacity-0 transition-opacity duration-200 group-data-[overflow-end=true]/table:opacity-100"
+            />
+          </>
         ) : null}
         <Table
           className={cn(
@@ -456,6 +511,7 @@ function DataTableContent<TData, TValue>({
                       className={cn(
                         "h-10 min-w-20 bg-background-secondary px-4! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:rounded-tl-xl last:rounded-tr-xl",
                         actionColumnLabel && "action-cell",
+                        header.column.id === "button" && pinnedActions,
                         header.column.columnDef.meta?.numeric && "text-right",
                         header.column.columnDef.meta?.headerClassName,
                       )}
@@ -497,6 +553,7 @@ function DataTableContent<TData, TValue>({
                           className={cn(
                             "h-12 truncate border-t",
                             cellIsAction ? "relative cursor-pointer p-0!" : "max-w-64 px-4! py-2",
+                            cell.column.id === "button" && cn(pinnedActions, "max-sm:bg-white"),
                             cell.column.columnDef.meta?.numeric && "text-right tabular-nums",
                           )}
                         >
@@ -524,9 +581,31 @@ function DataTableContent<TData, TValue>({
                     >
                       <Inbox className="size-5 text-shamiri-text-grey" />
                     </span>
-                    <p className="max-w-sm text-sm text-shamiri-text-dark-grey">
-                      {emptyStateMessage}
-                    </p>
+                    {/* A search that matches nothing must not read as a table with no data. */}
+                    {searchMissed ? (
+                      <>
+                        <p className="max-w-sm text-sm text-shamiri-text-dark-grey">
+                          {/* The query stays in the search box above; a row repeating it would match it. */}
+                          Nothing matches your search
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            if (searchInputRef.current) searchInputRef.current.value = "";
+                            forgetLinkedSearch();
+                            table.setGlobalFilter("");
+                            searchInputRef.current?.focus();
+                          }}
+                        >
+                          Clear search
+                        </Button>
+                      </>
+                    ) : (
+                      <p className="max-w-sm text-sm text-shamiri-text-dark-grey">
+                        {emptyStateMessage || "Nothing to show yet"}
+                      </p>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>

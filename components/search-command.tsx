@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, Undo2 } from "lucide-react";
+import { ListFilter, Undo2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
@@ -33,19 +33,22 @@ export function SearchCommand({ data }: { data: { id: string; schoolName: string
     <div className="flex-1 shrink-0">
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-4 py-1.5 hover:bg-secondary hover:shadow-inner"
+        className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input bg-white px-3 text-sm text-shamiri-text-dark-grey shadow-xs transition-colors hover:bg-background-secondary focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-hidden"
         onClick={() => {
           if (!open) {
             setOpen(true);
           }
         }}
       >
-        <Search className="h-4 w-4 shrink-0 opacity-50" />
-        <span className="select-none">{selectedSchoolName ?? "Search"}</span>
+        <ListFilter className="size-4 shrink-0 text-shamiri-text-grey" />
+        {/* It narrows the charts on this page; finding a school to open is ⌘K's job. */}
+        <span className="truncate select-none">
+          {selectedSchoolName ?? "Filter charts by school"}
+        </span>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput
-          placeholder="Search"
+          placeholder="Find a school"
           className="h-auto min-w-full rounded-lg bg-white px-3 py-1.5 text-base"
         />
         <CommandList>
@@ -69,7 +72,7 @@ export function SearchCommand({ data }: { data: { id: string; schoolName: string
           <CommandGroup heading="Options">
             <CommandItem onSelect={handleReset} className="text-shamiri-light-red">
               <Undo2 className="mr-2 h-4 w-4" />
-              Reset Selection
+              Show all schools
             </CommandItem>
           </CommandGroup>
         </CommandList>

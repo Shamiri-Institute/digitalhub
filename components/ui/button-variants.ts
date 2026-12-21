@@ -4,7 +4,7 @@ const press = "active:scale-[0.97] active:duration-75";
 
 // Outside button.tsx, a client module, so server components can call it.
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-lg text-sm font-medium select-none transition-[background-color,border-color,box-shadow,color,opacity,scale] duration-150 ease-out-quint focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 shrink-0",
+  "relative touch-target inline-flex items-center justify-center rounded-lg text-sm font-medium select-none transition-[background-color,border-color,box-shadow,color,opacity,scale] duration-150 ease-out-quint focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 shrink-0",
   {
     variants: {
       variant: {
@@ -12,7 +12,7 @@ export const buttonVariants = cva(
         default: `bg-primary text-primary-foreground shadow-sm hover:bg-primary/88 ${press}`,
         brand: `bg-shamiri-new-blue text-white shadow-button-brand hover:bg-shamiri-new-blue-hover active:bg-shamiri-new-blue-active ${press}`,
         destructive: `bg-shamiri-light-red text-white shadow-sm hover:bg-shamiri-light-red/90 ${press}`,
-        outline: `border border-input bg-white text-shamiri-black shadow-xs hover:border-shamiri-placeholder/50 hover:bg-background-secondary ${press}`,
+        outline: `border border-shamiri-light-grey bg-white text-shamiri-black shadow-xs hover:border-shamiri-text-grey/40 hover:bg-background-secondary ${press}`,
         secondary: `bg-secondary text-secondary-foreground hover:bg-shamiri-light-grey/70 ${press}`,
         ghost: "text-shamiri-new-blue hover:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",

@@ -1,13 +1,18 @@
 import { cookies } from "next/headers";
 import { after } from "next/server";
 
-import { currentAdminUser, getCurrentPersonnel, getCurrentUserSession } from "#/app/auth";
+import {
+  type CurrentPersonnel,
+  currentAdminUser,
+  getCurrentPersonnel,
+  getCurrentUserSession,
+} from "#/app/auth";
 import { LayoutClient } from "#/components/layout-client";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { CONSENT_COOKIE } from "#/lib/consent";
 import { logConsent } from "#/lib/consent-log";
-import { SIDEBAR_COOKIE } from "#/lib/sidebar-cookie";
+import { SIDEBAR_COOKIE, sidebarPreference } from "#/lib/sidebar-cookie";
 import { fetchImplementerPersonnel, isCurrentUserAdmin } from "#/lib/actions/fetch-personnel";
 import {
   canManagePayouts,
@@ -26,6 +31,16 @@ async function loadAdminProjects() {
     orderBy: (p, { desc }) => desc(p.createdAt),
     columns: { id: true, name: true, visibleId: true },
   });
+}
+
+/** Where the user works, as the shell names it: the hub, or a teacher's school. */
+function workplaceOf(personnel: CurrentPersonnel): string | null {
+  if (!personnel) return null;
+  const { profile } = personnel;
+  if ("assignedHub" in profile) return profile.assignedHub?.hubName ?? null;
+  if ("hub" in profile) return profile.hub?.hubName ?? null;
+  if ("school" in profile) return profile.school?.schoolName ?? null;
+  return null;
 }
 
 export type AdminProject = NonNullable<Awaited<ReturnType<typeof loadAdminProjects>>>[number];
@@ -62,7 +77,8 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       adminTabs={adminTabs}
       adminProjects={adminProjects}
       personnel={personnel}
-      sidebarCollapsed={cookieStore.get(SIDEBAR_COOKIE)?.value === "1"}
+      workplace={workplaceOf(userSession)}
+      sidebarPreference={sidebarPreference(cookieStore.get(SIDEBAR_COOKIE)?.value)}
     >
       {children}
     </LayoutClient>

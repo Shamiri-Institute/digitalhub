@@ -27,7 +27,7 @@ type CommandDialogProps = Omit<React.ComponentProps<typeof Dialog>, "children"> 
 const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
   return (
     <Dialog {...props}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:mt-[12vh] sm:max-w-xl sm:self-start [&>[data-slot=dialog-close]]:hidden">
+      <DialogContent className="gap-0 overflow-hidden p-0 sm:p-0 sm:mt-[12vh] sm:max-w-xl sm:self-start [&>[data-slot=dialog-close]]:hidden">
         <Command className="**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 **:[[cmdk-group]]:px-2 **:[[cmdk-input]]:h-13 **:[[cmdk-item]]:px-2.5 **:[[cmdk-item]]:py-2.5 [&_[cmdk-item]_svg]:size-4">
           {children}
         </Command>

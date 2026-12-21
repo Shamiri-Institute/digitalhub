@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import CountWidget from "#/app/(platform)/hc/components/count-widget";
 import { currentFellow } from "#/app/auth";
+import { FellowToday, FellowTodaySkeleton } from "#/components/common/session/fellow-today";
 
 import { ScheduleCalendar } from "#/components/common/session/schedule-calendar";
-import { ScheduleHeader } from "#/components/common/session/schedule-header";
 import PageFooter from "#/components/ui/page-footer";
+import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
 import { getFellowGroupStats } from "#/lib/actions/fellow";
 import { loadScheduleSessions, type ScheduleSearchParams } from "#/lib/schedule-sessions";
@@ -27,19 +30,22 @@ export default async function FellowSchedulePage({
   return (
     <div className="flex h-full w-full flex-col">
       <div className="container w-full grow bg-white py-10">
-        <ScheduleHeader
-          stats={[
-            {
-              title: "Sessions",
-              count: stats?.total_sessions ?? 0,
-            },
-            { title: "Groups", count: stats?.group_count ?? 0 },
-            {
-              title: "Students",
-              count: stats?.total_students ?? 0,
-            },
-          ]}
-        />
+        {/* Today first: what a fellow opens the app for. Their totals follow it. */}
+        <div className="flex flex-col gap-4">
+          <PageHeading title="Schedule" />
+          {fellow.profile.hubId && (
+            <Suspense fallback={<FellowTodaySkeleton />}>
+              <FellowToday fellowId={fellow.profile.id} hubId={fellow.profile.hubId} />
+            </Suspense>
+          )}
+          <CountWidget
+            stats={[
+              { title: "Sessions", count: stats?.total_sessions ?? 0 },
+              { title: "Groups", count: stats?.group_count ?? 0 },
+              { title: "Students", count: stats?.total_students ?? 0 },
+            ]}
+          />
+        </div>
         <Separator className="my-5 bg-shamiri-light-grey" />
         <ScheduleCalendar
           aria-label="Session schedule"

@@ -141,8 +141,11 @@ test("a notification opens its ticket in the role it was for, and is then read",
     .limit(1);
   expect(active?.id).toBe(teamRole.id);
 
+  // Another user's notification lands on the shell's "no longer available" page, not a bare 404.
   const response = await page.goto(getUrl(`/notifications/${theirs.id}`));
   expect(response?.status()).toBe(404);
+  await expect(page).toHaveURL(getUrl("/notifications/unavailable"));
+  await expect(page.getByRole("heading", { level: 1, name: "No longer available" })).toBeVisible();
 });
 
 test("opening a ticket's page marks its notifications read", async ({ page, context, undo }) => {
