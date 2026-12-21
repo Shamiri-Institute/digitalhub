@@ -24,7 +24,7 @@ export default async function FellowPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
+      <div className="container w-full grow space-y-3 py-7">
         <PageHeading title="Fellows" />
         <Separator />
 

@@ -78,6 +78,7 @@ export async function loadScheduleSessions(
     return {
       timeZone,
       defaultMode,
+      range: null as { start: Date; end: Date } | null,
       sessions: null,
       hubIds: scope.hubIds,
       sessionsWhere: sql`false`,
@@ -96,6 +97,7 @@ export async function loadScheduleSessions(
   return {
     timeZone,
     defaultMode,
+    range,
     sessions: fetchInterventionSessions(range, scope),
     hubIds: scope.hubIds,
     sessionsWhere: sql`${gte(interventionSession.sessionDate, range.start)} and ${lt(interventionSession.sessionDate, range.end)}`,

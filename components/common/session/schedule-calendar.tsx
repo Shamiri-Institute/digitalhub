@@ -20,6 +20,7 @@ import {
   useOptimistic,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
 } from "react";
 import {
@@ -27,7 +28,6 @@ import {
   mergeProps,
   useButton,
   useCalendar,
-  useDateFormatter,
   useFocusRing,
   useLocale,
 } from "react-aria";
@@ -130,6 +130,48 @@ type ScheduleCalendarProps = CalendarProps<DateValue> & {
   hubSessionTypes?: SessionName[];
 };
 
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+function monthName(date: CalendarDate) {
+  return MONTH_NAMES[date.month - 1] ?? "";
+}
+
+function formatMonthTitle(date: CalendarDate) {
+  return `${monthName(date)} ${date.year}`;
+}
+
+function formatDayTitle(date: CalendarDate) {
+  return `${date.day} ${monthName(date)}`;
+}
+
+// Formatted from CalendarDate fields instead of Intl.DateTimeFormat.prototype.formatRange, whose
+// en-dash spacing for en-KE differs across Node and browser ICU releases (hydration mismatch).
+function formatRangeTitle(start: CalendarDate, end: CalendarDate) {
+  if (start.compare(end) === 0) {
+    return `${start.day} ${monthName(start)} ${start.year}`;
+  }
+  if (start.year === end.year && start.month === end.month) {
+    return `${start.day} – ${end.day} ${monthName(start)} ${start.year}`;
+  }
+  if (start.year === end.year) {
+    return `${start.day} ${monthName(start)} – ${end.day} ${monthName(end)} ${start.year}`;
+  }
+  return `${start.day} ${monthName(start)} ${start.year} – ${end.day} ${monthName(end)} ${end.year}`;
+}
+
 export function ScheduleCalendar(props: ScheduleCalendarProps) {
   const { sessions, timeZone: serverTimeZone, defaultMode, schools, ...calendarStateProps } = props;
   const { locale } = useLocale();
@@ -137,11 +179,22 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   const searchParams = useSearchParams();
   const browserTimeZone = useViewerTimeZoneCookie(serverTimeZone);
   const timeZone = serverTimeZone ?? browserTimeZone;
+  // On narrow viewports, default to the scannable list view unless the user picked a mode in the URL.
+  const isCompactViewport = useSyncExternalStore(
+    (onChange) => {
+      const list = window.matchMedia("(max-width: 47.99rem)");
+      list.addEventListener("change", onChange);
+      return () => list.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(max-width: 47.99rem)").matches,
+    () => false,
+  );
+  const effectiveDefaultMode: Mode = isCompactViewport ? "list" : defaultMode;
   const urlView = parseScheduleView(
     (name) => searchParams.get(name),
     props.role,
     timeZone,
-    defaultMode,
+    effectiveDefaultMode,
   );
   const [view, setOptimisticView] = useOptimistic(urlView);
   const [navigating, startNavigation] = useTransition();
@@ -151,7 +204,12 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   function navigate(next: Partial<ScheduleView>, history: "push" | "replace") {
     const search = scheduleSearch({ ...view, ...next });
     const params = new URLSearchParams(search);
-    const target = parseScheduleView((name) => params.get(name), props.role, timeZone, defaultMode);
+    const target = parseScheduleView(
+      (name) => params.get(name),
+      props.role,
+      timeZone,
+      effectiveDefaultMode,
+    );
     if (history === "replace" && !navigating && sameRange(target, view)) {
       window.history.replaceState(null, "", search);
       return;
@@ -191,17 +249,8 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
 
   const table = useCalendar(calendarStateProps, tableState);
 
-  const monthTitleFormatter = useDateFormatter({ month: "long", year: "numeric" });
-  const dayTitleFormatter = useDateFormatter({ day: "numeric", month: "long" });
-  const rangeTitleFormatter = useDateFormatter({
-    dateStyle: "long",
-    calendar: weekState.visibleRange.start.calendar.identifier,
-  });
   const rangeTitle = (state: CalendarState) =>
-    rangeTitleFormatter.formatRange(
-      state.visibleRange.start.toDate(state.timeZone),
-      state.visibleRange.end.toDate(state.timeZone),
-    );
+    formatRangeTitle(state.visibleRange.start, state.visibleRange.end);
 
   const mode = view.mode;
   let title = "";
@@ -209,7 +258,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   let nextButtonProps: AriaButtonProps = {};
   switch (mode) {
     case "month":
-      title = monthTitleFormatter.format(monthState.visibleRange.start.toDate(monthState.timeZone));
+      title = formatMonthTitle(monthState.visibleRange.start);
       prevButtonProps = month.prevButtonProps;
       nextButtonProps = month.nextButtonProps;
       break;
@@ -219,7 +268,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
       nextButtonProps = week.nextButtonProps;
       break;
     case "day":
-      title = dayTitleFormatter.format(dayState.visibleRange.start.toDate(dayState.timeZone));
+      title = formatDayTitle(dayState.visibleRange.start);
       prevButtonProps = day.prevButtonProps;
       nextButtonProps = day.nextButtonProps;
       break;
@@ -238,12 +287,13 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   }
 
   const calendarView = {
-    monthProps: { state: monthState, weekdayStyle: "long" as const },
-    weekProps: { state: weekState },
-    dayProps: { state: dayState },
-    listProps: { state: listState },
+    monthProps: { state: monthState, weekdayStyle: "long" as const, timeZone },
+    weekProps: { state: weekState, timeZone },
+    dayProps: { state: dayState, timeZone },
+    listProps: { state: listState, timeZone },
     tableProps: {
       state: tableState,
+      timeZone,
       selectedDay: view.date,
       onSelectedDayChange: (date: CalendarDate) => navigate({ date }, "replace"),
       attendanceRole: view.attendanceRole,
@@ -262,9 +312,14 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   return (
     <>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-4">
-          <NavigationButtons prevProps={prevButtonProps} nextProps={nextButtonProps} />
-          <h2 className="text-2xl font-semibold leading-8">{title}</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <NavigationButtons
+            prevProps={prevButtonProps}
+            nextProps={nextButtonProps}
+            onToday={() => navigate({ date: today(timeZone) }, "replace")}
+            mode={mode}
+          />
+          <h2 className="text-xl font-semibold leading-8 sm:text-2xl">{title}</h2>
         </div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
           <div className="flex">
@@ -323,11 +378,7 @@ function CreateSessionButton({
     <Dialog open={open} onOpenChange={setDialogOpen}>
       <DialogTrigger
         render={
-          <Button
-            variant="brand"
-            disabled={loading}
-            className="flex items-center gap-2 text-base"
-          />
+          <Button variant="brand" disabled={loading} className="flex items-center gap-2 text-sm" />
         }
       >
         <Icons.plusCircle className="h-4 w-4" />
@@ -399,15 +450,19 @@ function CalendarView({
   monthProps: {
     state: CalendarState;
     weekdayStyle: CalendarGridProps["weekdayStyle"];
+    timeZone: string;
   };
   weekProps: {
     state: CalendarState;
+    timeZone: string;
   };
   dayProps: {
     state: CalendarState;
+    timeZone: string;
   };
   listProps: {
     state: CalendarState;
+    timeZone: string;
   };
   tableProps: Omit<
     React.ComponentProps<typeof TableView>,
@@ -672,19 +727,35 @@ function CalendarView({
 function NavigationButtons({
   prevProps,
   nextProps,
+  onToday,
+  mode,
 }: {
   prevProps: AriaButtonProps;
   nextProps: AriaButtonProps;
+  onToday: () => void;
+  mode: Mode;
 }) {
+  const unit = mode === "day" ? "day" : mode === "week" || mode === "table" ? "week" : "month";
   return (
-    <div className="inline-flex shrink-0 divide-x divide-grey-border overflow-auto rounded-lg border border-grey-border shadow-xs">
-      <NavigationButton aria-label="Previous Month" {...prevProps}>
-        <Icons.chevronLeft className="h-5 w-5" />
-      </NavigationButton>
+    <div className="inline-flex shrink-0 items-center gap-2">
+      <div className="inline-flex shrink-0 divide-x divide-grey-border overflow-hidden rounded-lg border border-grey-border shadow-xs">
+        <NavigationButton aria-label={`Previous ${unit}`} {...prevProps}>
+          <Icons.chevronLeft className="h-5 w-5" />
+        </NavigationButton>
 
-      <NavigationButton aria-label="Next Month" {...nextProps}>
-        <Icons.chevronRight className="h-5 w-5" />
-      </NavigationButton>
+        <NavigationButton aria-label={`Next ${unit}`} {...nextProps}>
+          <Icons.chevronRight className="h-5 w-5" />
+        </NavigationButton>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onToday}
+        className="h-9 bg-white text-sm font-medium"
+      >
+        Today
+      </Button>
     </div>
   );
 }
@@ -699,7 +770,7 @@ function NavigationButton({ children, ...props }: { children: React.ReactNode })
     <button
       {...mergeProps(buttonProps, focusProps)}
       ref={ref}
-      className={`inline-flex h-9 items-center bg-white px-2 py-1.5 text-sm font-medium text-shamiri-text-grey hover:bg-background-secondary focus:outline-0 ${
+      className={`relative touch-target inline-flex h-9 items-center bg-white px-2.5 py-1.5 text-sm font-medium text-shamiri-text-grey hover:bg-background-secondary focus:outline-0 ${
         isFocusVisible ? "ring-2 ring-blue-base ring-offset-2" : ""
       }`}
     >

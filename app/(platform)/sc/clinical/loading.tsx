@@ -31,7 +31,7 @@ function CasesStatsSkeleton() {
 
 export default function ClinicalTableSkeleton() {
   return (
-    <div className="space-y-3 px-6 py-10">
+    <div className="container w-full grow space-y-5 py-7">
       <CasesStatsSkeleton />
       <Separator />
       <TableLoadingSkeleton columns={7} className="space-y-3" />

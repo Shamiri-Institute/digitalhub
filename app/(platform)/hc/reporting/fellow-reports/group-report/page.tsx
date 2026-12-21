@@ -5,7 +5,7 @@ export default async function GroupReportPage() {
   const rows = await loadFellowGroupReports();
 
   return (
-    <div className="container w-full grow space-y-3">
+    <div className="w-full grow space-y-3">
       <GroupReportTable rows={rows} />
     </div>
   );

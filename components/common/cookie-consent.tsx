@@ -125,22 +125,19 @@ function ConsentNotice({
   const [choices, setChoices] = useState<ConsentChoices>(saved ?? NO_OPTIONAL_CONSENT);
 
   return (
-    // Centred: the Sentry bug button holds the bottom-right corner, Next's dev tools the bottom-left.
+    // Docked compactly at the bottom without obscuring login forms or page CTAs on phones.
     <section
       aria-labelledby={headingId}
-      className="fixed inset-x-4 bottom-4 z-50 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-border bg-white p-5 shadow-lg sm:inset-x-auto sm:left-1/2 sm:w-md sm:-translate-x-1/2"
+      className="fixed inset-x-3 bottom-[calc(var(--tab-bar-height)+0.75rem)] z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-white p-4 shadow-lg sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[26rem]"
     >
-      <h2 id={headingId} className="text-base font-semibold text-shamiri-black">
+      <h2 id={headingId} className="text-sm font-semibold text-shamiri-black">
         Cookies on Shamiri Hub
       </h2>
-      <div className="mt-2 space-y-2 text-sm text-shamiri-text-grey">
-        <p>We use some essential cookies to make the Hub work.</p>
-        <p>
-          We&apos;d also like to use optional cookies to help us fix errors and see how fast pages
-          load. You can change your choice at any time in{" "}
-          <span className="font-medium">Cookie settings</span>.
-        </p>
-      </div>
+      <p className="mt-1 text-xs leading-5 text-shamiri-text-grey">
+        We use essential cookies to keep you signed in, plus optional cookies to diagnose errors and
+        measure page speed. Change anytime in{" "}
+        <span className="font-medium text-shamiri-text-dark-grey">Cookie settings</span>.
+      </p>
 
       {customising && (
         <fieldset className="mt-4 space-y-3">
@@ -182,25 +179,35 @@ function ConsentNotice({
         </fieldset>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {/* Rejecting is as easy as accepting: same size, same weight, one click. */}
-        <Button type="button" onClick={() => saveConsent(NO_OPTIONAL_CONSENT)}>
+      <div className="mt-3.5 flex flex-wrap gap-2">
+        {/* Rejecting is as easy as accepting: same size, same neutral weight so page CTAs stay primary. */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => saveConsent(NO_OPTIONAL_CONSENT)}
+        >
           Reject optional
         </Button>
-        <Button type="button" onClick={() => saveConsent(ALL_OPTIONAL_CONSENT)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => saveConsent(ALL_OPTIONAL_CONSENT)}
+        >
           Accept all
         </Button>
         {customising ? (
-          <Button type="button" variant="outline" onClick={() => saveConsent(choices)}>
+          <Button type="button" variant="brand" size="sm" onClick={() => saveConsent(choices)}>
             Save choices
           </Button>
         ) : (
-          <Button type="button" variant="outline" onClick={() => setCustomising(true)}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setCustomising(true)}>
             Manage cookies
           </Button>
         )}
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
             Close
           </Button>
         )}

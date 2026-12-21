@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import Image from "next/image";
+import { formatInTimeZone } from "date-fns-tz";
 import { useState } from "react";
 import type {
   FellowForSupervisor,
@@ -114,10 +115,7 @@ const eventColumns: ColumnDef<TriageEventRow>[] = [
       const label =
         e.session.session?.sessionLabel ?? e.session.sessionName ?? e.session.sessionType ?? "—";
       const date = e.session.sessionDate
-        ? new Date(e.session.sessionDate).toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-          })
+        ? formatInTimeZone(new Date(e.session.sessionDate), "UTC", "d MMM")
         : null;
       return (
         <span>

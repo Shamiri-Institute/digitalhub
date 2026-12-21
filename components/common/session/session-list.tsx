@@ -1,5 +1,6 @@
 import { ImplementerRole, SessionStatus } from "#/db/enums";
 import { addHours, addMinutes, format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
@@ -42,12 +43,14 @@ export function SessionList({
   openDialog,
   supervisorId,
   fellowId,
+  timeZone,
 }: {
   sessions: Session[];
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
   supervisorId?: string;
   fellowId?: string;
+  timeZone?: string;
 }) {
   if (sessions.length === 0) {
     return null;
@@ -69,6 +72,7 @@ export function SessionList({
           layout="expanded"
           fellowId={fellowId}
           supervisorId={supervisorId}
+          timeZone={timeZone}
         />
       ) : null}
       {sessions.length > 1 && firstSession && (
@@ -78,6 +82,7 @@ export function SessionList({
           role={role}
           fellowId={fellowId}
           supervisorId={supervisorId}
+          timeZone={timeZone}
           onHover={true}
         />
       )}
@@ -88,6 +93,7 @@ export function SessionList({
           role={role}
           fellowId={fellowId}
           supervisorId={supervisorId}
+          timeZone={timeZone}
           onHover={true}
         />
       )}
@@ -109,6 +115,7 @@ export function SessionList({
                     role={role}
                     fellowId={fellowId}
                     supervisorId={supervisorId}
+                    timeZone={timeZone}
                   />
                 );
               })}
@@ -128,6 +135,7 @@ export function SessionDetail({
   role,
   fellowId,
   supervisorId,
+  timeZone,
 }: {
   state: {
     session: Session;
@@ -139,10 +147,13 @@ export function SessionDetail({
   role: ImplementerRole;
   fellowId?: string;
   supervisorId?: string;
+  timeZone?: string;
 }) {
   const { session } = state;
-  const startTimeLabel = format(session.sessionDate, "h:mma");
-  const durationLabel = `${format(session.sessionDate, "h:mm")} - ${format(
+  const formatTime = (value: Date, pattern: string) =>
+    timeZone ? formatInTimeZone(value, timeZone, pattern) : format(value, pattern);
+  const startTimeLabel = formatTime(session.sessionDate, "h:mma");
+  const durationLabel = `${formatTime(session.sessionDate, "h:mm")} - ${formatTime(
     session.sessionEndTime ?? addHours(addMinutes(session.sessionDate, 30), 1),
     "h:mma",
   )}`;
@@ -208,11 +219,17 @@ export function SessionDetail({
           )}
           {isExpanded && <div>{sessionDisplayName(session.session?.sessionName)}</div>}
           {isCompact && (
-            <div className="flex gap-1 truncate">
-              {sessionDisplayName(session.session?.sessionName)} - {startTimeLabel}
-              <div className="truncate group-hover:text-foreground group-focus-visible/chip:text-foreground">
-                - {schoolName}
-              </div>
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+              <span className="shrink-0">{sessionDisplayName(session.session?.sessionName)}</span>
+              <span aria-hidden className="opacity-50">
+                ·
+              </span>
+              <span className="min-w-0 flex-1 truncate font-medium group-hover:text-foreground group-focus-visible/chip:text-foreground">
+                {schoolName}
+              </span>
+              <span className="hidden shrink-0 text-[0.6875rem] font-normal tabular-nums opacity-75 2xl:inline">
+                {startTimeLabel}
+              </span>
             </div>
           )}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
+import { formatCalendarDate } from "#/lib/date-utils";
 import type { FellowGroupReportRow } from "#/components/common/fellow-reports/group-report/actions";
 import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/utils";
@@ -41,7 +41,7 @@ export const groupReportColumns = (
     header: "Submission date",
     cell: ({ row }) => {
       const submittedAt = row.original.submittedAt;
-      return <span>{submittedAt ? format(submittedAt, "dd MMM yyyy") : "—"}</span>;
+      return <span>{submittedAt ? formatCalendarDate(new Date(submittedAt)) : "—"}</span>;
     },
   },
   {

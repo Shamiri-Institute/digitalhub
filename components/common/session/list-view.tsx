@@ -1,20 +1,22 @@
 "use client";
 
+import { parseDate, today as todayInZone } from "@internationalized/date";
 import { type ImplementerRole, SessionStatus } from "#/db/enums";
-import { addDays, addHours, format, isAfter, isBefore } from "date-fns";
+import { addDays, addHours } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
+import { CalendarCheck, CheckCircle2, Clock, XCircle } from "lucide-react";
 import type { CalendarState } from "react-stately";
+import { RowActionsTrigger } from "#/components/common/row-actions-menu";
 import {
   SessionDropDown,
   type SessionDialogOpener,
 } from "#/components/common/session/session-list";
 import type { Session } from "#/lib/actions/fetch-sessions";
-import { RowActionsTrigger } from "#/components/common/row-actions-menu";
-import { Icons } from "#/components/icons";
-import { Checkbox } from "#/components/ui/checkbox";
 import { cn, sessionDisplayName } from "#/lib/utils";
 
 export function ListView({
   state,
+  timeZone,
   role,
   openDialog,
   supervisorId,
@@ -22,195 +24,188 @@ export function ListView({
   sessions,
 }: {
   state: CalendarState;
+  timeZone: string;
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
   supervisorId?: string;
   fellowId?: string;
   sessions: Session[];
 }) {
-  const today = format(new Date(), "yyyy-MM-dd");
-  const rangeStart = state.visibleRange.start.toDate(state.timeZone);
-  const rangeEnd = addDays(state.visibleRange.end.toDate(state.timeZone), 1);
+  const todayDate = todayInZone(timeZone);
+  const today = todayDate.toString();
+  const rangeStart = state.visibleRange.start.toDate(timeZone);
+  const rangeEnd = addDays(state.visibleRange.end.toDate(timeZone), 1);
   const sessionDays = new Set(
     sessions
-      .filter((session) => session.sessionDate > rangeStart && session.sessionDate < rangeEnd)
-      .map((session) => format(session.sessionDate, "yyyy-MM-dd")),
+      .filter((session) => session.sessionDate >= rangeStart && session.sessionDate < rangeEnd)
+      .map((session) => formatInTimeZone(session.sessionDate, timeZone, "yyyy-MM-dd")),
   );
-  if (isAfter(new Date(today), rangeStart) && isBefore(new Date(today), rangeEnd)) {
+  if (
+    todayDate.compare(state.visibleRange.start) >= 0 &&
+    todayDate.compare(state.visibleRange.end) <= 0
+  ) {
     sessionDays.add(today);
   }
   const sessionGroups = [...sessionDays].toSorted();
 
+  if (sessionGroups.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 rounded-xl border bg-background-secondary/60 px-6 py-12 text-center">
+        <CalendarCheck aria-hidden className="size-5 text-shamiri-text-grey" />
+        <p className="text-sm font-medium text-shamiri-text-dark-grey">
+          No sessions scheduled in this period.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative">
-      <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-[0.4375rem] shadow-inner-2 lg:hidden" />
-      <div className="no-scrollbar w-full overflow-x-scroll rounded-t-[0.4375rem] border">
-        <table
-          className={cn(
-            "z-10 table-auto bg-white",
-            sessionGroups.length !== 0 ? "schedule-table padded rounded-t-[0.4375rem]" : null,
-          )}
-        >
-          {sessionGroups.length === 0 ? (
-            <tbody>
-              <tr>
-                <td colSpan={3}>
-                  <div className="px-4 py-3 opacity-80">No sessions within this period.</div>
-                </td>
-              </tr>
-            </tbody>
-          ) : null}
-          {sessionGroups.map((groupDate) => {
-            return (
-              <tbody key={groupDate}>
-                <tr className="bg-background-secondary">
-                  <td
-                    className={cn(
-                      "h-auto!",
-                      groupDate === today ? "border-b border-b-shamiri-new-blue!" : "",
-                    )}
-                    colSpan={3}
-                  >
-                    <div
-                      className={cn(
-                        "flex items-center gap-2 text-xl",
-                        groupDate === today ? "text-shamiri-new-blue" : "",
-                      )}
-                    >
-                      <div
+    <div className="overflow-hidden rounded-xl border bg-white">
+      <table className="w-full table-fixed border-collapse bg-white">
+        {sessionGroups.map((groupDate, groupIndex) => {
+          const dayInstant = parseDate(groupDate).toDate(timeZone);
+          const isToday = groupDate === today;
+          const daySessions = sessions.filter(
+            (session) =>
+              formatInTimeZone(session.sessionDate, timeZone, "yyyy-MM-dd") === groupDate,
+          );
+
+          return (
+            <tbody key={groupDate} className={cn(groupIndex > 0 && "border-t border-grey-border")}>
+              <tr
+                className={cn(
+                  "border-b border-grey-border",
+                  isToday ? "bg-shamiri-new-light-blue/55" : "bg-background-secondary",
+                )}
+              >
+                <td colSpan={2} className="px-4 py-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span
                         className={cn(
-                          "flex h-8 w-8 items-center justify-center rounded-full p-2",
-                          groupDate === today ? "bg-shamiri-new-blue text-white" : "bg-transparent",
+                          "grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums",
+                          isToday
+                            ? "bg-shamiri-new-blue text-white"
+                            : "bg-white text-shamiri-black ring-1 ring-black/[0.08]",
                         )}
                       >
-                        <span>{format(new Date(groupDate), "dd")}</span>
-                      </div>
-                      <span className={cn(groupDate !== today ? "opacity-50" : "")}>
-                        {format(new Date(groupDate), "EEEE")}
+                        {formatInTimeZone(dayInstant, timeZone, "d")}
                       </span>
-                      <span className={cn(groupDate !== today ? "opacity-50" : "")}>
-                        {format(new Date(groupDate), "LLLL")}
+                      <span
+                        className={cn(
+                          "text-sm font-semibold",
+                          isToday ? "text-shamiri-new-blue" : "text-shamiri-black",
+                        )}
+                      >
+                        {formatInTimeZone(dayInstant, timeZone, "EEEE, MMMM")}
                       </span>
+                      {isToday && (
+                        <span className="rounded-full bg-white px-2 py-0.5 text-[0.6875rem] font-semibold text-shamiri-new-blue ring-1 ring-blue-border">
+                          Today
+                        </span>
+                      )}
                     </div>
+                    <span className="text-xs font-medium tabular-nums text-shamiri-text-grey">
+                      {daySessions.length === 0
+                        ? "No sessions"
+                        : `${daySessions.length} ${daySessions.length === 1 ? "session" : "sessions"}`}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+
+              {daySessions.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-4 py-3.5 text-sm text-shamiri-text-grey">
+                    No sessions today.
                   </td>
                 </tr>
-                {sessions.filter((session) => {
-                  return format(session.sessionDate, "yyyy-MM-dd") === groupDate;
-                }).length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="action-cell">
-                      <span className="opacity-50">No sessions today.</span>
-                    </td>
-                  </tr>
-                ) : null}
-                {sessions
-                  .filter((session) => {
-                    return format(session.sessionDate, "yyyy-MM-dd") === groupDate;
-                  })
-                  .map((session) => {
-                    const time = `${format(session.sessionDate, "h:mm")} - ${format(
-                      session.sessionEndTime ?? addHours(session.sessionDate, 1.5),
-                      "h:mm a",
-                    )}`;
-                    const completed = session.occurred;
-                    const cancelled = session.status === SessionStatus.Cancelled;
+              ) : (
+                daySessions.map((session, rowIndex) => {
+                  const time = `${formatInTimeZone(session.sessionDate, timeZone, "h:mm")} – ${formatInTimeZone(
+                    session.sessionEndTime ?? addHours(session.sessionDate, 1.5),
+                    timeZone,
+                    "h:mm a",
+                  )}`;
+                  const completed = session.occurred;
+                  const cancelled = session.status === SessionStatus.Cancelled;
+                  const sessionLabel = sessionDisplayName(
+                    session.session?.sessionName ?? session.sessionType ?? "",
+                  );
+                  const schoolName = session.school?.schoolName ?? session.venue ?? "School";
 
-                    return (
-                      <tr key={session.id}>
-                        <td className="action-cell h-auto!">
-                          <div className="flex items-center justify-center">
-                            <Checkbox
-                              checked={undefined}
-                              onCheckedChange={() => {}}
-                              aria-label="Select row"
-                              className={
-                                "h-5 w-5 border-shamiri-light-grey bg-white data-checked:bg-shamiri-new-blue"
-                              }
-                            />
+                  return (
+                    <tr
+                      key={session.id}
+                      className={cn(
+                        rowIndex > 0 && "border-t border-grey-border",
+                        "transition-colors hover:bg-background-secondary/70",
+                      )}
+                    >
+                      <td className="w-full px-4 py-3 align-middle">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex shrink-0 items-center rounded-md border border-grey-border bg-background-secondary px-1.5 py-0.5 text-xs font-semibold text-shamiri-black">
+                              {sessionLabel}
+                            </span>
+                            <span className="min-w-0 text-sm font-semibold text-shamiri-black">
+                              {schoolName}
+                            </span>
                           </div>
-                        </td>
-                        <td className="h-auto!">
-                          <div className="flex items-center gap-5">
-                            <span className="whitespace-nowrap opacity-70">{time}</span>
-                            <span className="">
-                              {sessionDisplayName(session.sessionType ?? "")}
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                            <span className="inline-flex items-center gap-1 font-medium tabular-nums text-shamiri-text-dark-grey">
+                              <Clock aria-hidden className="size-3.5 text-shamiri-text-grey" />
+                              {time}
                             </span>
-                            <span className="whitespace-nowrap opacity-50">
-                              {session.school?.schoolName}
-                            </span>
-                            <div
+                            <span
                               className={cn(
-                                "shrink-0 select-none rounded-lg border px-1.5 py-0.5",
-                                {
-                                  "border-green-border": completed,
-                                  "border-blue-border": !completed,
-                                  "border-red-border": cancelled,
-                                },
-                                {
-                                  "bg-green-bg": completed,
-                                  "bg-blue-bg": !completed,
-                                  "bg-red-bg": cancelled,
-                                },
+                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] font-semibold",
+                                cancelled
+                                  ? "border-red-border bg-red-bg text-red-base"
+                                  : completed
+                                    ? "border-green-border bg-green-bg text-green-base"
+                                    : "border-blue-border bg-blue-bg text-blue-base",
                               )}
                             >
-                              <div
-                                className={cn("text-sm font-semibold", {
-                                  "text-green-base": completed,
-                                  "text-blue-base": !completed,
-                                  "text-red-base": cancelled,
-                                })}
-                              >
-                                <div className="flex items-center gap-1">
-                                  {completed && !cancelled && (
-                                    <div className="flex items-center gap-1">
-                                      <Icons.checkCircle
-                                        className="h-3.5 w-3.5"
-                                        strokeWidth={2.5}
-                                      />
-                                      <span className="hidden lg:block">Attended</span>
-                                    </div>
-                                  )}
-                                  {!completed && !cancelled && (
-                                    <div className="flex items-center gap-1">
-                                      <Icons.helpCircle className="h-3.5 w-3.5" strokeWidth={2.5} />
-                                      <span className="hidden lg:block">Not marked</span>
-                                    </div>
-                                  )}
-                                  {cancelled && (
-                                    <div className="flex items-center gap-1">
-                                      <Icons.crossCircleFilled
-                                        className="h-3.5 w-3.5"
-                                        strokeWidth={2.5}
-                                      />
-                                      <span className="hidden lg:block">Cancelled</span>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
+                              {cancelled ? (
+                                <>
+                                  <XCircle aria-hidden className="size-3" />
+                                  Cancelled
+                                </>
+                              ) : completed ? (
+                                <>
+                                  <CheckCircle2 aria-hidden className="size-3" />
+                                  Occurred
+                                </>
+                              ) : (
+                                "Scheduled"
+                              )}
+                            </span>
                           </div>
-                        </td>
-                        <td className="action-cell relative h-auto! cursor-pointer">
-                          <SessionDropDown
-                            state={{ session, openDialog }}
-                            role={role}
-                            fellowId={fellowId}
-                            supervisorId={supervisorId}
-                          >
-                            <RowActionsTrigger
-                              label={`Actions for ${sessionDisplayName(session.sessionType ?? "")} at ${session.school?.schoolName ?? session.venue}`}
-                              className="border-l-0 bg-white"
-                            />
-                          </SessionDropDown>
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            );
-          })}
-        </table>
-      </div>
+                        </div>
+                      </td>
+
+                      <td className="relative w-14 p-0 align-middle">
+                        <SessionDropDown
+                          state={{ session, openDialog }}
+                          role={role}
+                          fellowId={fellowId}
+                          supervisorId={supervisorId}
+                        >
+                          <RowActionsTrigger
+                            label={`Actions for ${sessionLabel} at ${schoolName}`}
+                            className="border-l border-grey-border/70 bg-transparent transition-colors hover:bg-background-secondary"
+                          />
+                        </SessionDropDown>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          );
+        })}
+      </table>
     </div>
   );
 }

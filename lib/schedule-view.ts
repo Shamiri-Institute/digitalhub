@@ -2,6 +2,7 @@ import {
   type CalendarDate,
   endOfMonth,
   endOfWeek,
+  fromDate,
   isSameDay,
   parseDate,
   startOfMonth,
@@ -101,10 +102,16 @@ export function sessionsAt<T extends { sessionDate: Date }>(
   sessions: T[],
   date: CalendarDate,
   hour?: number,
+  timeZone?: string,
 ) {
-  return sessions.filter(
-    (session) =>
+  return sessions.filter((session) => {
+    if (timeZone) {
+      const zoned = fromDate(session.sessionDate, timeZone);
+      return isSameDay(date, zoned) && (!hour || zoned.hour === hour);
+    }
+    return (
       isSameDay(date, getCalendarDate(session.sessionDate)) &&
-      (!hour || session.sessionDate.getHours() === hour),
-  );
+      (!hour || session.sessionDate.getHours() === hour)
+    );
+  });
 }

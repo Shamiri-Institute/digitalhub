@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { getTriageFidelityData } from "#/app/(platform)/cl/triage/fidelity/action";
 import FidelityDataTable from "#/app/(platform)/cl/triage/fidelity/fidelity-data-table";
-import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
 import { Skeleton } from "#/components/ui/skeleton";
 
@@ -32,9 +31,9 @@ function TableSkeleton() {
 export default function TriageFidelityPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="container flex min-h-0 w-full flex-1 flex-col space-y-6 py-10">
+      <div className="flex min-h-0 w-full flex-1 flex-col space-y-6">
         <div>
-          <PageHeading title="Triage fidelity" />
+          <h2 className="text-lg font-semibold text-shamiri-black">Triage fidelity</h2>
           <p className="mt-1 text-sm text-shamiri-text-grey">
             Per-fellow triage completion and quality metrics. Flagged values (⚠) fall outside
             expected ranges — triage rate &lt;10% or &gt;80%, escalation compliance &lt;95%.

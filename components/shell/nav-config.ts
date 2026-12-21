@@ -3,7 +3,7 @@ import {
   Calendar,
   ChartColumn,
   CircleUser,
-  ClipboardList,
+  ClipboardCheck,
   FileBarChart,
   GraduationCap,
   Hospital,
@@ -13,6 +13,7 @@ import {
   Presentation,
   Receipt,
   School,
+  Send,
   ShieldAlert,
   Stethoscope,
   Ticket,
@@ -24,7 +25,13 @@ import type { ImplementerRole } from "#/db/enums";
 
 export type AdminTabs = { users: boolean; surveys: boolean; payouts: boolean };
 
-export type RoleTab = { segment: string; label: string; icon: LucideIcon; alsoActiveOn?: string };
+export type RoleTab = {
+  segment: string;
+  label: string;
+  icon: LucideIcon;
+  alsoActiveOn?: string;
+  group?: string;
+};
 
 export type NavLinkItem = { href: string; label: string; icon: LucideIcon };
 
@@ -36,74 +43,104 @@ const studentsTab: RoleTab = { segment: "students", label: "Students", icon: Gra
 const clinicalTab: RoleTab = { segment: "clinical", label: "Clinical cases", icon: Stethoscope };
 const triageTab: RoleTab = { segment: "triage", label: "Triage", icon: ShieldAlert };
 const ticketsTab: RoleTab = { segment: "tickets", label: "Tickets", icon: Ticket };
-const surveysTab: RoleTab = { segment: "surveys", label: "Surveys", icon: ClipboardList };
-const referralsTab: RoleTab = { segment: "referrals", label: "Referrals", icon: ClipboardList };
+const surveysTab: RoleTab = { segment: "surveys", label: "Surveys", icon: ClipboardCheck };
+const referralsTab: RoleTab = { segment: "referrals", label: "Referrals", icon: Send };
 
-/** The main navigation of each role area, in the order the sidebar and tab bar show it. */
+/** The main navigation of each role area, grouped in chunks of <=4 items for quick scanning. */
 export function roleTabs(mainRoute: string, adminTabs: AdminTabs): RoleTab[] {
   switch (mainRoute) {
     case "admin":
       // Hiding the Users, Surveys and Reporting tabs is cosmetic: their pages and actions check access themselves.
       return [
-        scheduleTab,
-        { segment: "hubs", label: "Hubs", icon: Building2, alsoActiveOn: "schools" },
-        ticketsTab,
-        ...(adminTabs.users ? [{ segment: "users", label: "Users", icon: Users }] : []),
-        ...(adminTabs.surveys ? [surveysTab] : []),
+        { ...scheduleTab, group: "Operations" },
+        {
+          segment: "hubs",
+          label: "Hubs",
+          icon: Building2,
+          alsoActiveOn: "schools",
+          group: "Operations",
+        },
+        { ...ticketsTab, group: "Operations" },
+        ...(adminTabs.users
+          ? [{ segment: "users", label: "Users", icon: Users, group: "Management" }]
+          : []),
+        ...(adminTabs.surveys ? [{ ...surveysTab, group: "Management" }] : []),
         ...(adminTabs.payouts
-          ? [{ segment: "reporting", label: "Reporting", icon: ChartColumn }]
+          ? [{ segment: "reporting", label: "Reporting", icon: ChartColumn, group: "Management" }]
           : []),
       ];
     case "hc":
       return [
-        scheduleTab,
-        schoolsTab,
-        supervisorsTab,
-        fellowsTab,
-        studentsTab,
-        ticketsTab,
-        surveysTab,
+        { ...scheduleTab, group: "Field" },
+        { ...schoolsTab, group: "Field" },
+        { ...supervisorsTab, group: "People" },
+        { ...fellowsTab, group: "People" },
+        { ...studentsTab, group: "People" },
+        { ...ticketsTab, group: "Operations" },
+        { ...surveysTab, group: "Operations" },
       ];
     case "sc":
-      return [scheduleTab, schoolsTab, fellowsTab, studentsTab, clinicalTab, triageTab, ticketsTab];
+      return [
+        { ...scheduleTab, group: "Field" },
+        { ...schoolsTab, group: "Field" },
+        { ...fellowsTab, group: "People" },
+        { ...studentsTab, group: "People" },
+        { ...clinicalTab, group: "Care" },
+        { ...triageTab, group: "Care" },
+        { ...ticketsTab, group: "Operations" },
+      ];
     case "fel":
       return [
-        scheduleTab,
-        schoolsTab,
-        { segment: "portal", label: "Fellow portal", icon: CircleUser },
-        ticketsTab,
+        { ...scheduleTab, group: "Field" },
+        { ...schoolsTab, group: "Field" },
+        { segment: "portal", label: "Fellow portal", icon: CircleUser, group: "Field" },
+        { ...ticketsTab, group: "Field" },
       ];
     case "cl":
       return [
-        supervisorsTab,
-        fellowsTab,
-        studentsTab,
-        clinicalTab,
-        triageTab,
-        { segment: "teachers", label: "Teachers", icon: Presentation },
-        referralsTab,
-        ticketsTab,
+        { ...clinicalTab, group: "Care" },
+        { ...triageTab, group: "Care" },
+        { ...referralsTab, group: "Care" },
+        { ...supervisorsTab, group: "People" },
+        { ...fellowsTab, group: "People" },
+        { ...studentsTab, group: "People" },
+        { segment: "teachers", label: "Teachers", icon: Presentation, group: "People" },
+        { ...ticketsTab, group: "Support" },
       ];
     case "ct":
       return [
-        supervisorsTab,
-        fellowsTab,
-        studentsTab,
-        clinicalTab,
-        referralsTab,
-        { segment: "facilities", label: "Facilities", icon: Hospital },
-        ticketsTab,
+        { ...clinicalTab, group: "Care" },
+        { ...referralsTab, group: "Care" },
+        { segment: "facilities", label: "Facilities", icon: Hospital, group: "Care" },
+        { ...supervisorsTab, group: "People" },
+        { ...fellowsTab, group: "People" },
+        { ...studentsTab, group: "People" },
+        { ...ticketsTab, group: "Support" },
       ];
     case "teacher":
       return [
-        { segment: "", label: "Home", icon: House },
-        { segment: "referrals", label: "My referrals", icon: ClipboardList },
-        { segment: "summary", label: "School summary", icon: School },
-        { segment: "resources", label: "Resources", icon: LibraryBig },
+        { segment: "", label: "Home", icon: House, group: "Referrals" },
+        { segment: "referrals", label: "My referrals", icon: Send, group: "Referrals" },
+        { segment: "summary", label: "School summary", icon: School, group: "Referrals" },
+        { segment: "resources", label: "Resources", icon: LibraryBig, group: "Referrals" },
       ];
     default:
       return [];
   }
+}
+
+export function groupRoleTabs(tabs: RoleTab[]): Array<{ label: string; tabs: RoleTab[] }> {
+  const groups: Array<{ label: string; tabs: RoleTab[] }> = [];
+  for (const tab of tabs) {
+    const label = tab.group ?? "Menu";
+    const existing = groups.find((group) => group.label === label);
+    if (existing) {
+      existing.tabs.push(tab);
+    } else {
+      groups.push({ label, tabs: [tab] });
+    }
+  }
+  return groups;
 }
 
 // The phone tab bar holds four; these come first in it, by how often and how urgently each role

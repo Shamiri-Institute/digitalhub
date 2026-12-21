@@ -114,12 +114,31 @@ export const columns = ({
     },
     {
       header: "Phone Number",
+      id: "Phone Number",
       accessorFn: (row) => {
         try {
           return row.cellNumber && parsePhoneNumberWithError(row.cellNumber, "KE").formatNational();
         } catch {
           return row.cellNumber;
         }
+      },
+      cell: ({ row }) => {
+        const raw = row.original.cellNumber;
+        if (!raw) return <span className="text-shamiri-text-grey">—</span>;
+        let href = `tel:${raw.replace(/\s+/g, "")}`;
+        let label = raw;
+        try {
+          const parsed = parsePhoneNumberWithError(raw, "KE");
+          href = parsed.getURI();
+          label = parsed.formatNational();
+        } catch {
+          // Keep raw display if number cannot be parsed.
+        }
+        return (
+          <a href={href} className="font-medium tabular-nums text-shamiri-new-blue hover:underline">
+            {label}
+          </a>
+        );
       },
     },
     {

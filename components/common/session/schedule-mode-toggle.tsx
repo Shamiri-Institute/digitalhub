@@ -15,43 +15,27 @@ export function ScheduleModeToggle({
     <ToggleGroup
       value={mode}
       onValueChange={(nextMode) => onModeChange(nextMode as Mode)}
-      className="gap-0 divide-x divide-grey-border overflow-hidden rounded-lg border border-border py-0 shadow-xs"
+      className="form-toggle mt-0"
     >
-      <ToggleGroupItem
-        value="day"
-        aria-label="Select day view"
-        className="rounded-none border-0 text-base"
-      >
+      <ToggleGroupItem value="day" aria-label="Select day view" className="form-toggle-button">
         Day
       </ToggleGroupItem>
-      <ToggleGroupItem
-        value="week"
-        aria-label="Select week view"
-        className="rounded-none border-0 text-base"
-      >
+      <ToggleGroupItem value="week" aria-label="Select week view" className="form-toggle-button">
         Week
       </ToggleGroupItem>
-      <ToggleGroupItem
-        value="month"
-        aria-label="Select month view"
-        className="rounded-none border-0 text-base"
-      >
+      <ToggleGroupItem value="month" aria-label="Select month view" className="form-toggle-button">
         Month
       </ToggleGroupItem>
       {role === "HUB_COORDINATOR" && (
         <ToggleGroupItem
           value="table"
           aria-label="Select table view"
-          className="rounded-none border-0 text-base"
+          className="form-toggle-button"
         >
           Table
         </ToggleGroupItem>
       )}
-      <ToggleGroupItem
-        value="list"
-        aria-label="Select list view"
-        className="rounded-none border-0 text-base"
-      >
+      <ToggleGroupItem value="list" aria-label="Select list view" className="form-toggle-button">
         List
       </ToggleGroupItem>
     </ToggleGroup>

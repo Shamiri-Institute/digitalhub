@@ -120,7 +120,7 @@ export function RoleSwitcher({ loading, setLoading, user, implementerMembers }: 
       <PopoverContent className="w-full p-0" align="start">
         <Command>
           <span className="px-4 pb-1 pt-2 text-xs uppercase tracking-caps text-muted-foreground">
-            select member to impersonate
+            Switch member (dev)
           </span>
           <CommandSeparator />
           <div className="relative">

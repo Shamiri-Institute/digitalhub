@@ -95,7 +95,7 @@ export function ReferralQueue({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-5 pb-10">
+      <div className="w-full grow space-y-5">
         <PageHeading title="Referrals" />
         <Separator />
         {emergencies.length > 0 && (

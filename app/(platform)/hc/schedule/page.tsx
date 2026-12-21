@@ -41,7 +41,7 @@ export default async function HubCoordinatorSchedulePage({
 
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="container w-full grow bg-white py-10">
+      <div className="container w-full grow bg-white py-7">
         <ScheduleHeader
           stats={[
             {

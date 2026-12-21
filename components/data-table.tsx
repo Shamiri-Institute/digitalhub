@@ -29,9 +29,18 @@ import {
   Inbox,
   Search,
   Settings,
+  X,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, startTransition, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -257,7 +266,9 @@ function DataTableContent<TData, TValue>({
   });
   const [typedPageNumber, setTypedPageNumber] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollFrameRef = useRef<number | null>(null);
   const linkedSearch = urlView?.get("q") ?? "";
+  const [searchValue, setSearchValue] = useState(linkedSearch);
   // Once the user edits the search, the link's `?q=` no longer describes the table; drop it.
   const forgetLinkedSearch = () => {
     const params = new URLSearchParams(window.location.search);
@@ -333,6 +344,46 @@ function DataTableContent<TData, TValue>({
   const globalFilter = String(table.getState().globalFilter ?? "");
   const searchMissed = globalFilter !== "" && table.getCoreRowModel().rows.length > 0;
 
+  // effect: syncs external URL `?q=` updates into the mounted TanStack Table filter
+  useEffect(() => {
+    if (!linkedSearch) return;
+    setSearchValue(linkedSearch);
+    table.setGlobalFilter(linkedSearch);
+    table.firstPage();
+  }, [linkedSearch, table]);
+
+  // effect: cancels any queued requestAnimationFrame scroll measurement on unmount
+  useEffect(() => {
+    return () => {
+      if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current);
+    };
+  }, []);
+
+  const scheduleOverflowMark = (wrapper: HTMLDivElement) => {
+    if (scrollFrameRef.current !== null) return;
+    scrollFrameRef.current = requestAnimationFrame(() => {
+      scrollFrameRef.current = null;
+      markOverflow(wrapper);
+    });
+  };
+
+  const clearSearch = () => {
+    setSearchValue("");
+    forgetLinkedSearch();
+    table.setGlobalFilter("");
+    table.firstPage();
+    searchInputRef.current?.focus();
+  };
+
+  const commitPageNumber = (raw: string | null) => {
+    setTypedPageNumber(null);
+    if (!raw) return;
+    const pageNumber = Number(raw);
+    if (Number.isInteger(pageNumber) && pageNumber >= 1 && pageNumber <= table.getPageCount()) {
+      table.setPageIndex(pageNumber - 1);
+    }
+  };
+
   if (urlView) {
     // The page is clamped to the rows the data and search leave, and the sort to the columns that
     // sort, which only the built table knows, so the URL's view is applied to it here. Nothing is
@@ -405,31 +456,49 @@ function DataTableContent<TData, TValue>({
         </div>
         <div
           className={cn(
-            "flex flex-wrap items-center justify-end gap-3 py-2 lg:flex-wrap-reverse lg:py-0",
+            "flex w-full flex-wrap items-center justify-between gap-2.5 py-2 sm:w-auto sm:justify-end sm:gap-3 lg:flex-wrap-reverse lg:py-0",
             title ? "shrink-0 empty:hidden" : "lg:min-w-2/3",
           )}
         >
           {!disableSearch && (
-            <div className="relative mr-1 lg:mr-0">
+            <div className="relative w-full sm:w-64">
               <Search
-                className="absolute inset-y-0 left-3 my-auto h-4 w-4 text-muted-foreground"
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 left-3 my-auto h-4 w-4 text-muted-foreground"
                 strokeWidth={1.75}
               />
               <Input
                 ref={searchInputRef}
-                defaultValue={linkedSearch}
+                value={searchValue}
                 onChange={(e) => {
                   forgetLinkedSearch();
                   const nextFilter = String(e.target.value);
+                  setSearchValue(nextFilter);
                   startTransition(() => {
                     table.setGlobalFilter(nextFilter);
                     table.firstPage();
                   });
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && searchValue) {
+                    e.preventDefault();
+                    clearSearch();
+                  }
+                }}
                 placeholder="Search..."
                 aria-label={title ? `Search ${title}` : "Search table"}
-                className="w-64 bg-white pl-10"
+                className="w-full bg-white pl-10 pr-9"
               />
+              {searchValue && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Clear search"
+                  className="touch-target absolute inset-y-0 right-2 my-auto grid size-6 place-items-center rounded-md text-shamiri-text-grey transition-colors hover:bg-black/5 hover:text-shamiri-black"
+                >
+                  <X aria-hidden className="size-3.5" />
+                </button>
+              )}
             </div>
           )}
           {renderTableActions}
@@ -468,7 +537,9 @@ function DataTableContent<TData, TValue>({
           title && "mt-0",
         )}
         ref={isSubComponent ? undefined : trackHorizontalOverflow}
-        onScrollCapture={isSubComponent ? undefined : (event) => markOverflow(event.currentTarget)}
+        onScrollCapture={
+          isSubComponent ? undefined : (event) => scheduleOverflowMark(event.currentTarget)
+        }
       >
         {!isSubComponent ? (
           <>
@@ -509,7 +580,7 @@ function DataTableContent<TData, TValue>({
                       id={header.id}
                       aria-sort={columnSorts ? ariaSort(header.column.getIsSorted()) : undefined}
                       className={cn(
-                        "h-10 min-w-20 bg-background-secondary px-4! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:rounded-tl-xl last:rounded-tr-xl",
+                        "h-10 min-w-20 whitespace-nowrap bg-background-secondary px-4! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:rounded-tl-xl last:rounded-tr-xl",
                         actionColumnLabel && "action-cell",
                         header.column.id === "button" && pinnedActions,
                         header.column.columnDef.meta?.numeric && "text-right",
@@ -535,7 +606,7 @@ function DataTableContent<TData, TValue>({
                   <TableRow
                     id={row.id}
                     className={cn(
-                      "text-sm leading-5 text-shamiri-text-dark-grey hover:bg-background-secondary data-[state=Selected]:bg-shamiri-new-light-blue/70",
+                      "group/row text-sm leading-5 text-shamiri-text-dark-grey hover:bg-background-secondary data-[state=Selected]:bg-shamiri-new-light-blue/70",
                       isSubComponent ? "bg-background-secondary/50" : "",
                     )}
                     data-state={row.getIsSelected() && "Selected"}
@@ -553,7 +624,11 @@ function DataTableContent<TData, TValue>({
                           className={cn(
                             "h-12 truncate border-t",
                             cellIsAction ? "relative cursor-pointer p-0!" : "max-w-64 px-4! py-2",
-                            cell.column.id === "button" && cn(pinnedActions, "max-sm:bg-white"),
+                            cell.column.id === "button" &&
+                              cn(
+                                pinnedActions,
+                                "max-sm:bg-white max-sm:group-hover/row:bg-background-secondary max-sm:group-data-[state=Selected]/row:bg-shamiri-new-light-blue/70",
+                              ),
                             cell.column.columnDef.meta?.numeric && "text-right tabular-nums",
                           )}
                         >
@@ -588,16 +663,7 @@ function DataTableContent<TData, TValue>({
                           {/* The query stays in the search box above; a row repeating it would match it. */}
                           Nothing matches your search
                         </p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            if (searchInputRef.current) searchInputRef.current.value = "";
-                            forgetLinkedSearch();
-                            table.setGlobalFilter("");
-                            searchInputRef.current?.focus();
-                          }}
-                        >
+                        <Button variant="outline" size="sm" onClick={clearSearch}>
                           Clear search
                         </Button>
                       </>
@@ -653,10 +719,15 @@ function DataTableContent<TData, TValue>({
             )}
             <div className="flex w-full items-center justify-between gap-2">
               <span className="flex items-center gap-1 text-sm text-shamiri-text-dark-grey">
-                <div>Page</div>
+                <span>Page</span>
                 <strong>
                   {pageIndex + 1} of {pageCount.toLocaleString()}
                 </strong>
+              </span>
+              <span className="sr-only" aria-live="polite">
+                {globalFilter
+                  ? `${rowCount} ${rowCount === 1 ? "result" : "results"} matching search`
+                  : ""}
               </span>
               {pageCount > 1 && (
                 <span className="flex items-center gap-1 pl-4 text-sm text-shamiri-text-dark-grey">
@@ -667,19 +738,16 @@ function DataTableContent<TData, TValue>({
                     min="1"
                     max={pageCount}
                     value={typedPageNumber ?? pageIndex + 1}
-                    onChange={(e) => {
-                      setTypedPageNumber(e.target.value);
-                      const pageNumber = Number(e.target.value);
-                      if (
-                        Number.isInteger(pageNumber) &&
-                        pageNumber >= 1 &&
-                        pageNumber <= pageCount
-                      ) {
-                        table.setPageIndex(pageNumber - 1);
+                    onChange={(e) => setTypedPageNumber(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        commitPageNumber(e.currentTarget.value);
+                      } else if (e.key === "Escape") {
+                        setTypedPageNumber(null);
                       }
                     }}
-                    onBlur={() => setTypedPageNumber(null)}
-                    className="w-16 rounded border p-1"
+                    onBlur={() => commitPageNumber(typedPageNumber)}
+                    className="w-16 rounded-md border bg-white px-2 py-1 text-center tabular-nums"
                   />
                 </span>
               )}

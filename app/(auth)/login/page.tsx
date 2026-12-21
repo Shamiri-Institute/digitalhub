@@ -7,14 +7,14 @@ import { Icons } from "#/components/icons";
 import { getCachedSession } from "#/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Log in to SDH",
-  description: "The Shamiri Digital Hub is a platform for managing the Shamiri Intervention.",
+  title: "Sign in",
+  description: "Sign in to Shamiri Hub to manage sessions, schools, fellows, and student care.",
 };
 
 const highlights = [
-  "Schedule sessions and mark attendance in a few taps",
-  "Follow every student from screening to closed case",
-  "Supervise fellows with reports that write themselves",
+  "Check today's school sessions and mark attendance in seconds",
+  "Track student triage and clinical follow-ups in one place",
+  "Coordinate fellows, groups, and weekly reports across your hub",
 ];
 
 export default async function LoginPage() {
@@ -42,19 +42,17 @@ export default async function LoginPage() {
             ))}
           </ul>
         </div>
-        <p className="text-sm text-white/60">
-          The platform powering the Shamiri Intervention for youth mental health.
-        </p>
+        <p className="text-sm text-white/80">Shamiri Institute · Youth mental health operations</p>
       </section>
 
-      <main className="flex min-h-dvh items-center justify-center bg-white px-6 py-12">
+      <main className="flex min-h-dvh items-center justify-center bg-white px-6 pb-36 pt-12 sm:py-12">
         <div className="w-full max-w-sm space-y-8">
           <div className="space-y-5">
             <Icons.logoMark className="size-11" aria-hidden />
             <div className="space-y-1.5">
               <h1 className="text-2xl font-semibold text-shamiri-black">Welcome to Shamiri Hub</h1>
               <p className="text-sm text-muted-foreground">
-                The platform powering the Shamiri Intervention. Sign in to continue.
+                Sign in with your team account to open your workspace.
               </p>
             </div>
           </div>

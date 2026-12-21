@@ -259,6 +259,7 @@ const renderSessionTypeAndStatus = (
 
 export function TableView({
   state,
+  timeZone,
   selectedDay,
   onSelectedDayChange,
   attendanceRole,
@@ -269,6 +270,7 @@ export function TableView({
   sessions,
 }: {
   state: CalendarState;
+  timeZone: string;
   selectedDay: CalendarDate;
   onSelectedDayChange: (day: CalendarDate) => void;
   attendanceRole: AttendanceRole;
@@ -281,11 +283,12 @@ export function TableView({
   const weekDays = state.getDatesInWeek(0);
   const dayFormatter = useDateFormatter({
     weekday: "long",
+    timeZone,
   });
 
   const { supervisorAttendances, fellowAttendances } = (() => {
-    const start = selectedDay.toDate(state.timeZone);
-    const end = addDays(selectedDay.toDate(state.timeZone), 1);
+    const start = selectedDay.toDate(timeZone);
+    const end = addDays(selectedDay.toDate(timeZone), 1);
     const activeSessions = sessions.filter((session) => {
       return isWithinInterval(session.sessionDate, { start, end });
     });
@@ -373,7 +376,7 @@ export function TableView({
         >
           {weekDays.map((date) => {
             if (date !== null) {
-              const day = dayFormatter.format(date.toDate(state.timeZone));
+              const day = dayFormatter.format(date.toDate(timeZone));
               return (
                 <ToggleGroupItem
                   key={day}

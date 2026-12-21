@@ -2,14 +2,15 @@
 
 import type { ImplementerRole } from "#/db/enums";
 import type { ColumnDef } from "@tanstack/react-table";
-import { format, isAfter } from "date-fns";
+import { isAfter } from "date-fns";
+import Link from "next/link";
 import type { fetchSchoolsTableRows } from "#/components/common/schools/queries";
 import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-number";
 import SchoolTableDropdown from "#/components/common/schools/school-table-dropdown";
 import { Badge } from "#/components/ui/badge";
 import { sortBy } from "#/lib/table-view";
 import { sessionDisplayName } from "#/lib/utils";
-import { DISPLAY_DATE } from "#/lib/date-utils";
+import { formatCalendarDate } from "#/lib/date-utils";
 
 export type SchoolsTableData = Awaited<ReturnType<typeof fetchSchoolsTableRows>>[number];
 
@@ -25,6 +26,21 @@ function nextUpcomingSession(school: SchoolsTableData) {
     .toSorted((a, b) => a.sessionDate.getTime() - b.sessionDate.getTime())[0];
 }
 
+function schoolBaseRoute(role: ImplementerRole) {
+  switch (role) {
+    case "ADMIN":
+      return "/admin/schools";
+    case "HUB_COORDINATOR":
+      return "/hc/schools";
+    case "SUPERVISOR":
+      return "/sc/schools";
+    case "FELLOW":
+      return "/fel/schools";
+    default:
+      return null;
+  }
+}
+
 export const columns = ({
   role,
   state,
@@ -32,11 +48,24 @@ export const columns = ({
   role: ImplementerRole;
   state: SchoolTableState;
 }): ColumnDef<SchoolsTableData>[] => {
+  const baseRoute = schoolBaseRoute(role);
   const defaultColumns: ColumnDef<SchoolsTableData>[] = [
     {
       accessorKey: "schoolName",
       header: "School name",
       id: "School name",
+      cell: ({ row }) => {
+        const name = row.original.schoolName;
+        if (!baseRoute) return <span className="font-medium text-shamiri-black">{name}</span>;
+        return (
+          <Link
+            href={`${baseRoute}/${row.original.visibleId}/sessions`}
+            className="font-medium text-shamiri-black transition-colors hover:text-shamiri-new-blue hover:underline"
+          >
+            {name}
+          </Link>
+        );
+      },
     },
     {
       header: "School ID",
@@ -68,7 +97,7 @@ export const columns = ({
     },
     {
       accessorKey: "numbersExpected",
-      header: "Expected number of students",
+      header: "Expected students",
       meta: { numeric: true },
       id: "Expected number of students",
     },
@@ -95,9 +124,8 @@ export const columns = ({
       accessorFn: (row) => {
         const firstUpcoming = nextUpcomingSession(row);
         if (firstUpcoming) {
-          return `${sessionDisplayName(firstUpcoming.session?.sessionName)} - ${format(
+          return `${sessionDisplayName(firstUpcoming.session?.sessionName)} - ${formatCalendarDate(
             firstUpcoming.sessionDate,
-            "dd MMM yyyy",
           )}`;
         }
         return null;
@@ -137,7 +165,7 @@ export const columns = ({
     {
       header: "Date added",
       id: "Date added",
-      accessorFn: (row) => format(row.createdAt, DISPLAY_DATE),
+      accessorFn: (row) => formatCalendarDate(row.createdAt),
       sortingFn: sortBy((school) => school.createdAt),
     },
     {

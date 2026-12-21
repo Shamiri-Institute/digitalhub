@@ -3,7 +3,7 @@
 import { type ImplementerRole, SessionStatus } from "#/db/enums";
 import type { interventionGroup, school, supervisor } from "#/db/schema";
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
+import { formatCalendarDate } from "#/lib/date-utils";
 import {
   SessionDropDown,
   type SessionDialogOpener,
@@ -33,13 +33,13 @@ export const columns = (state: {
   {
     header: "Date of attendance",
     id: "Date of attendance",
-    accessorFn: (row) => format(row.sessionDate, "dd MMM yyyy"),
+    accessorFn: (row) => formatCalendarDate(row.sessionDate),
     sortingFn: sortBy((session) => session.sessionDate),
   },
   {
     header: "Last updated",
     id: "Last updated",
-    accessorFn: (row) => format(row.updatedAt, "dd MMM yyyy"),
+    accessorFn: (row) => formatCalendarDate(row.updatedAt),
     sortingFn: sortBy((session) => session.updatedAt),
   },
   {

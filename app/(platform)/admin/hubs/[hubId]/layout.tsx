@@ -32,7 +32,7 @@ export default async function HubLayout(props: {
 
   return (
     <div className="flex h-full flex-col bg-white">
-      <div className="container w-full grow space-y-6 py-10">
+      <div className="container w-full grow space-y-6 py-7">
         <HubBreadcrumb hubs={siblingHubs} currentHub={hub} />
         <div className="space-y-2">
           <div className="space-y-2">

@@ -13,7 +13,7 @@ export default function HubStudentLoadingPage() {
   }
 
   return (
-    <div className="container w-full grow space-y-3 py-10">
+    <div className="container w-full grow space-y-3 py-7">
       <div className="grid grid-cols-2 gap-5 py-5 md:grid-cols-4">
         <InfoCardSkeleton />
         <InfoCardSkeleton />

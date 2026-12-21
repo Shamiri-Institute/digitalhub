@@ -28,7 +28,7 @@ export default async function HubsPage() {
 
   return (
     <div className="flex h-full flex-col bg-white">
-      <div className="container w-full grow space-y-6 py-10">
+      <div className="container w-full grow space-y-6 py-7">
         <PageHeading title="Hubs" />
         <div className="space-y-2">
           {activeProject && (

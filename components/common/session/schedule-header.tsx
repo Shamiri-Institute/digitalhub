@@ -12,7 +12,7 @@ export function ScheduleHeader({
   loading?: boolean;
 }) {
   return (
-    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
       <PageHeading title="Schedule" />
       <CountWidget stats={stats} loading={loading} />
     </div>

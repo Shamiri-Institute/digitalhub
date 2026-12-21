@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import CountWidget from "#/app/(platform)/hc/components/count-widget";
 import { currentFellow } from "#/app/auth";
 import { FellowToday, FellowTodaySkeleton } from "#/components/common/session/fellow-today";
-
 import { ScheduleCalendar } from "#/components/common/session/schedule-calendar";
 import PageFooter from "#/components/ui/page-footer";
 import PageHeading from "#/components/ui/page-heading";
@@ -28,16 +27,10 @@ export default async function FellowSchedulePage({
   ]);
 
   return (
-    <div className="flex h-full w-full flex-col">
-      <div className="container w-full grow bg-white py-10">
-        {/* Today first: what a fellow opens the app for. Their totals follow it. */}
-        <div className="flex flex-col gap-4">
+    <div className="flex h-full w-full flex-col bg-white">
+      <div className="container w-full grow space-y-5 py-7">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <PageHeading title="Schedule" />
-          {fellow.profile.hubId && (
-            <Suspense fallback={<FellowTodaySkeleton />}>
-              <FellowToday fellowId={fellow.profile.id} hubId={fellow.profile.hubId} />
-            </Suspense>
-          )}
           <CountWidget
             stats={[
               { title: "Sessions", count: stats?.total_sessions ?? 0 },
@@ -46,7 +39,18 @@ export default async function FellowSchedulePage({
             ]}
           />
         </div>
-        <Separator className="my-5 bg-shamiri-light-grey" />
+        {fellow.profile.hubId && (
+          <Suspense fallback={<FellowTodaySkeleton />}>
+            <FellowToday
+              fellowId={fellow.profile.id}
+              hubId={fellow.profile.hubId}
+              loadedSessions={schedule.sessions}
+              loadedRange={schedule.range}
+              loadedTimeZone={schedule.timeZone}
+            />
+          </Suspense>
+        )}
+        <Separator className="bg-shamiri-light-grey" />
         <ScheduleCalendar
           aria-label="Session schedule"
           sessions={schedule.sessions}

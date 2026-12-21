@@ -27,6 +27,7 @@ import { openCookieSettings } from "#/components/common/cookie-consent";
 import { Icons } from "#/components/icons";
 import {
   type AdminTabs,
+  groupRoleTabs,
   type NavLinkItem,
   type RoleTab,
   phoneTabOrder,
@@ -36,6 +37,7 @@ import {
   tabHref,
 } from "#/components/shell/nav-config";
 import { NavigationProgress } from "#/components/shell/navigation-progress";
+import type { WorkspaceHit } from "#/lib/actions/workspace-search";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
 import {
@@ -100,13 +102,18 @@ const RoleSwitcher = dynamic(
 const loadCommandMenu = () =>
   import("#/components/shell/command-menu").then((mod) => mod.CommandMenu);
 const CommandMenu = dynamic(loadCommandMenu, { ssr: false });
-
-// The one support channel the app has: the tech team's inbox, as on the error pages.
-const SUPPORT_MAILTO = "mailto:tech-support@shamiri.institute?subject=Help%20with%20Shamiri%20Hub";
+const QuickRecordDrawer = dynamic(
+  () => import("#/components/shell/quick-record-drawer").then((mod) => mod.QuickRecordDrawer),
+  { ssr: false },
+);
+const HelpDialog = dynamic(
+  () => import("#/components/shell/help-dialog").then((mod) => mod.HelpDialog),
+  { ssr: false },
+);
 
 const desktopQuery = "(min-width: 48rem)";
-// Below this the sidebar opens as a rail unless the user has chosen; app/globals.css `rail` matches.
-const railQuery = "(width < 80rem)";
+// Below 68rem (1088px) the sidebar opens as a rail unless the user chose; app/globals.css `rail` matches.
+const railQuery = "(width < 68rem)";
 
 function useMediaQuery(query: string, serverValue: boolean) {
   return useSyncExternalStore(
@@ -202,6 +209,8 @@ export function LayoutClient({
   const [firstSegment = "", secondSegment] = pathname.slice(1).split("/");
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [quickRecord, setQuickRecord] = useState<WorkspaceHit | null>(null);
   const [loading, setLoading] = useState(false);
   // "auto" until the user picks: a rail below 80rem, the full sidebar above. CSS draws it from
   // data-sidebar, so the server's HTML is right at any width; the JS below only follows.
@@ -239,6 +248,7 @@ export function LayoutClient({
   const mainRoute = inRoleArea ? firstSegment : homeHref.slice(1);
   const subRoute = inRoleArea ? secondSegment : undefined;
   const tabs = roleTabs(mainRoute, adminTabs);
+  const tabGroups = groupRoleTabs(tabs);
   const reports = reportingLinks(mainRoute);
   const reportingActive = pendingHref
     ? reports.some((report) => report.href === pendingHref)
@@ -255,9 +265,25 @@ export function LayoutClient({
   const avatarUrl = user?.image ?? null;
   const hasSwitchers = adminProjects !== null || personnel !== null || isAdminUser;
   const roleLabel = role ? roleLabels[role] : null;
-  // The roles whose schools and people ⌘K finds (lib/actions/workspace-search.ts).
+  // Every platform role searches its own scoped records via ⌘K (lib/actions/workspace-search.ts).
   const searchesRecords =
-    role === "HUB_COORDINATOR" || role === "SUPERVISOR" || role === "FELLOW" || role === "ADMIN";
+    role === "HUB_COORDINATOR" ||
+    role === "SUPERVISOR" ||
+    role === "FELLOW" ||
+    role === "CLINICAL_LEAD" ||
+    role === "CLINICAL_TEAM" ||
+    role === "TEACHER" ||
+    role === "ADMIN";
+  const commandPlaceholder =
+    role === "FELLOW"
+      ? "Search schools and pages…"
+      : role === "CLINICAL_LEAD" || role === "CLINICAL_TEAM"
+        ? "Search students and pages…"
+        : role === "TEACHER"
+          ? "Search referrals and pages…"
+          : role === "ADMIN"
+            ? "Search hubs, schools and pages…"
+            : "Search schools, people and pages…";
   const shortcut = useShortcutLabel();
 
   const openCommandMenu = () => {
@@ -353,7 +379,7 @@ export function LayoutClient({
         <Cookie className="size-4 text-shamiri-text-grey" />
         Cookie settings
       </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2.5" onClick={() => window.location.assign(SUPPORT_MAILTO)}>
+      <DropdownMenuItem className="gap-2.5" onClick={() => setIsHelpOpen(true)}>
         <LifeBuoy className="size-4 text-shamiri-text-grey" />
         Get help
       </DropdownMenuItem>
@@ -463,52 +489,64 @@ export function LayoutClient({
           </button>
         </CollapsedTooltip>
 
-        <nav aria-label="Main" className="flex flex-col gap-0.5">
-          <p className="px-2.5 pt-2 pb-1.5 text-[0.6875rem] font-medium tracking-caps text-shamiri-text-grey uppercase rail:sr-only">
-            {roleLabel ?? "Menu"}
-          </p>
-          {tabs.map((tab) => {
-            const href = tabHref(mainRoute, tab);
-            const active = isActive(tab);
-            return (
-              <CollapsedTooltip key={tab.segment} collapsed={collapsed} label={tab.label}>
-                <Link
-                  href={href}
-                  onClick={() => choose(href)}
-                  aria-current={active ? "page" : undefined}
-                  className="sidebar-item"
-                >
-                  <LinkIcon icon={tab.icon} className="sidebar-icon" />
-                  <span className="truncate rail:sr-only">{tab.label}</span>
-                </Link>
-              </CollapsedTooltip>
-            );
-          })}
-          {reports.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                data-active={reportingActive}
-                className="sidebar-item cursor-pointer data-popup-open:bg-black/[0.045]"
-              >
-                <ChartColumn aria-hidden className="sidebar-icon size-[1.125rem] shrink-0" />
-                <span className="flex-1 truncate text-left rail:sr-only">Reporting</span>
-                <ChevronRight aria-hidden className="size-4 text-shamiri-text-grey rail:hidden" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60">
-                {reports.map((report) => (
-                  <DropdownMenuItem
-                    key={report.href}
-                    className="gap-2.5"
-                    onClick={() => choose(report.href)}
-                    render={<Link href={report.href} />}
-                  >
-                    <report.icon className="size-4 text-shamiri-text-grey" />
-                    {report.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+        <nav aria-label="Main" className="flex flex-col gap-3">
+          {tabGroups.map((group, groupIndex) => (
+            <div key={group.label} className="flex flex-col gap-0.5">
+              {groupIndex > 0 && (
+                <div aria-hidden className="mx-1.5 mb-1.5 hidden h-px bg-black/[0.06] rail:block" />
+              )}
+              <p className="px-2.5 pt-1 pb-1 text-[0.6875rem] font-medium tracking-caps text-shamiri-text-grey uppercase rail:sr-only">
+                {group.label}
+              </p>
+              {group.tabs.map((tab) => {
+                const href = tabHref(mainRoute, tab);
+                const active = isActive(tab);
+                return (
+                  <CollapsedTooltip key={tab.segment} collapsed={collapsed} label={tab.label}>
+                    <Link
+                      href={href}
+                      onClick={() => choose(href)}
+                      aria-current={active ? "page" : undefined}
+                      className="sidebar-item"
+                    >
+                      <LinkIcon icon={tab.icon} className="sidebar-icon" />
+                      <span className="truncate rail:sr-only">{tab.label}</span>
+                    </Link>
+                  </CollapsedTooltip>
+                );
+              })}
+              {groupIndex === tabGroups.length - 1 && reports.length > 0 && (
+                <DropdownMenu>
+                  <CollapsedTooltip collapsed={collapsed} label="Reporting">
+                    <DropdownMenuTrigger
+                      data-active={reportingActive}
+                      className="sidebar-item cursor-pointer data-popup-open:bg-black/[0.045]"
+                    >
+                      <ChartColumn aria-hidden className="sidebar-icon size-[1.125rem] shrink-0" />
+                      <span className="flex-1 truncate text-left rail:sr-only">Reporting</span>
+                      <ChevronRight
+                        aria-hidden
+                        className="size-4 text-shamiri-text-grey rail:hidden"
+                      />
+                    </DropdownMenuTrigger>
+                  </CollapsedTooltip>
+                  <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60">
+                    {reports.map((report) => (
+                      <DropdownMenuItem
+                        key={report.href}
+                        className="gap-2.5"
+                        onClick={() => choose(report.href)}
+                        render={<Link href={report.href} />}
+                      >
+                        <report.icon className="size-4 text-shamiri-text-grey" />
+                        {report.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          ))}
         </nav>
 
         <div className="mt-auto flex flex-col gap-2">
@@ -578,22 +616,22 @@ export function LayoutClient({
               )}
             </span>
           </Link>
-          <div className="ml-auto flex items-center gap-0.5">
+          <div className="ml-auto flex items-center gap-1">
             <button
               type="button"
               onClick={openCommandMenu}
               aria-label={
                 searchesRecords ? "Search records and pages" : "Search pages and commands"
               }
-              className="grid size-10 place-items-center rounded-full text-shamiri-text-dark-grey transition-colors active:bg-black/5"
+              className="relative touch-target grid size-10 place-items-center rounded-full text-shamiri-text-dark-grey transition-colors active:bg-black/5"
             >
               <Search className="size-5" />
             </button>
-            {!isDesktop && bell("size-10")}
+            {!isDesktop && bell("relative touch-target size-10")}
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account menu"
-                className="grid size-10 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+                className="relative touch-target grid size-10 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
               >
                 {avatar()}
               </DropdownMenuTrigger>
@@ -614,12 +652,11 @@ export function LayoutClient({
 
         {/* overflow-clip (not -hidden): hidden makes <main> a scroll container, which breaks
             position:sticky for every descendant; clip clips without capturing sticky.
-            *:min-w-0 lets a page shrink to the column, so a wide table scrolls inside itself.
-            The bottom padding lets the last row and the footer scroll clear of the phone tab bar
-            and the floating Sentry button. */}
+            flex-col + *:min-w-0 lets every page fill the viewport height so PageFooter stays
+            anchored at the bottom while wide tables scroll inside themselves. */}
         <main
           id="main-content"
-          className="flex min-h-0 grow items-stretch overflow-clip bg-background-secondary *:min-w-0 pb-[calc(9rem+1px+env(safe-area-inset-bottom))] md:rounded-xl md:pb-20 md:shadow-panel"
+          className="flex min-h-0 grow flex-col overflow-clip bg-white *:min-w-0 *:grow pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:rounded-xl md:pb-0 md:shadow-panel"
         >
           {children}
         </main>
@@ -713,9 +750,23 @@ export function LayoutClient({
           pages={commandPages}
           reports={reports}
           onOpenProfile={() => setIsProfileOpen(true)}
+          onOpenHelp={() => setIsHelpOpen(true)}
+          onSelectRecord={(record) => setQuickRecord(record)}
           currentHref={tabs.filter(isActive).map((tab) => tabHref(mainRoute, tab))[0] ?? null}
           searchesRecords={searchesRecords}
+          searchPlaceholder={commandPlaceholder}
         />
+      )}
+      {quickRecord && (
+        <QuickRecordDrawer
+          record={quickRecord}
+          onOpenChange={(open) => {
+            if (!open) setQuickRecord(null);
+          }}
+        />
+      )}
+      {isHelpOpen && (
+        <HelpDialog open={isHelpOpen} onOpenChange={setIsHelpOpen} shortcut={shortcut} />
       )}
       {isProfileOpen && (
         <ProfileDialog isOpen={isProfileOpen} onOpenChange={setIsProfileOpen} profile={profile} />

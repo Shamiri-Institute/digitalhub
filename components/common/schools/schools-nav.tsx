@@ -1,7 +1,9 @@
 "use client";
-import { usePathname, useRouter } from "next/navigation";
-import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ImplementerRole } from "#/db/enums";
+import { cn } from "#/lib/utils";
 
 type TabType = {
   name: string;
@@ -10,17 +12,13 @@ type TabType = {
 
 export default function SchoolsNav({ role }: { role: ImplementerRole | undefined }) {
   const pathname = usePathname();
-  const router = useRouter();
   const visibleId = pathname.split("/")[3];
 
   const options: TabType[] =
     role === "ADMIN"
       ? [
           { name: "Sessions", href: `/admin/schools/${visibleId}/sessions` },
-          {
-            name: "Supervisors",
-            href: `/admin/schools/${visibleId}/supervisors`,
-          },
+          { name: "Supervisors", href: `/admin/schools/${visibleId}/supervisors` },
           { name: "Fellows", href: `/admin/schools/${visibleId}/fellows` },
           { name: "Students", href: `/admin/schools/${visibleId}/students` },
           { name: "Groups", href: `/admin/schools/${visibleId}/groups` },
@@ -28,10 +26,7 @@ export default function SchoolsNav({ role }: { role: ImplementerRole | undefined
       : role === "HUB_COORDINATOR"
         ? [
             { name: "Sessions", href: `/hc/schools/${visibleId}/sessions` },
-            {
-              name: "Supervisors",
-              href: `/hc/schools/${visibleId}/supervisors`,
-            },
+            { name: "Supervisors", href: `/hc/schools/${visibleId}/supervisors` },
             { name: "Fellows", href: `/hc/schools/${visibleId}/fellows` },
             { name: "Students", href: `/hc/schools/${visibleId}/students` },
             { name: "Groups", href: `/hc/schools/${visibleId}/groups` },
@@ -45,41 +40,34 @@ export default function SchoolsNav({ role }: { role: ImplementerRole | undefined
             ]
           : role === "FELLOW"
             ? [
-                {
-                  name: "Sessions",
-                  href: `/fel/schools/${visibleId}/sessions`,
-                },
+                { name: "Sessions", href: `/fel/schools/${visibleId}/sessions` },
                 { name: "Group", href: `/fel/schools/${visibleId}/group` },
-                {
-                  name: "Students",
-                  href: `/fel/schools/${visibleId}/students`,
-                },
+                { name: "Students", href: `/fel/schools/${visibleId}/students` },
               ]
             : [];
 
   return (
-    <div className="flex">
-      <ToggleGroup
-        className="form-toggle"
-        defaultValue={options.find((tab) => tab.href === pathname)?.name}
-        onValueChange={(value) => {
-          const tab = options.find((tab) => tab.name === value);
-          if (tab) router.push(tab.href);
-        }}
-      >
+    <nav aria-label="School sections" className="flex overflow-x-auto no-scrollbar">
+      <div className="inline-flex items-center gap-0.5 rounded-[0.625rem] bg-shell p-0.5 ring-1 ring-black/[0.04] ring-inset">
         {options.map((option) => {
+          const active = pathname === option.href;
           return (
-            <ToggleGroupItem
-              key={option.name}
-              value={option.name}
-              aria-label={`Select ${option.name}`}
-              className="form-toggle-button"
+            <Link
+              key={option.href}
+              href={option.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative touch-target flex h-8 items-center rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue",
+                active
+                  ? "bg-white text-shamiri-black shadow-panel"
+                  : "text-shamiri-text-dark-grey hover:bg-black/[0.04] hover:text-shamiri-black",
+              )}
             >
-              <span className="text-nowrap">{option.name}</span>
-            </ToggleGroupItem>
+              {option.name}
+            </Link>
           );
         })}
-      </ToggleGroup>
-    </div>
+      </div>
+    </nav>
   );
 }

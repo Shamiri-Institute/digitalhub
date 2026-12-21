@@ -12,9 +12,11 @@ import { syncScrollLeft } from "./sync-scroll";
 
 export function MonthView({
   state,
+  timeZone,
   ...props
 }: {
   state: CalendarState;
+  timeZone: string;
   weekdayStyle: CalendarGridProps["weekdayStyle"];
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
@@ -69,13 +71,14 @@ export function MonthView({
                       <MonthCalendarCell
                         key={date.toString()}
                         state={state}
+                        timeZone={timeZone}
                         date={date}
                         weekend={isWeekend(date, "en-US")}
                         role={props.role}
                         openDialog={props.openDialog}
                         fellowId={props.fellowId}
                         supervisorId={props.supervisorId}
-                        sessions={sessionsAt(props.sessions, date)}
+                        sessions={sessionsAt(props.sessions, date, undefined, timeZone)}
                       />
                     ) : (
                       // oxlint-disable-next-line react/no-array-index-key -- empty calendar cell
@@ -94,6 +97,7 @@ export function MonthView({
 
 export function MonthCalendarCell({
   state,
+  timeZone,
   date,
   weekend,
   role,
@@ -103,6 +107,7 @@ export function MonthCalendarCell({
   sessions,
 }: {
   state: CalendarState;
+  timeZone: string;
   date: CalendarDate;
   weekend: boolean;
   role: ImplementerRole;
@@ -178,6 +183,7 @@ export function MonthCalendarCell({
             openDialog={openDialog}
             fellowId={fellowId}
             supervisorId={supervisorId}
+            timeZone={timeZone}
           />
         </div>
       </div>

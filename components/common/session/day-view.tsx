@@ -13,6 +13,7 @@ import { sessionsAt } from "#/lib/schedule-view";
 
 export function DayView({
   state,
+  timeZone,
   role,
   openDialog,
   supervisorId,
@@ -20,13 +21,14 @@ export function DayView({
   sessions: allSessions,
 }: {
   state: CalendarState;
+  timeZone: string;
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
   supervisorId?: string;
   fellowId?: string;
   sessions: Session[];
 }) {
-  const dayFormatter = useDateFormatter({ weekday: "long" });
+  const dayFormatter = useDateFormatter({ weekday: "long", timeZone });
 
   const currentDate = state.visibleRange.start;
 
@@ -39,9 +41,9 @@ export function DayView({
     return `${hourIn12HourFormat}:00 ${period}`;
   }
 
-  const headerLabel = `${currentDate.day} - ${dayFormatter.format(currentDate.toDate(state.timeZone))}`;
+  const headerLabel = `${currentDate.day} - ${dayFormatter.format(currentDate.toDate(timeZone))}`;
 
-  const sessions = sessionsAt(allSessions, currentDate);
+  const sessions = sessionsAt(allSessions, currentDate, undefined, timeZone);
   const hasSessions = sessions.length > 0;
 
   return (
@@ -52,7 +54,7 @@ export function DayView({
             <th className="time-cell hidden lg:block" />
             <th
               className={cn("relative flex shrink-0 items-center justify-between gap-2", {
-                "text-blue-base": isToday(currentDate, state.timeZone),
+                "text-blue-base": isToday(currentDate, timeZone),
               })}
             >
               {headerLabel}&#8203;
@@ -86,11 +88,12 @@ export function DayView({
                 rowIdx={rowIdx}
                 date={currentDate}
                 state={state}
+                timeZone={timeZone}
                 role={role}
                 openDialog={openDialog}
                 fellowId={fellowId}
                 supervisorId={supervisorId}
-                sessions={sessionsAt(sessions, currentDate, hour)}
+                sessions={sessionsAt(sessions, currentDate, hour, timeZone)}
               />
             </tr>
           ))}
@@ -104,6 +107,7 @@ function DayCalendarCell({
   rowIdx,
   date,
   state,
+  timeZone,
   role,
   openDialog,
   fellowId,
@@ -113,6 +117,7 @@ function DayCalendarCell({
   rowIdx: number;
   date: CalendarDate;
   state: CalendarState;
+  timeZone: string;
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
   fellowId?: string;
@@ -154,6 +159,7 @@ function DayCalendarCell({
             openDialog={openDialog}
             fellowId={fellowId}
             supervisorId={supervisorId}
+            timeZone={timeZone}
           />
         </div>
       </div>

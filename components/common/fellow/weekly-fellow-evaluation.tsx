@@ -172,7 +172,7 @@ function WeeklyFellowEvaluationForm({
               <FormItem required className="space-y-2">
                 <FormLabel>Select week</FormLabel>{" "}
                 <Select
-                  key={new Date().toISOString()}
+                  key={field.value ? format(field.value, "yyyy-MM-dd") : "empty"}
                   defaultValue={field.value ? format(field.value, "yyyy-MM-dd") : " "}
                   onValueChange={(value) => {
                     field.onChange(new Date(value));

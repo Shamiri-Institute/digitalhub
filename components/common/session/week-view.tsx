@@ -12,6 +12,7 @@ import { syncScrollLeft } from "./sync-scroll";
 
 export function WeekView({
   state,
+  timeZone,
   role,
   openDialog,
   supervisorId,
@@ -19,6 +20,7 @@ export function WeekView({
   sessions,
 }: {
   state: CalendarState;
+  timeZone: string;
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
   supervisorId?: string;
@@ -31,6 +33,7 @@ export function WeekView({
 
   const dayFormatter = useDateFormatter({
     weekday: "long",
+    timeZone,
   });
 
   // 6 AM - 6 PM session scheduling window
@@ -61,9 +64,9 @@ export function WeekView({
                       key={date.toString()}
                       colIdx={i}
                       date={date}
-                      state={state}
+                      timeZone={timeZone}
                       dayFormatter={dayFormatter}
-                      sessions={sessionsAt(sessions, date)}
+                      sessions={sessionsAt(sessions, date, undefined, timeZone)}
                     />
                   ) : (
                     // oxlint-disable-next-line react/no-array-index-key -- fixed 7-column calendar grid; column index is the stable position
@@ -100,11 +103,12 @@ export function WeekView({
                         colIdx={colIdx}
                         date={date}
                         state={state}
+                        timeZone={timeZone}
                         role={role}
                         openDialog={openDialog}
                         fellowId={fellowId}
                         supervisorId={supervisorId}
-                        sessions={sessionsAt(sessions, date, hour)}
+                        sessions={sessionsAt(sessions, date, hour, timeZone)}
                       />
                     ) : (
                       // oxlint-disable-next-line react/no-array-index-key -- fixed 7-column calendar grid; column index is the stable position
@@ -123,13 +127,13 @@ export function WeekView({
 
 function WeekCalendarHeaderCell({
   date,
-  state,
+  timeZone,
   dayFormatter,
   colIdx,
   sessions,
 }: {
   date: CalendarDate;
-  state: CalendarState;
+  timeZone: string;
   dayFormatter: Intl.DateTimeFormat;
   colIdx: number;
   sessions: Session[];
@@ -138,11 +142,11 @@ function WeekCalendarHeaderCell({
   return date ? (
     <th
       className={cn("relative px-4 py-3 text-left", {
-        "text-blue-base": isToday(date, state.timeZone),
+        "text-blue-base": isToday(date, timeZone),
         "bg-background-secondary": colIdx === 0 || colIdx === 6,
       })}
     >
-      {date.day} - {dayFormatter.format(date.toDate(state.timeZone))}
+      {date.day} - {dayFormatter.format(date.toDate(timeZone))}
       {hasSessions && (
         <Tooltip>
           <TooltipTrigger render={<span className="h-1.5 w-1.5 rounded-full bg-blue-base" />} />
@@ -159,6 +163,7 @@ function WeekCalendarCell({
   colIdx,
   date,
   state,
+  timeZone,
   role,
   openDialog,
   fellowId,
@@ -168,6 +173,7 @@ function WeekCalendarCell({
   colIdx: number;
   date: CalendarDate;
   state: CalendarState;
+  timeZone: string;
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
   fellowId?: string;
@@ -205,6 +211,7 @@ function WeekCalendarCell({
             openDialog={openDialog}
             fellowId={fellowId}
             supervisorId={supervisorId}
+            timeZone={timeZone}
           />
         </div>
       </div>

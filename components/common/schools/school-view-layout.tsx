@@ -5,7 +5,6 @@ import SchoolLeftPanel from "#/components/common/schools/school-left-panel";
 import SchoolsBreadcrumb from "#/components/common/schools/schools-breadcrumb";
 import SchoolsNav from "#/components/common/schools/schools-nav";
 import PageFooter from "#/components/ui/page-footer";
-import { Separator } from "#/components/ui/separator";
 import { db } from "#/db/client";
 import { interventionGroup, interventionSession, student } from "#/db/schema";
 import { countOf } from "#/db/sql";
@@ -96,19 +95,16 @@ export default async function SchoolViewLayout({
     notFound();
   }
   return (
-    <div className="flex h-full bg-white">
-      <aside className="hidden lg:flex lg:w-1/4">
-        <SchoolLeftPanel open={true} school={school} />
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="container w-full min-w-0 grow space-y-5 pb-6 pl-6 pr-8 pt-5">
+    <div className="flex h-full w-full flex-col bg-white">
+      <div className="border-b bg-background-secondary/75">
+        <div className="container w-full min-w-0 space-y-4 py-4 md:py-5">
           <SchoolsBreadcrumb schools={breadcrumbSchools} role={role} />
+          <SchoolLeftPanel school={school} />
           <SchoolsNav role={role} />
-          <Separator />
-          {children}
         </div>
-        <PageFooter />
       </div>
+      <div className="container w-full min-w-0 grow py-6">{children}</div>
+      <PageFooter />
     </div>
   );
 }

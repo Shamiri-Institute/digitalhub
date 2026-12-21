@@ -25,7 +25,7 @@ export default async function SupervisorsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
+      <div className="container w-full grow space-y-3 py-7">
         <PageHeading title="Supervisors" />
         <Separator />
         <div className="flex items-center justify-between">

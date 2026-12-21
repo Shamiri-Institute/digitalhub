@@ -27,7 +27,7 @@ export default async function StudentsPage() {
 
   if (!hubCoordinator) {
     return (
-      <div className="container w-full grow py-10">
+      <div className="container w-full grow py-7">
         <p>Hub coordinator not found</p>
       </div>
     );
@@ -99,7 +99,7 @@ export default async function StudentsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
+      <div className="container w-full grow space-y-3 py-7">
         <PageHeading title="Students" />
 
         <Separator />

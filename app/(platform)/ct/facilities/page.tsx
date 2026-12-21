@@ -11,7 +11,7 @@ export default async function FacilitiesPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3">
+      <div className="w-full grow space-y-3">
         <PageHeading title="Facilities" />
         <Separator />
         <FacilitiesTable

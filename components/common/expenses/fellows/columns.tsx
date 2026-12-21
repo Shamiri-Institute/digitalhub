@@ -1,7 +1,6 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
 import Image from "next/image";
 import type { HubFellowsAttendancesType } from "#/app/(platform)/hc/reporting/expenses/fellows/actions";
 import type { SupervisorFellowsAttendancesType } from "#/app/(platform)/sc/reporting/expenses/fellows/actions";
@@ -10,7 +9,7 @@ import { Badge } from "#/components/ui/badge";
 import { Checkbox } from "#/components/ui/checkbox";
 import ArrowDownIcon from "#/public/icons/arrow-drop-down.svg";
 import ArrowUpIcon from "#/public/icons/arrow-up-icon.svg";
-import { DISPLAY_DATE } from "#/lib/date-utils";
+import { formatCalendarDate } from "#/lib/date-utils";
 
 export const columns: ColumnDef<HubFellowsAttendancesType | SupervisorFellowsAttendancesType>[] = [
   {
@@ -125,7 +124,7 @@ export const subColumns: ColumnDef<
     header: "Date of attendance",
     cell: ({ row }) => {
       return row.original.dateOfAttendance
-        ? format(row.original.dateOfAttendance, DISPLAY_DATE)
+        ? formatCalendarDate(new Date(row.original.dateOfAttendance))
         : null;
     },
   },
@@ -133,7 +132,7 @@ export const subColumns: ColumnDef<
     accessorKey: "dateMarked",
     header: "Date marked",
     cell: ({ row }) => {
-      return format(row.original.dateMarked, DISPLAY_DATE);
+      return formatCalendarDate(new Date(row.original.dateMarked));
     },
   },
   {

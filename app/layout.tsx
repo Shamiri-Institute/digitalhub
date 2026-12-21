@@ -3,7 +3,6 @@ import { Figtree, Inter } from "next/font/google";
 import { CookieConsent } from "#/components/common/cookie-consent";
 import { Providers } from "#/components/providers";
 import { cn } from "#/lib/utils";
-import "#/lib/zod-messages";
 import "./globals.css";
 
 const inter = Inter({
