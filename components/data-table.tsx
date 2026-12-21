@@ -573,7 +573,7 @@ function DataTableContent<TData, TValue>({
                       id={header.id}
                       aria-sort={columnSorts ? ariaSort(header.column.getIsSorted()) : undefined}
                       className={cn(
-                        "h-10 min-w-20 whitespace-nowrap bg-background-secondary px-3! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:pl-4!",
+                        "h-10 min-w-20 whitespace-nowrap bg-background-secondary px-2.5! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:pl-4!",
                         actionColumnLabel && "action-cell",
                         header.column.id === "button" && pinnedActions,
                         header.column.columnDef.meta?.numeric && "text-right",
@@ -618,7 +618,7 @@ function DataTableContent<TData, TValue>({
                             "h-12 truncate border-t",
                             cellIsAction
                               ? "relative cursor-pointer p-0!"
-                              : "max-w-64 px-3! py-2 first:pl-4!",
+                              : "max-w-64 px-2.5! py-2 first:pl-4!",
                             cell.column.id === "button" &&
                               cn(
                                 pinnedActions,

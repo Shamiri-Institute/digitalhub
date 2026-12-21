@@ -286,7 +286,7 @@
 }
 
 @utility action-cell {
-  @apply w-[50px]! min-w-[50px]! max-w-[60px]!;
+  @apply w-11! min-w-11! max-w-12!;
 }
 
 /* A segmented control: the chosen segment is a raised white chip inside a sunken track. */
