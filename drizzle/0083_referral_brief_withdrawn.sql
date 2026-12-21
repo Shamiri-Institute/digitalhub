@@ -1,0 +1,1 @@
+ALTER TYPE "public"."referral_closure_outcome" ADD VALUE 'BRIEF_WITHDRAWN';

@@ -68,18 +68,41 @@ export function supportReason(payload: unknown) {
 
 const withDetail = (text: string, detail: string | null) => (detail ? `${text}: ${detail}` : text);
 
+/** Details in reading order, each labelled, skipping the empty ones. */
+const details = (...parts: (string | null)[]) =>
+  parts
+    .filter((part): part is string => Boolean(part))
+    .map((part) => part.replace(/\.+$/, ""))
+    .join(". ") || null;
+const labelled = (label: string, value: string | null) => value && `${label}: ${value}`;
+
 /** One line for the timeline. Dates in the payload are formatted by `formatDate`. */
 export function describeEvent(
   e: Pick<TimelineEvent, "type" | "toStatus" | "payload">,
   formatDate: (iso: string) => string,
 ): string {
   const p = e.payload;
-  const facility = payloadText(p, "facilityName");
+  // The facility and how it was arranged: the record of an episode, kept once a referral reopens.
+  const facility = details(
+    payloadText(p, "facilityName"),
+    labelled("How", payloadText(p, "how")),
+    labelled("Contact", payloadText(p, "contactPerson")),
+  );
   const at = payloadText(p, "at");
   // An emergency reported on an open referral records the urgency it had before.
   const escalated = payloadText(p, "escalatedFrom") !== null;
   const describe: Partial<Record<TeacherReferralEventType, () => string>> = {
-    CREATED: () => (e.toStatus === "SUBMITTED" ? "Sent to the clinical team" : "Referral recorded"),
+    CREATED: () =>
+      e.toStatus === "SUBMITTED"
+        ? "Sent to the clinical team"
+        : e.toStatus === "BRIEF_SENT"
+          ? "Brief sent to the school"
+          : "Referral recorded",
+    BRIEF_OPENED: () => "The teacher opened the brief",
+    CONFIRMED: () =>
+      e.toStatus === "SUBMITTED"
+        ? "Brief confirmed and sent to the clinical team"
+        : "Brief confirmed, waiting for the parent's consent",
     SUBMITTED: () =>
       escalated ? "Emergency reported and sent to the clinical team" : "Sent to the clinical team",
     CONSENT_RECORDED: () => "Consent recorded and sent to the clinical team",
@@ -89,10 +112,7 @@ export function describeEvent(
     TEACHER_REPLIED: () => withDetail("The school replied", payloadText(p, "reply")),
     FACILITY_ASSIGNED: () => withDetail("Facility assigned", facility),
     FACILITY_CHANGED: () =>
-      withDetail(
-        "Facility changed",
-        [facility, payloadText(p, "reason")].filter(Boolean).join(". "),
-      ),
+      withDetail("Facility changed", details(facility, labelled("Why", payloadText(p, "reason")))),
     APPOINTMENT_SET: () =>
       withDetail(
         payloadText(p, "kind") === "REBOOKED"
@@ -100,19 +120,31 @@ export function describeEvent(
           : payloadText(p, "kind") === "CHANGED"
             ? "Appointment changed"
             : "Appointment set",
-        at && formatDate(at),
+        details(
+          at && formatDate(at),
+          labelled("With", payloadText(p, "with")),
+          labelled("Bring", payloadText(p, "bring")),
+        ),
       ),
     REBOOK_REQUESTED: () =>
       withDetail("The school asked for a rebooking", payloadText(p, "reason")),
     CONCERN_RAISED: () =>
       withDetail(
-        escalated ? "The school reported an emergency" : "The school raised a concern",
+        !escalated
+          ? "The school raised a concern"
+          : e.toStatus === "SUBMITTED"
+            ? "The school reported an emergency and the referral went back to the clinical team"
+            : "The school reported an emergency",
         payloadText(p, "concern"),
       ),
     STAGE_UPDATED: () =>
       withDetail(
         e.toStatus ? TEACHER_REFERRAL_STATUS_LABELS[e.toStatus] : "Stage updated",
-        payloadText(p, "referredOnwardTo"),
+        details(
+          payloadText(p, "referredOnwardTo"),
+          labelled("Next step", payloadText(p, "nextStep")),
+          labelled("School support", payloadText(p, "schoolSupport")),
+        ),
       ),
     NOTE_ADDED: () => payloadText(p, "text") ?? "Note added",
     SUPPORT_REQUESTED: () => {

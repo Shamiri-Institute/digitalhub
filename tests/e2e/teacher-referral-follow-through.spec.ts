@@ -382,6 +382,25 @@ test("a student who went alone is followed by the teacher, then closed as seen",
   });
 });
 
+test("a referral the student took on their own shows no clinical team progress once closed", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const setup = await teacherWithSchool(undo);
+  const referral = await seedReferral(setup, setup.students.amina.id, {
+    status: "CLOSED",
+    submittedAt: null,
+    closedAt: new Date(),
+    closureOutcome: "CONTINUING_CARE_PRIVATELY",
+  });
+
+  await signInWithEmail(context, setup.email);
+  await openReferral(page, referral.id);
+  await expect(page.getByText("No deadline: it was not sent to the clinical team")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Progress" })).toHaveCount(0);
+});
+
 test("the teacher asks Shamiri for support, and the clinical team sees it flagged", async ({
   page,
   context,

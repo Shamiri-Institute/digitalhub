@@ -26,7 +26,7 @@ import {
   type TeacherReferralStatus,
 } from "#/db/enums";
 import { formatCalendarDate, formatDateTimeIn } from "#/lib/date-utils";
-import { escalation } from "#/lib/teacher-referrals/follow-through";
+import { escalation, everSeen } from "#/lib/teacher-referrals/follow-through";
 import { URGENCY_GUIDE } from "#/lib/teacher-referrals/form";
 import { hubFacilities } from "#/lib/teacher-referrals/hub-facilities";
 import { emergencyUnanswered, isOverdue, notYetSeen } from "#/lib/teacher-referrals/queue";
@@ -38,6 +38,7 @@ import {
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
 import { EmergencyNumbersCard } from "../../components/hub-facilities-card";
 import { fetchTeacherReferral, type TeacherReferral } from "../queries";
+import { RecordBriefOpened } from "./components/record-brief-opened";
 import { TeacherReferralActions } from "./components/referral-actions";
 import { ProgressStepper } from "./progress-stepper";
 
@@ -79,7 +80,9 @@ function Deadline({
   }
   const due = formatAt(r.dueAt);
   if (!notYetSeen(r)) {
-    if (!r.firstSeenAt) return <>Closed before a visit</>;
+    if (!r.firstSeenAt) {
+      return r.reopenedAfterCare ? <>Closed without a new visit</> : <>Closed before a visit</>;
+    }
     return <>{r.firstSeenAt <= r.dueAt ? "Seen on time" : "Seen after the deadline"}</>;
   }
   if (r.status === "INFO_NEEDED") return <>Paused while the clinical team waits for your reply</>;
@@ -153,9 +156,8 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   ]);
   if (!detail) notFound();
   const { referral: r, student, facility } = detail;
-  // The emergency steps stay up until a clinician has seen the student, whether or not the
-  // referral has reached the clinical team yet (a clinical lead's emergency brief has not). An
-  // emergency reported after that stays up until the clinical team acts on it.
+  // The emergency steps stay up until a clinician has seen the student. An emergency reported after
+  // that stays up until the clinical team acts on it.
   const emergency =
     r.urgency === "EMERGENCY" &&
     r.status !== "CLOSED" &&
@@ -163,7 +165,7 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   const facilities = emergency && school.hubId ? await hubFacilities(school.hubId) : [];
   const at = (date: Date) => (timeZone ? formatDateTimeIn(date, timeZone) : null);
   // A referral closed before a visit stopped part way: its closing note says why.
-  const step = r.status === "CLOSED" && !r.firstSeenAt ? -1 : progressStep(r.status);
+  const step = r.status === "CLOSED" && !everSeen(r) ? -1 : progressStep(r.status);
 
   const progress: Detail[] = [
     {
@@ -283,10 +285,12 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
           referral={{
             id: r.id,
             status: r.status,
+            urgency: r.urgency,
             shaStatus: r.shaStatus,
             infoRequest: r.infoRequest,
             followUpDate: r.followUpDate && r.followUpDate.toISOString().slice(0, 10),
             sentToClinicalTeam: r.submittedAt !== null,
+            confirmBlocker: detail.confirmBlocker,
           }}
           followUpDue={followUpDue(r, new Date())}
           slipHref={r.status === "SELF_NAVIGATING" ? `/teacher/referrals/${r.id}/slip` : null}
@@ -323,6 +327,9 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
           <Recorded detail={detail} />
         </aside>
       </div>
+      {r.status === "BRIEF_SENT" && !detail.timeline.some((e) => e.type === "BRIEF_OPENED") && (
+        <RecordBriefOpened referralId={r.id} />
+      )}
       <ViewerTimeZoneCookie serverTimeZone={timeZone} />
     </div>
   );

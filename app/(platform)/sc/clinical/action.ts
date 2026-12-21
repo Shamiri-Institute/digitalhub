@@ -31,6 +31,7 @@ import {
 } from "#/db/schema";
 import { ActionError, reportUnexpected } from "#/lib/actions/action-error";
 import { latestRisk } from "#/lib/actions/clinical/cases";
+import { closeWithdrawnBrief, lockPendingBrief } from "#/lib/teacher-referrals/withdraw-brief";
 import { objectId } from "#/lib/crypto";
 import { DISPLAY_DATE } from "#/lib/date-utils";
 import { format } from "date-fns";
@@ -836,6 +837,9 @@ export async function terminateClinicalCase(data: {
     }
 
     await db.transaction(async (tx) => {
+      // A brief the teacher has not confirmed ends with the case, so it does not block the student.
+      // Locked before the case, in the order confirming takes them.
+      const pending = await lockPendingBrief(tx, data.caseId);
       const [terminated] = await tx
         .update(clinicalScreeningInfo)
         .set({ caseStatus: "Terminated" })
@@ -865,6 +869,9 @@ export async function terminateClinicalCase(data: {
         "Termination",
       );
       await tx.insert(clinicalCaseReview).values({ terminationId: termination.id });
+      // A brief being sent held the case until it was saved, so it is only visible now.
+      const brief = pending ?? (await lockPendingBrief(tx, data.caseId));
+      if (brief) await closeWithdrawnBrief(tx, brief.id, actor);
     });
 
     refresh();

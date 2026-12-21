@@ -6,6 +6,7 @@ import Image from "next/image";
 import type { HubClinicalCases } from "#/app/(platform)/cl/clinical/actions";
 import ClinicalLeadCaseActionsDropdownMenu from "#/components/common/clinical/clinical-case-actions-dropdown-cl-ct";
 import { Icons } from "#/components/icons";
+import { ReferralTag } from "#/components/referrals/referral-tag";
 import { Badge } from "#/components/ui/badge";
 import { sortBy } from "#/lib/table-view";
 import ArrowDownIcon from "#/public/icons/arrow-drop-down.svg";
@@ -80,7 +81,11 @@ export const columns = ({ mayReopen }: { mayReopen: boolean }): ColumnDef<HubCli
       );
     },
   },
-
+  {
+    accessorKey: "referralStatus",
+    header: "Referral",
+    cell: ({ row }) => <ReferralTag status={row.original.referralStatus} />,
+  },
   {
     accessorKey: "caseReport",
     header: "Case Report",

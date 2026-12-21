@@ -1,12 +1,26 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { hub, referralFacility, student, teacherReferral, teacherReferralBrief } from "#/db/schema";
+import {
+  clinicalScreeningInfo,
+  hub,
+  referralFacility,
+  school,
+  student,
+  teacherReferral,
+  teacherReferralBrief,
+} from "#/db/schema";
+import { confirmBlocker } from "#/lib/teacher-referrals/brief";
+import { onRegister, schoolActive } from "#/lib/teacher-referrals/case-referral";
 import { referralFollowUps } from "#/lib/teacher-referrals/follow-ups";
 import { referralTimeline } from "#/lib/teacher-referrals/timeline";
-import { lastClinicalTeamStepAt, lastEmergencyReportAt } from "#/lib/teacher-referrals/activity";
+import {
+  lastClinicalTeamStepAt,
+  lastEmergencyReportAt,
+  reopenedAfterCare,
+} from "#/lib/teacher-referrals/activity";
 
 // Teachers read these. Every column is named, so a clinical column added later is not sent to a
 // teacher by default: the clinical note and the coordination notes are never selected here.
@@ -91,6 +105,7 @@ export async function fetchTeacherReferral(schoolId: string, referralId: string)
         firstSeenAt: r.firstSeenAt,
         lastClinicalTeamStepAt,
         lastEmergencyReportAt,
+        reopenedAfterCare: reopenedAfterCare(r.id),
         closedAt: r.closedAt,
       },
       student: {
@@ -107,6 +122,12 @@ export async function fetchTeacherReferral(schoolId: string, referralId: string)
         contactName: referralFacility.mentalHealthContactName,
         contactPhone: referralFacility.mentalHealthContactPhone,
       },
+      // What the lead checked when sending a brief, which may have changed since.
+      briefFacts: {
+        caseTerminated: sql<boolean>`${clinicalScreeningInfo.caseStatus} IS NOT DISTINCT FROM 'Terminated'`,
+        onRegister,
+        schoolActive,
+      },
       brief: {
         parentScript: teacherReferralBrief.parentScript,
         studentScript: teacherReferralBrief.studentScript,
@@ -119,13 +140,21 @@ export async function fetchTeacherReferral(schoolId: string, referralId: string)
     .innerJoin(student, eq(student.id, r.studentId))
     .leftJoin(referralFacility, eq(referralFacility.id, r.facilityId))
     .leftJoin(teacherReferralBrief, eq(teacherReferralBrief.referralId, r.id))
+    .leftJoin(clinicalScreeningInfo, eq(clinicalScreeningInfo.id, r.caseId))
+    .innerJoin(school, eq(school.id, r.schoolId))
     .where(and(eq(r.id, referralId), eq(r.schoolId, schoolId)));
   if (!row) return null;
   const [timeline, followUps] = await Promise.all([
     referralTimeline(row.referral.id, "TEACHER"),
     referralFollowUps(row.referral.id),
   ]);
-  return { ...row, timeline, followUps };
+  const { briefFacts, ...rest } = row;
+  return {
+    ...rest,
+    timeline,
+    followUps,
+    confirmBlocker: row.referral.status === "BRIEF_SENT" ? confirmBlocker(briefFacts) : null,
+  };
 }
 
 export type TeacherReferral = NonNullable<Awaited<ReturnType<typeof fetchTeacherReferral>>>;
