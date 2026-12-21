@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 
 import { db } from "#/db/client";
-import { referralFacility } from "#/db/schema";
+import { clinicalScreeningInfo, referralFacility, teacherReferral } from "#/db/schema";
 import { expect, test } from "#/tests/fixtures";
-import { signInWithEmail } from "#/tests/helpers";
-import { getUrl } from "#/tests/pages/helpers";
+import { required, signInWithEmail, uniqueSuffix } from "#/tests/helpers";
+import { pickUser } from "#/tests/platform-routes";
+import { getUrl, waitForHydration } from "#/tests/pages/helpers";
 import { hoursAgo, seedReferral, teacherWithSchool } from "#/tests/teacher-referral-setup";
 
 test("the school summary counts the school's referrals with no student names", async ({
@@ -63,6 +64,84 @@ test("the school summary counts the school's referrals with no student names", a
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   const text = await page.getByRole("main").innerText();
   for (const s of [amina, brian, other]) expect(text).not.toContain(s.name);
+});
+
+test("a referral closed while waiting on the school is not late, and briefs count once taken up", async ({
+  page,
+  context,
+  undo,
+}) => {
+  const setup = await teacherWithSchool(undo);
+  const { amina, brian } = setup.students;
+  // Urgent, so due 72 hours after sending. The team asked the school at five hours, and the
+  // school never replied.
+  const waiting = await seedReferral(setup, amina.id, {
+    status: "INFO_NEEDED",
+    submittedAt: hoursAgo(100),
+    infoRequest: "Who will go with her?",
+    infoRequestedAt: hoursAgo(95),
+  });
+  const lead = await pickUser("CLINICAL_LEAD");
+  const [kase] = await db
+    .insert(clinicalScreeningInfo)
+    .values({
+      studentId: brian.id,
+      clinicalLeadId: lead.identifier ?? "",
+      caseStatus: "Active",
+      riskStatus: "No",
+      pseudonym: `E2E Summary ${uniqueSuffix()}`,
+    })
+    .returning({ id: clinicalScreeningInfo.id });
+  required(kase, "the case");
+  const brief = {
+    origin: "CLINICAL_LEAD",
+    caseId: kase.id,
+    clinicalLeadId: lead.identifier ?? "",
+    submittedAt: null,
+  } as const;
+  await seedReferral(setup, brian.id, { ...brief, status: "BRIEF_SENT" });
+  await seedReferral(setup, brian.id, {
+    ...brief,
+    status: "CLOSED",
+    closedAt: hoursAgo(10),
+    closureOutcome: "BRIEF_WITHDRAWN",
+  });
+
+  await signInWithEmail(context, setup.email);
+  await page.goto(getUrl(`/teacher/referrals/${waiting.id}`));
+  const close = page.getByRole("button", { name: "Close the referral" });
+  await waitForHydration(close);
+  await close.click();
+  const closing = page.getByRole("dialog", { name: "Close the referral" });
+  await closing.getByLabel("Family declined").check();
+  await closing
+    .getByRole("radiogroup", { name: /rating/ })
+    .getByLabel("3")
+    .check();
+  await closing.getByLabel(/The outcome is recorded/).check();
+  await closing.getByRole("button", { name: "Close referral" }).click();
+  await expect(closing).toBeHidden();
+
+  // The 95 hours spent waiting on the school move the deadline past the close.
+  const [closed] = await db
+    .select({ dueAt: teacherReferral.dueAt, closedAt: teacherReferral.closedAt })
+    .from(teacherReferral)
+    .where(eq(teacherReferral.id, waiting.id));
+  expect(closed?.closedAt).not.toBeNull();
+  expect(closed?.dueAt?.getTime()).toBeGreaterThan(closed?.closedAt?.getTime() ?? Infinity);
+
+  await page.goto(getUrl("/teacher/summary"));
+  const stats = page.locator("dl").first();
+  await expect(stats).toContainText("Referrals1");
+  await expect(stats).toContainText("Seen on timeNone due yet");
+  const stage = page.getByRole("table", { name: "Stage" });
+  await expect(stage.getByRole("row", { name: /^Closed/ })).toContainText("1");
+  await expect(stage.getByRole("row", { name: /^Waiting on the school/ })).toContainText("0");
+
+  await page.goto(getUrl("/teacher"));
+  const home = page.locator("dl").first();
+  await expect(home).toContainText("Open referrals0");
+  await expect(home).toContainText("Closed1");
 });
 
 test("resources list the hub's facilities and its emergency numbers", async ({

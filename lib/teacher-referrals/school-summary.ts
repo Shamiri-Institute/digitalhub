@@ -1,9 +1,11 @@
 import type {
+  ReferralClosureOutcome,
   ReferralUrgency,
   TeacherReferralOrigin,
   TeacherReferralStatus as Status,
 } from "#/db/enums";
 import { URGENCY_RANK } from "#/lib/teacher-referrals/queue";
+import { countsForSchool } from "#/lib/teacher-referrals/teacher-view";
 
 // A school's referrals as counts, for the teacher to show the principal: no names, no clinical
 // detail.
@@ -42,6 +44,7 @@ const STAGE: Record<Status, SummaryStage> = {
 export type SummaryFacts = {
   origin: TeacherReferralOrigin;
   status: Status;
+  closureOutcome: ReferralClosureOutcome | null;
   urgency: ReferralUrgency;
   submittedAt: Date | null;
   dueAt: Date | null;
@@ -65,7 +68,8 @@ export function deadlineMet(r: SummaryFacts, now: Date): boolean | null {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function schoolSummary(rows: SummaryFacts[], now: Date) {
+export function schoolSummary(all: SummaryFacts[], now: Date) {
+  const rows = all.filter(countsForSchool);
   const count = <K extends string>(keys: readonly K[], keyOf: (r: SummaryFacts) => K) =>
     keys.map((key) => ({ key, count: rows.filter((r) => keyOf(r) === key).length }));
 

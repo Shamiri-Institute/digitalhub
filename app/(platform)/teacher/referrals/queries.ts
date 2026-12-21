@@ -47,6 +47,7 @@ export function fetchSchoolReferrals(schoolId: string) {
       firstSeenAt: teacherReferral.firstSeenAt,
       infoRequestedAt: teacherReferral.infoRequestedAt,
       closedAt: teacherReferral.closedAt,
+      closureOutcome: teacherReferral.closureOutcome,
       followUpDate: teacherReferral.followUpDate,
       appointmentAt: teacherReferral.appointmentAt,
       studentName: student.studentName,

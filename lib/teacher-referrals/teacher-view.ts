@@ -1,6 +1,10 @@
 import { addDays } from "date-fns";
 
-import type { ReferralUrgency, TeacherReferralStatus as Status } from "#/db/enums";
+import type {
+  ReferralClosureOutcome,
+  ReferralUrgency,
+  TeacherReferralStatus as Status,
+} from "#/db/enums";
 import { kenyaDate } from "#/lib/teacher-referrals/form";
 import { isOverdue, URGENCY_RANK } from "#/lib/teacher-referrals/queue";
 
@@ -56,6 +60,7 @@ export const FOLLOWING_UP: Status[] = [
 
 export type TeacherFacts = {
   status: Status;
+  closureOutcome: ReferralClosureOutcome | null;
   urgency: ReferralUrgency;
   dueAt: Date | null;
   firstSeenAt: Date | null;
@@ -115,12 +120,19 @@ export function byUrgencyThenNewest(a: TeacherFacts, b: TeacherFacts) {
   );
 }
 
+/**
+ * The school's counts leave out a clinical lead's brief until the teacher confirms it, and a brief
+ * the lead withdrew.
+ */
+export const countsForSchool = (r: Pick<TeacherFacts, "status" | "closureOutcome">) =>
+  r.status !== "BRIEF_SENT" && r.closureOutcome !== "BRIEF_WITHDRAWN";
+
 export function teacherCounts(rows: TeacherFacts[], now: Date) {
   return {
     action: rows.filter((r) => needsAction(r, now)).length,
-    open: rows.filter((r) => r.status !== "CLOSED" && r.status !== "BRIEF_SENT").length,
+    open: rows.filter((r) => countsForSchool(r) && r.status !== "CLOSED").length,
     overdue: rows.filter((r) => isOverdue(r, now)).length,
-    closed: rows.filter((r) => r.status === "CLOSED").length,
+    closed: rows.filter((r) => countsForSchool(r) && r.status === "CLOSED").length,
   };
 }
 

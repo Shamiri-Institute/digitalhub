@@ -26,6 +26,7 @@ function referral(
   return {
     origin: "TEACHER",
     status: "SUBMITTED",
+    closureOutcome: null,
     urgency,
     submittedAt,
     dueAt: submittedAt && new Date(submittedAt.getTime() + HOURS[urgency] * 3600_000),
@@ -62,12 +63,13 @@ describe("schoolSummary", () => {
     });
   });
 
-  it("puts every status in exactly one stage", () => {
+  it("puts every status the school counts in exactly one stage", () => {
     const rows = enumValues(TeacherReferralStatus).map((status) => referral({ status }));
     const summary = schoolSummary(rows, NOW);
-    expect(summary.byStage.reduce((sum, s) => sum + s.count, 0)).toBe(rows.length);
+    // A brief the teacher has not confirmed is not the school's yet.
+    expect(summary.byStage.reduce((sum, s) => sum + s.count, 0)).toBe(rows.length - 1);
     expect(Object.fromEntries(summary.byStage.map((s) => [s.key, s.count]))).toEqual({
-      WAITING_ON_SCHOOL: 3,
+      WAITING_ON_SCHOOL: 2,
       GOING_ON_THEIR_OWN: 1,
       WITH_CLINICAL_TEAM: 3,
       APPOINTMENT_SET: 1,
@@ -76,6 +78,21 @@ describe("schoolSummary", () => {
       CARE_COMPLETED: 1,
       CLOSED: 1,
     });
+  });
+
+  it("leaves out briefs the teacher has not confirmed and briefs Shamiri withdrew", () => {
+    const summary = schoolSummary(
+      [
+        referral({ origin: "CLINICAL_LEAD", status: "BRIEF_SENT" }),
+        referral({ origin: "CLINICAL_LEAD", status: "CLOSED", closureOutcome: "BRIEF_WITHDRAWN" }),
+        referral({ origin: "CLINICAL_LEAD", status: "CLOSED", closureOutcome: "FAMILY_DECLINED" }),
+        referral({ status: "SUBMITTED" }),
+      ],
+      NOW,
+    );
+    expect(summary.total).toBe(2);
+    expect(summary.startedBySchool).toBe(1);
+    expect(summary.byStage.find((s) => s.key === "CLOSED")?.count).toBe(1);
   });
 
   it("counts a referral still not seen past its deadline as late", () => {
