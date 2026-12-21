@@ -13,6 +13,7 @@ import {
 } from "#/db/enums";
 import {
   clinicalScreeningInfo,
+  school,
   student,
   teacherReferral,
   teacherReferralEvent,
@@ -34,10 +35,14 @@ import {
   NewReferralSchema,
   paperFormTime,
 } from "#/lib/teacher-referrals/form";
+import { confirmBlocker, openReferralError } from "#/lib/teacher-referrals/brief";
+import { onRegister, schoolActive } from "#/lib/teacher-referrals/case-referral";
 import { assertTransition } from "#/lib/teacher-referrals/transitions";
 import type { ActionResponse } from "#/types/actions.types";
 import {
   type CloseReferral,
+  type ConfirmBriefInput,
+  ConfirmBriefSchema,
   CloseReferralSchema,
   type EscalateNote,
   EscalateNoteSchema,
@@ -125,7 +130,7 @@ export async function createReferral(
         )
         .limit(1);
       if (open) {
-        throw new ActionError(`This student already has an open referral, ${open.reference}.`);
+        throw new ActionError(openReferralError(open.reference));
       }
 
       const [kase] = await tx
@@ -294,6 +299,115 @@ export async function recordConsent(referralId: string, data: RecordConsentInput
         payload: { parentConsent: values.parentConsent },
       });
       return "Consent recorded. The referral is with the clinical team.";
+    },
+  );
+  if (response.success) refresh();
+  return response;
+}
+
+/**
+ * Recorded once, the first time the teacher's browser shows the brief. Not recorded while the page
+ * renders on the server, where a prefetch would count as opening it. Concurrent loads wait on the
+ * referral's lock, so only the first records it.
+ */
+// no-refresh: the event is for the referral's history; the teacher's page does not change.
+export async function recordBriefOpened(referralId: string) {
+  return act(
+    referralId,
+    "Sorry, could not record that you opened the brief.",
+    async (tx, referral, actor) => {
+      if (referral.status !== "BRIEF_SENT") return "";
+      const [opened] = await tx
+        .select({ id: teacherReferralEvent.id })
+        .from(teacherReferralEvent)
+        .where(
+          and(
+            eq(teacherReferralEvent.referralId, referral.id),
+            eq(teacherReferralEvent.type, "BRIEF_OPENED"),
+          ),
+        )
+        .limit(1);
+      if (!opened) await recordEvent(tx, referral, actor, "BRIEF_OPENED");
+      return "";
+    },
+  );
+}
+
+/** Why a brief can no longer be confirmed, or null. The case is locked against a termination. */
+async function staleBrief(tx: Transaction, referralId: string) {
+  const [row] = await tx
+    .select({
+      caseTerminated: sql<boolean>`${clinicalScreeningInfo.caseStatus} = 'Terminated'`,
+      onRegister,
+      schoolActive,
+    })
+    .from(teacherReferral)
+    .innerJoin(clinicalScreeningInfo, eq(clinicalScreeningInfo.id, teacherReferral.caseId))
+    .innerJoin(student, eq(student.id, teacherReferral.studentId))
+    .innerJoin(school, eq(school.id, teacherReferral.schoolId))
+    .where(eq(teacherReferral.id, referralId))
+    .for("share", { of: clinicalScreeningInfo });
+  return row ? confirmBlocker(row) : null;
+}
+
+/**
+ * The teacher confirms the clinical lead's brief with the school's approval and consent, and it
+ * goes to the clinical team, waits on consent, or the student goes on their own, as a new
+ * referral would.
+ */
+export async function confirmBrief(referralId: string, data: ConfirmBriefInput) {
+  const response = await act(
+    referralId,
+    "Sorry, could not confirm the brief.",
+    async (tx, referral, actor) => {
+      assertAction(referral, "confirmBrief");
+      const values = ConfirmBriefSchema.parse({ ...data, urgency: referral.urgency });
+      // The lead checked these when sending the brief; they may have changed since.
+      const blocker = await staleBrief(tx, referral.id);
+      if (blocker) throw new ActionError(blocker);
+      const protection = values.abuseConcern;
+      const status = initialStatus(values);
+      assertTransition(referral.status, status, "TEACHER");
+      await tx
+        .update(teacherReferral)
+        .set({
+          status,
+          principalApproved: values.principalApproved,
+          studentAssent: values.studentAssent,
+          parentConsent: values.parentConsent,
+          consentWitness: values.consentWitness,
+          shaStatus: values.shaStatus,
+          followUpDate: dateColumn(values.followUpDate),
+          escort: values.escort,
+          selfNavReason: values.selfNavReason,
+          // The deadline starts now, when the clinical team receives the referral.
+          submittedAt: status === "SUBMITTED" ? new Date() : null,
+          ...(protection && {
+            abuseConcern: true,
+            parentMayHarm: values.parentConsent === "PARENT_MAY_HARM",
+            reportedToPrincipal: values.reportedToPrincipal,
+          }),
+          // PEP must start within 72 hours: a same-day visit for post-rape care.
+          ...(values.sexualAssault72h && {
+            sexualAssault72h: true,
+            urgency: values.urgency,
+            service: "GBV_POST_RAPE_CARE" as const,
+          }),
+        })
+        .where(eq(teacherReferral.id, referral.id));
+      await recordEvent(
+        tx,
+        referral,
+        actor,
+        status === "SELF_NAVIGATING" ? "SELF_NAVIGATION" : "CONFIRMED",
+        { toStatus: status },
+      );
+      return {
+        SUBMITTED: "Brief confirmed and sent to the clinical team",
+        CONSENT_PENDING:
+          "Saved as consent pending. The clinical team starts work once consent is in.",
+        SELF_NAVIGATING: "Recorded. Give the student the referral details.",
+      }[status];
     },
   );
   if (response.success) refresh();

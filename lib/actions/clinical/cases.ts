@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "#/db/client";
+import type { TeacherReferralStatus } from "#/db/enums";
+import { caseReferralStatus } from "#/lib/teacher-referrals/case-referral";
 import { hubScope } from "./scope";
 
 const INTAKE_RISK_SOURCE = "Intake/triage";
@@ -230,6 +232,7 @@ export type HubClinicalCases = {
   generalPresentingIssuesOtherSpecifiedEndpoint: string | null;
   clinicalLeadId: string;
   isClinicalLeadCase: boolean;
+  referralStatus: TeacherReferralStatus | null;
   caseNotes: CaseNotesResult;
   termination: {
     id: string;
@@ -406,6 +409,7 @@ export async function fetchClinicalCasesList(
         ss.upcoming_session as "upcomingSession",
         COALESCE(cn.notes_data, '[]'::json) as "caseNotes",
         ct.termination_data as "termination",
+        ${caseReferralStatus(sql.raw("csi.id"))} as "referralStatus",
         tp.treatment_plan_data as "followUpTreatmentPlan"
       FROM scoped_cases csi
       LEFT JOIN session_summary ss ON csi.id = ss.case_id

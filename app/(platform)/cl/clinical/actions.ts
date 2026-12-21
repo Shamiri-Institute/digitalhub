@@ -12,6 +12,7 @@ import {
   type HubClinicalCases,
 } from "#/lib/actions/clinical/cases";
 import { DISPLAY_DATE } from "#/lib/date-utils";
+import { caseEscalations } from "#/lib/teacher-referrals/case-referral";
 import { format } from "date-fns";
 
 export type { CaseNotesResult, HubClinicalCases };
@@ -115,6 +116,7 @@ export async function getClinicalCasesCreatedByClinicalLead() {
       referredFromSupervisor: { columns: { supervisorName: true } },
     },
   });
+  const escalations = await caseEscalations(cases.map((c) => c.id));
 
   return cases.map((caseInfo) => {
     const age = caseInfo.student?.age ? `${caseInfo.student.age} yrs` : "N/A";
@@ -157,6 +159,9 @@ export async function getClinicalCasesCreatedByClinicalLead() {
       clinicalLeadId: caseInfo.clinicalLeadId,
       role: "CLINICAL_LEAD",
       treatmentPlanUploaded: !!caseInfo.followUptreatmentPlan,
+      referralStatus: escalations.get(caseInfo.id)?.referralStatus ?? null,
+      briefBlocker: escalations.get(caseInfo.id)?.briefBlocker ?? null,
+      pendingBrief: escalations.get(caseInfo.id)?.pendingBrief ?? null,
     };
   });
 }

@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-import { enumValues, ReferralClosureOutcome, SchoolAttendance, ShaStatus } from "#/db/enums";
+import {
+  enumValues,
+  ParentConsent,
+  ReferralClosureOutcome,
+  ReferralUrgency,
+  SchoolAttendance,
+  ShaStatus,
+} from "#/db/enums";
 import { SUPPORT_REASONS, type SupportReason } from "#/lib/teacher-referrals/follow-through";
 import { isCalendarDate, kenyaDate } from "#/lib/teacher-referrals/form";
 
@@ -54,6 +61,96 @@ export const RecordConsentSchema = z
     consentWitness: v.parentConsent === "PHONE_WITNESSED" ? v.consentWitness : null,
     reportedToPrincipal: v.parentConsent === "PARENT_MAY_HARM" && v.reportedToPrincipal,
   }));
+
+/**
+ * The teacher's confirmation of a clinical lead's brief: what the new referral form asks after the
+ * concern, with the same rules. The urgency is the brief's: the server sets it from the referral. A
+ * sexual assault in the last 72 hours makes it an Emergency, as on the new referral form.
+ */
+export const ConfirmBriefSchema = z
+  .object({
+    urgency: z.enum(enumValues(ReferralUrgency)),
+    principalApproved: z.boolean(),
+    studentAssent: z.boolean(),
+    parentConsent: z.enum(enumValues(ParentConsent), {
+      error: "Record the parent or guardian consent.",
+    }),
+    consentWitness: optionalText,
+    abuseConcern: z.boolean(),
+    reportedToPrincipal: z.boolean(),
+    sexualAssault72h: z.boolean(),
+    shaStatus: z.enum(enumValues(ShaStatus), { error: "Record the SHA registration status." }),
+    followUpDate: dateOnly,
+    escort: optionalText,
+    selfNavigating: z.boolean(),
+    selfNavReason: optionalText,
+    selfNavAgreed: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    const emergency = v.urgency === "EMERGENCY" || v.sexualAssault72h;
+    // As on the teacher's own form: abuse is child protection, whoever the parent is.
+    const protection = v.abuseConcern;
+    if (v.sexualAssault72h && !v.abuseConcern) {
+      issue("abuseConcern", "Tick the child protection box for a sexual assault.");
+    }
+    if (v.parentConsent === "PARENT_MAY_HARM" && !v.abuseConcern) {
+      issue(
+        "abuseConcern",
+        "Tick the child protection box when the parent may be the cause of harm.",
+      );
+    }
+    if (protection && !v.reportedToPrincipal && !emergency) {
+      issue(
+        "reportedToPrincipal",
+        "Tell the principal or the Children's Officer today, then tick this.",
+      );
+    }
+    // When the principal is the concern, the Children's Officer is told in their place.
+    if (!v.principalApproved && !emergency && !(protection && v.reportedToPrincipal)) {
+      issue("principalApproved", "Confirm the principal has approved, or will be told today.");
+    }
+    if (v.parentConsent !== "NOT_YET" && !v.studentAssent && !emergency) {
+      issue("studentAssent", "Explain the referral to the student and record their agreement.");
+    }
+    if (v.parentConsent === "PHONE_WITNESSED" && !v.consentWitness) {
+      issue("consentWitness", "Add the name of the witness to the phone consent.");
+    }
+    if (v.selfNavigating) {
+      if (emergency) {
+        issue(
+          "selfNavigating",
+          "An emergency cannot be left to the student. Send it to the clinical team.",
+        );
+      } else if (protection) {
+        issue(
+          "selfNavigating",
+          "A child protection case cannot be left to the student. Send it to the clinical team.",
+        );
+      } else if (v.parentConsent === "NOT_YET") {
+        issue(
+          "selfNavigating",
+          "Record the parent's consent first. Without it, the referral waits as consent pending.",
+        );
+      }
+      if (!v.selfNavAgreed) issue("selfNavAgreed", "Agree it with the student first.");
+    }
+    if (v.followUpDate < kenyaDate(new Date())) {
+      issue("followUpDate", "Choose a follow-up date from today on.");
+    }
+  })
+  // An answer to a question that no longer applies is not kept.
+  .transform((v) => ({
+    ...v,
+    urgency: v.sexualAssault72h ? ("EMERGENCY" as const) : v.urgency,
+    consentWitness: v.parentConsent === "PHONE_WITNESSED" ? v.consentWitness : null,
+    reportedToPrincipal: v.abuseConcern && v.reportedToPrincipal,
+    selfNavReason: v.selfNavigating ? v.selfNavReason : null,
+  }));
+
+export type ConfirmBriefInput = z.input<typeof ConfirmBriefSchema>;
+export type ConfirmBrief = z.output<typeof ConfirmBriefSchema>;
 
 export const ReplySchema = z.object({ reply: text("Write your reply.") });
 

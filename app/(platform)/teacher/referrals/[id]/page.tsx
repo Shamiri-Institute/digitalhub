@@ -38,6 +38,7 @@ import {
 import { viewerTimeZone } from "#/lib/viewer-time-zone";
 import { EmergencyNumbersCard } from "../../components/hub-facilities-card";
 import { fetchTeacherReferral, type TeacherReferral } from "../queries";
+import { RecordBriefOpened } from "./components/record-brief-opened";
 import { TeacherReferralActions } from "./components/referral-actions";
 import { ProgressStepper } from "./progress-stepper";
 
@@ -153,9 +154,8 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
   ]);
   if (!detail) notFound();
   const { referral: r, student, facility } = detail;
-  // The emergency steps stay up until a clinician has seen the student, whether or not the
-  // referral has reached the clinical team yet (a clinical lead's emergency brief has not). An
-  // emergency reported after that stays up until the clinical team acts on it.
+  // The emergency steps stay up until a clinician has seen the student. An emergency reported after
+  // that stays up until the clinical team acts on it.
   const emergency =
     r.urgency === "EMERGENCY" &&
     r.status !== "CLOSED" &&
@@ -283,10 +283,12 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
           referral={{
             id: r.id,
             status: r.status,
+            urgency: r.urgency,
             shaStatus: r.shaStatus,
             infoRequest: r.infoRequest,
             followUpDate: r.followUpDate && r.followUpDate.toISOString().slice(0, 10),
             sentToClinicalTeam: r.submittedAt !== null,
+            confirmBlocker: detail.confirmBlocker,
           }}
           followUpDue={followUpDue(r, new Date())}
           slipHref={r.status === "SELF_NAVIGATING" ? `/teacher/referrals/${r.id}/slip` : null}
@@ -323,6 +325,9 @@ export default async function TeacherReferralPage(props: { params: Promise<{ id:
           <Recorded detail={detail} />
         </aside>
       </div>
+      {r.status === "BRIEF_SENT" && !detail.timeline.some((e) => e.type === "BRIEF_OPENED") && (
+        <RecordBriefOpened referralId={r.id} />
+      )}
       <ViewerTimeZoneCookie serverTimeZone={timeZone} />
     </div>
   );
