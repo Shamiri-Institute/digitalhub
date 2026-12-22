@@ -16,6 +16,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { CHART_STRIP_CLASS } from "#/components/charts/chart-skeleton";
 import { categoryColor, sessionLabel } from "#/components/charts/constants";
 import ChartCard from "#/components/ui/chart-card";
 import { SCHOOL_DROPOUT_REASONS } from "#/lib/app-constants/constants";
@@ -38,7 +39,7 @@ const ChartArea = memo(function ChartArea({
   sessionRatingsData: SessionRatingAverages[];
 }) {
   return (
-    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 md:grid-cols-4">
+    <div className={CHART_STRIP_CLASS}>
       <ChartCard title="Session progress" showCardFooter={false}>
         {schoolAttendances?.length ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -73,6 +74,7 @@ const ChartArea = memo(function ChartArea({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={307} height={307} aria-label="Drop out reasons">
               <Pie
+                isAnimationActive={false}
                 data={dropoutData.map((reason) => ({
                   ...reason,
                   fill: categoryColor(reason.name, SCHOOL_DROPOUT_REASONS),
@@ -81,8 +83,8 @@ const ChartArea = memo(function ChartArea({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"
@@ -101,6 +103,7 @@ const ChartArea = memo(function ChartArea({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={250} height={250} aria-label="School information completion">
               <Pie
+                isAnimationActive={false}
                 data={schoolDataCompletenessData.map((entry) => ({
                   ...entry,
                   fill:
@@ -112,8 +115,8 @@ const ChartArea = memo(function ChartArea({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"

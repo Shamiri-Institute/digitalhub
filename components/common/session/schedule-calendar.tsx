@@ -91,6 +91,7 @@ import {
   type AttendanceRole,
   sameRange,
   type ScheduleView,
+  type Span,
   scheduleSearch,
 } from "#/lib/schedule-view";
 import { useViewerTimeZoneCookie } from "#/components/common/viewer-time-zone";
@@ -294,18 +295,19 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
 
   return (
     <>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <NavigationButtons
             prevProps={prevButtonProps}
             nextProps={nextButtonProps}
             onToday={() => navigate({ date: today(timeZone) }, "replace")}
             mode={mode}
+            span={view.span}
           />
-          <h2 className="text-xl font-semibold leading-8 sm:text-2xl">{title}</h2>
+          <h2 className="text-lg font-semibold leading-7 sm:text-xl lg:text-2xl">{title}</h2>
         </div>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-          <div className="flex">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between xl:justify-end xl:gap-3">
+          <div className="flex min-w-0">
             <ScheduleModeToggle
               role={props.role}
               mode={mode}
@@ -313,7 +315,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
             />
           </div>
           {props.role === "HUB_COORDINATOR" || props.role === "SUPERVISOR" ? (
-            <div className="flex items-center gap-4">
+            <div className="flex shrink-0 items-center gap-3">
               <SessionsLoader loading={loading} />
               <CreateSessionButton
                 open={newScheduleDialog}
@@ -329,7 +331,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
           ) : null}
         </div>
       </div>
-      <div className="mt-4 w-full">
+      <div className="mt-4 min-h-[24rem] w-full">
         {sessions ? (
           <Suspense fallback={<CalendarView {...calendarView} sessions={[]} loading />}>
             <LoadedCalendarView {...calendarView} sessions={sessions} />
@@ -712,13 +714,22 @@ function NavigationButtons({
   nextProps,
   onToday,
   mode,
+  span,
 }: {
   prevProps: AriaButtonProps;
   nextProps: AriaButtonProps;
   onToday: () => void;
   mode: Mode;
+  span: Span;
 }) {
-  const unit = mode === "day" ? "day" : mode === "week" || mode === "table" ? "week" : "month";
+  const unit =
+    mode === "list"
+      ? span
+      : mode === "day"
+        ? "day"
+        : mode === "week" || mode === "table"
+          ? "week"
+          : "month";
   return (
     <div className="inline-flex shrink-0 items-center gap-2">
       <div className="inline-flex shrink-0 divide-x divide-grey-border overflow-hidden rounded-lg border border-grey-border shadow-xs">

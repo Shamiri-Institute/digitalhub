@@ -13,11 +13,12 @@ import { StateBar, states } from "./hub-stats";
 const countColumn = (
   id: string,
   key: "schoolsCount" | "supervisorsCount" | "fellowsCount" | "studentsCount",
+  priority: "secondary" | "tablet" | "optional",
 ): ColumnDef<AdminHub> => ({
   accessorKey: key,
   id,
   header: id,
-  meta: { numeric: true },
+  meta: { numeric: true, priority },
   cell: ({ row }) => formatCount(row.original[key]),
   enableGlobalFilter: false,
 });
@@ -47,13 +48,13 @@ const sessionsBreakdown = (sessions: AdminHub["sessions"]) =>
 
 const sessionsColumn: ColumnDef<AdminHub> = {
   id: "Sessions attended",
-  meta: { headerClassName: "lg:w-78" },
+  meta: { headerClassName: "xl:w-78" },
   header: () => (
     <div className="flex items-center gap-1">
       Sessions attended
       <InfoTip
         label="What the session colours mean"
-        className="my-0"
+        className="relative touch-target my-0"
         contentClassName="max-w-64 space-y-2 font-medium"
       >
         <SessionStatesLegend className="flex flex-wrap items-center gap-x-3 gap-y-1" />
@@ -66,11 +67,11 @@ const sessionsColumn: ColumnDef<AdminHub> = {
   cell: ({ row }) => {
     const { sessions } = row.original;
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3">
         <Tooltip>
           <TooltipTrigger
             aria-label={`${row.original.hubName} sessions: ${sessionsBreakdown(sessions)}`}
-            className="min-w-0 flex-1 rounded-full py-1.5 focus-visible:outline-2 focus-visible:outline-shamiri-new-blue"
+            className="relative touch-target w-12 shrink-0 rounded-full py-1.5 focus-visible:outline-2 focus-visible:outline-shamiri-new-blue sm:w-auto sm:min-w-14 sm:flex-1"
           >
             <StateBar counts={sessions} />
           </TooltipTrigger>
@@ -78,7 +79,7 @@ const sessionsColumn: ColumnDef<AdminHub> = {
             <SessionStatesLegend counts={sessions} className="space-y-0.5" />
           </TooltipContent>
         </Tooltip>
-        <span className="w-24 shrink-0 tabular-nums">
+        <span className="shrink-0 text-xs tabular-nums sm:w-24 sm:text-sm">
           <strong className="text-shamiri-black">{formatCount(sessions.held)}</strong> of{" "}
           {formatCount(sessions.scheduled)}
         </span>
@@ -92,13 +93,14 @@ export const columns: ColumnDef<AdminHub>[] = [
     accessorKey: "hubName",
     header: "Hub",
     id: "Hub",
-    meta: { headerClassName: "lg:w-56" },
+    meta: { headerClassName: "xl:w-56", cellClassName: "max-w-[9.5rem] sm:max-w-64" },
     cell: ({ row }) => (
       <Link
         href={`/admin/hubs/${row.original.id}`}
-        className="font-semibold text-shamiri-black hover:underline"
+        prefetch={false}
+        className="inline-flex min-h-10 max-w-full items-center py-1 font-semibold text-shamiri-black hover:underline"
       >
-        {row.original.hubName}
+        <span className="truncate">{row.original.hubName}</span>
       </Link>
     ),
   },
@@ -106,23 +108,24 @@ export const columns: ColumnDef<AdminHub>[] = [
     accessorFn: (hub) => hub.coordinators.map((c) => c.coordinatorName).join(", "),
     header: "Hub managers",
     id: "Hub managers",
-    meta: { headerClassName: "lg:w-64" },
+    meta: { headerClassName: "xl:w-64", priority: "tablet" },
     cell: ({ getValue }) => (
       <div className="max-w-xs truncate" title={getValue<string>()}>
         {getValue<string>()}
       </div>
     ),
   },
-  countColumn("Schools", "schoolsCount"),
-  countColumn("Supervisors", "supervisorsCount"),
-  countColumn("Fellows", "fellowsCount"),
-  countColumn("Students", "studentsCount"),
+  countColumn("Schools", "schoolsCount", "optional"),
+  countColumn("Supervisors", "supervisorsCount", "optional"),
+  countColumn("Fellows", "fellowsCount", "secondary"),
+  countColumn("Students", "studentsCount", "optional"),
   sessionsColumn,
   {
     id: "button",
     cell: ({ row }) => (
       <Link
         href={`/admin/hubs/${row.original.id}`}
+        prefetch={false}
         aria-label={`Open ${row.original.hubName}`}
         className="absolute inset-0 flex items-center justify-center border-l text-shamiri-text-grey hover:text-shamiri-new-blue"
       >

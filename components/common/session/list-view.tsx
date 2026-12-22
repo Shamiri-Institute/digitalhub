@@ -65,10 +65,12 @@ export function ListView({
         {sessionGroups.map((groupDate, groupIndex) => {
           const dayInstant = parseDate(groupDate).toDate(timeZone);
           const isToday = groupDate === today;
-          const daySessions = sessions.filter(
-            (session) =>
-              formatInTimeZone(session.sessionDate, timeZone, "yyyy-MM-dd") === groupDate,
-          );
+          const daySessions = sessions
+            .filter(
+              (session) =>
+                formatInTimeZone(session.sessionDate, timeZone, "yyyy-MM-dd") === groupDate,
+            )
+            .toSorted((a, b) => a.sessionDate.getTime() - b.sessionDate.getTime());
 
           return (
             <tbody key={groupDate} className={cn(groupIndex > 0 && "border-t border-grey-border")}>
@@ -122,13 +124,15 @@ export function ListView({
                 </tr>
               ) : (
                 daySessions.map((session, rowIndex) => {
-                  const time = `${formatInTimeZone(session.sessionDate, timeZone, "h:mm")} – ${formatInTimeZone(
+                  const time = `${formatInTimeZone(session.sessionDate, timeZone, "h:mm")} - ${formatInTimeZone(
                     session.sessionEndTime ?? addHours(session.sessionDate, 1.5),
                     timeZone,
                     "h:mm a",
                   )}`;
                   const completed = session.occurred;
                   const cancelled = session.status === SessionStatus.Cancelled;
+                  const rescheduled =
+                    session.status === SessionStatus.Rescheduled && !completed && !cancelled;
                   const sessionLabel = sessionDisplayName(
                     session.session?.sessionName ?? session.sessionType ?? "",
                   );
@@ -175,12 +179,17 @@ export function ListView({
                               ) : completed ? (
                                 <>
                                   <CheckCircle2 aria-hidden className="size-3" />
-                                  Occurred
+                                  Attended
                                 </>
                               ) : (
-                                "Scheduled"
+                                "Not marked"
                               )}
                             </span>
+                            {rescheduled && (
+                              <span className="inline-flex items-center rounded-full border border-shamiri-text-dark-grey/25 bg-shell px-2 py-0.5 text-[0.6875rem] font-semibold text-shamiri-text-dark-grey">
+                                Rescheduled
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

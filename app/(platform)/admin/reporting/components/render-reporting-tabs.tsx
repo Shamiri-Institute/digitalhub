@@ -10,7 +10,7 @@ export default function RenderAdminReportingTabs() {
   return (
     <>
       <PageHeading title="Expenses" />
-      <TabToggleNavigation options={expensesReportOptions} />
+      <TabToggleNavigation options={expensesReportOptions} className="px-0" />
     </>
   );
 }

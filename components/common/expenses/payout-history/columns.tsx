@@ -2,13 +2,11 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
-import Image from "next/image";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ImplementerPayoutHistoryType } from "#/app/(platform)/admin/reporting/expenses/payout-history/actions";
 import PayoutActionsDropdown from "#/components/common/expenses/payout-history/payout-actions-dropdown";
 import type { PayoutHistoryEntry } from "#/lib/actions/expenses/payout-history";
 import { sortBy } from "#/lib/table-view";
-import ArrowDownIcon from "#/public/icons/arrow-drop-down.svg";
-import ArrowUpIcon from "#/public/icons/arrow-up-icon.svg";
 
 export const columns: ColumnDef<PayoutHistoryEntry>[] = [
   {
@@ -20,12 +18,12 @@ export const columns: ColumnDef<PayoutHistoryEntry>[] = [
           aria-label={row.getIsExpanded() ? "Hide details" : "Show details"}
           aria-expanded={row.getIsExpanded()}
           onClick={row.getToggleExpandedHandler()}
-          className="cursor-pointer px-4 py-2"
+          className="relative touch-target flex h-full w-full cursor-pointer items-center justify-center px-2 py-2 text-shamiri-text-grey hover:text-shamiri-black"
         >
           {row.getIsExpanded() ? (
-            <Image unoptimized preload src={ArrowUpIcon} alt="" width={16} height={16} />
+            <ChevronDown aria-hidden className="size-4 transition-transform" />
           ) : (
-            <Image unoptimized preload src={ArrowDownIcon} alt="" width={16} height={16} />
+            <ChevronRight aria-hidden className="size-4 transition-transform" />
           )}
         </button>
       );

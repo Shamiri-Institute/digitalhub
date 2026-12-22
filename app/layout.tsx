@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Urbanist } from "next/font/google";
 import { CookieConsent } from "#/components/common/cookie-consent";
 import { Providers } from "#/components/providers";
@@ -22,6 +22,14 @@ export const metadata: Metadata = {
     default: "Shamiri Digital Hub",
   },
   description: "The operational back-end for the Shamiri Institute",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

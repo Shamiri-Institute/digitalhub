@@ -8,14 +8,14 @@ export default function PageFooter() {
         <div className="flex flex-col-reverse gap-2 text-xs text-shamiri-text-grey sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Shamiri Institute Inc.</p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <BugReportButton className="text-left transition-colors hover:text-shamiri-black hover:underline" />
+            <BugReportButton className="relative touch-target inline-flex items-center text-left transition-colors hover:text-shamiri-black hover:underline" />
             <a
               href="mailto:tech-support@shamiri.institute?subject=Help%20with%20Shamiri%20Hub"
-              className="transition-colors hover:text-shamiri-black hover:underline"
+              className="relative touch-target inline-flex items-center transition-colors hover:text-shamiri-black hover:underline"
             >
               Support
             </a>
-            <CookieSettingsButton className="text-left transition-colors hover:text-shamiri-black hover:underline" />
+            <CookieSettingsButton className="relative touch-target inline-flex items-center text-left transition-colors hover:text-shamiri-black hover:underline" />
           </div>
         </div>
       </div>

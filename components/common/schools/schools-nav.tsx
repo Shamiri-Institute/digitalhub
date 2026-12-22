@@ -47,8 +47,11 @@ export default function SchoolsNav({ role }: { role: ImplementerRole | undefined
             : [];
 
   return (
-    <nav aria-label="School sections" className="flex overflow-x-auto no-scrollbar">
-      <div className="inline-flex items-center gap-0.5 rounded-[0.625rem] bg-shell p-0.5 ring-1 ring-black/[0.04] ring-inset">
+    <nav
+      aria-label="School sections"
+      className="no-scrollbar -mx-4 -my-1.5 flex overflow-x-auto overscroll-x-contain px-4 py-1.5 scroll-px-4 md:mx-0 md:px-0"
+    >
+      <div className="inline-flex shrink-0 items-center gap-0.5 rounded-[0.625rem] bg-shell p-0.5 ring-1 ring-black/[0.04] ring-inset">
         {options.map((option) => {
           const active = pathname === option.href;
           return (
@@ -57,7 +60,7 @@ export default function SchoolsNav({ role }: { role: ImplementerRole | undefined
               href={option.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative touch-target flex h-8 items-center rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue",
+                "relative touch-target flex h-8 pointer-coarse:h-10 items-center rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue",
                 active
                   ? "bg-white text-shamiri-black shadow-panel"
                   : "text-shamiri-text-dark-grey hover:bg-black/[0.04] hover:text-shamiri-black",

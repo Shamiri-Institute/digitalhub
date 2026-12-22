@@ -82,6 +82,7 @@ export const columns = ({
     },
     {
       header: "Average Rating",
+      meta: { priority: "secondary" },
       cell: ({ row }) => {
         const rating = row.original.averageRating ?? 0;
         return <DataTableRatingStars rating={rating} />;
@@ -102,10 +103,12 @@ export const columns = ({
       accessorKey: "groupName",
       header: "Group Name",
       id: "Group Name",
+      meta: { priority: "tablet" },
     },
     {
       id: "Supervisor",
       header: "Supervisor",
+      meta: { priority: "optional" },
       cell: ({ row }) => {
         return role === ImplementerRole.HUB_COORDINATOR || role === ImplementerRole.ADMIN ? (
           <div>{row.original.supervisorName}</div>
@@ -115,6 +118,7 @@ export const columns = ({
     {
       header: "Phone Number",
       id: "Phone Number",
+      meta: { priority: "tablet" },
       accessorFn: (row) => {
         try {
           return row.cellNumber && parsePhoneNumberWithError(row.cellNumber, "KE").formatNational();

@@ -97,7 +97,7 @@ function AddHubManagerForm({ hubId, onDone }: { hubId: string; onDone: () => voi
           <DialogTitle className="text-xl">Add hub manager</DialogTitle>
           <DialogDescription>They can sign in as soon as they are added.</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-4 py-4">
+        <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2">
           {REQUIRED_FIELDS.map(({ name, label, type }) => (
             <FormField
               key={name}

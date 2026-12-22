@@ -8,7 +8,6 @@ import {
   SupervisorTodaySkeleton,
 } from "#/components/common/session/supervisor-today";
 import PageFooter from "#/components/ui/page-footer";
-import { Separator } from "#/components/ui/separator";
 import { getHubScheduleStats } from "#/lib/actions/hub";
 import {
   fetchHubFellowRatings,
@@ -60,7 +59,6 @@ export default async function SupervisorSchedulePage({
             loadedTimeZone={schedule.timeZone}
           />
         </Suspense>
-        <Separator className="bg-shamiri-light-grey" />
         <ScheduleCalendar
           aria-label="Session schedule"
           sessions={schedule.sessions}

@@ -50,9 +50,9 @@ export default function RenderReportingTabs() {
   return (
     <>
       <PageHeading title={sectionTitle} />
-      {isFellowReports && <TabToggleNavigation options={fellowReportOptions} />}
-      {isSchoolReports && <TabToggleNavigation options={schoolReportOptions} />}
-      {isExpenses && <TabToggleNavigation options={expensesReportOptions} />}
+      {isFellowReports && <TabToggleNavigation options={fellowReportOptions} className="px-0" />}
+      {isSchoolReports && <TabToggleNavigation options={schoolReportOptions} className="px-0" />}
+      {isExpenses && <TabToggleNavigation options={expensesReportOptions} className="px-0" />}
     </>
   );
 }

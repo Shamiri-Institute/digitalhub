@@ -78,7 +78,7 @@ export default function MainFellowsDatatable({
           onOpenChange={(open) => setDialog(open ? { kind: "add" } : null)}
           mode={"add"}
         >
-          <DialogTrigger render={<Button variant="outline" className="bg-white" />}>
+          <DialogTrigger render={<Button variant="brand" className="flex gap-2" />}>
             <Plus className="h-4 w-4" />
             Add new fellow
           </DialogTrigger>

@@ -21,6 +21,7 @@ import type {
   FellowSessionRatingAverages,
   fetchFellowDataCompletenessData,
 } from "#/app/(platform)/hc/fellows/actions";
+import { CHART_STRIP_CLASS } from "#/components/charts/chart-skeleton";
 import { categoryColor, sessionLabel } from "#/components/charts/constants";
 import ChartCard from "#/components/ui/chart-card";
 import { FELLOW_DROP_OUT_REASONS } from "#/lib/app-constants/constants";
@@ -47,7 +48,7 @@ export default function FellowsCharts({
     }));
 
   return (
-    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 md:grid-cols-4">
+    <div className={CHART_STRIP_CLASS}>
       <ChartCard title="Attendances" showCardFooter={false}>
         {formattedAttendanceData?.length ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -75,6 +76,7 @@ export default function FellowsCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={307} height={307} aria-label="Drop out reasons">
               <Pie
+                isAnimationActive={false}
                 data={dropoutData.map((reason) => ({
                   ...reason,
                   fill: categoryColor(reason.name, FELLOW_DROP_OUT_REASONS),
@@ -83,8 +85,8 @@ export default function FellowsCharts({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"
@@ -103,6 +105,7 @@ export default function FellowsCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={250} height={250} aria-label="Fellows information completion">
               <Pie
+                isAnimationActive={false}
                 data={fellowsDataCompletenessPercentage.map((entry) => ({
                   ...entry,
                   fill:
@@ -114,8 +117,8 @@ export default function FellowsCharts({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"

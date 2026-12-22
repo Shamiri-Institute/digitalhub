@@ -28,7 +28,7 @@ function FilterSelect({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   return (
-    <label className="flex min-w-48 flex-col gap-1 text-sm font-medium">
+    <label className="flex w-full flex-col gap-1 text-sm font-medium sm:w-48">
       {label}
       <Select
         value={selectedId ?? ALL_OPTIONS}

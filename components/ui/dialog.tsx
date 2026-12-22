@@ -95,7 +95,7 @@ function DialogContent({
             // A sheet from the bottom edge on phones, where thumbs are; a centred card from sm up.
             // Clipped without becoming a scroll box, so its header and footer stick to the screen.
             // Its children may shrink, so a wide table scrolls in its own box instead of being cut off.
-            "relative z-50 grid w-full max-w-lg gap-4 overflow-clip *:min-w-0 rounded-t-2xl bg-background p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-dialog outline-none transition-[translate,scale,opacity] duration-300 ease-drawer data-starting-style:translate-y-full data-ending-style:translate-y-full data-ending-style:duration-200 sm:rounded-2xl sm:pb-6 sm:duration-200 sm:ease-out-quint sm:data-starting-style:translate-y-2 sm:data-starting-style:scale-[0.97] sm:data-starting-style:opacity-0 sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-[0.98] sm:data-ending-style:opacity-0 sm:data-ending-style:duration-150",
+            "relative z-50 grid w-full max-w-lg gap-4 overflow-clip *:min-w-0 rounded-t-2xl bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-dialog outline-none transition-[translate,scale,opacity] duration-300 ease-drawer data-starting-style:translate-y-full data-ending-style:translate-y-full data-ending-style:duration-200 sm:rounded-2xl sm:p-6 sm:pb-6 sm:duration-200 sm:ease-out-quint sm:data-starting-style:translate-y-2 sm:data-starting-style:scale-[0.97] sm:data-starting-style:opacity-0 sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-[0.98] sm:data-ending-style:opacity-0 sm:data-ending-style:duration-150",
             className,
           )}
           initialFocus={() => {
@@ -138,7 +138,7 @@ function DialogContent({
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "sticky top-0 z-10 flex flex-col gap-1.5 bg-background pr-8 text-left shadow-[0_0_0_2.5rem_var(--color-background)] [clip-path:inset(-2.5rem_-1.5rem_0_-1.5rem)]",
+      "sticky top-0 z-10 flex flex-col gap-1.5 bg-background pr-8 text-left shadow-[0_0_0_2.5rem_var(--color-background)] [clip-path:inset(-2.5rem_-1rem_0_-1rem)] sm:[clip-path:inset(-2.5rem_-1.5rem_0_-1.5rem)]",
       className,
     )}
     {...props}
@@ -149,7 +149,7 @@ DialogHeader.displayName = "DialogHeader";
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "sticky bottom-0 z-10 flex flex-wrap gap-2 bg-background shadow-[0_0_0_1.5rem_var(--color-background)] [clip-path:inset(0_-1.5rem_-1.5rem_-1.5rem)] sm:flex-row sm:justify-end",
+      "sticky bottom-0 z-10 flex flex-col-reverse gap-2 bg-background shadow-[0_0_0_1.5rem_var(--color-background)] [clip-path:inset(0_-1rem_-1rem_-1rem)] sm:flex-row sm:flex-wrap sm:justify-end sm:[clip-path:inset(0_-1.5rem_-1.5rem_-1.5rem)]",
       className,
     )}
     {...props}

@@ -13,12 +13,12 @@ export default function AdminAccessDataTable({ admins }: { admins: ImplementerAd
   const [showAdd, setShowAdd] = useState(false);
 
   return (
-    <div className="space-y-3 py-10">
+    <div className="space-y-3">
       <DataTable
         urlState
         data={admins}
         columns={columns}
-        className="data-table data-table-action bg-white lg:mt-4"
+        className="data-table data-table-action bg-white"
         emptyStateMessage="No users found"
         getRowCanExpand={() => false}
         renderTableActions={

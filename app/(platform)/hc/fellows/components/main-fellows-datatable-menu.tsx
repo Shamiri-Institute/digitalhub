@@ -58,9 +58,9 @@ export default function MainFellowsDatatableMenu({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openDialog("dropout", fellow)}>
               {fellow.droppedOut ? (
-                <div className="text-shamiri-red">Undo drop out</div>
+                <div className="text-shamiri-black">Undo drop out</div>
               ) : (
-                <div className="text-shamiri-red">Drop-out fellow</div>
+                <div className="text-shamiri-light-red">Drop-out fellow</div>
               )}
             </DropdownMenuItem>
           </>

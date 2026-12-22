@@ -70,8 +70,9 @@ export default function SchoolLeftPanel({ school }: { open?: boolean; school: Sc
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
           <CountWidget
+            className="w-full sm:w-auto"
             stats={[
               { title: "Sessions", count: school.interventionSessionsCount },
               { title: "Groups", count: school.interventionGroupsCount },
@@ -83,8 +84,9 @@ export default function SchoolLeftPanel({ school }: { open?: boolean; school: Sc
               <Button
                 variant="outline"
                 size="sm"
+                nativeButton={false}
                 render={<a href={primaryPhone.href} aria-label={`Call ${primaryPhone.label}`} />}
-                className="h-9 gap-1.5 bg-white text-shamiri-new-blue"
+                className="relative touch-target h-9 gap-1.5 bg-white text-shamiri-new-blue"
               >
                 <Phone aria-hidden className="size-3.5" />
                 <span className="hidden sm:inline tabular-nums">{primaryPhone.label}</span>
@@ -96,7 +98,7 @@ export default function SchoolLeftPanel({ school }: { open?: boolean; school: Sc
               variant="outline"
               size="sm"
               onClick={() => setDetailsOpen(true)}
-              className="h-9 gap-1.5 bg-white"
+              className="relative touch-target h-9 gap-1.5 bg-white"
             >
               <Info aria-hidden className="size-3.5 text-shamiri-text-grey" />
               <span>School details</span>

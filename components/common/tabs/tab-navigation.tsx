@@ -30,9 +30,11 @@ export default function TabToggleNavigation({
   }, [pathname, options, router]);
 
   return (
-    <div className={cn("container flex", className)}>
+    <div
+      className={cn("container flex overflow-x-auto no-scrollbar overscroll-x-contain", className)}
+    >
       <ToggleGroup
-        className="form-toggle"
+        className="form-toggle shrink-0"
         defaultValue={currentTab?.name ?? ""}
         onValueChange={(value) => {
           const tab = options.find((tab) => tab.name === value);

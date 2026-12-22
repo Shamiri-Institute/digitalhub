@@ -61,7 +61,10 @@ export default function SchoolsBreadcrumb({
           <Icons.arrowLeft className="size-4" />
         </Link>
         <div className="flex min-w-0 items-center gap-2 text-shamiri-text-grey">
-          <Link href={backHref} className="shrink-0 hover:text-shamiri-new-blue">
+          <Link
+            href={backHref}
+            className="relative touch-target shrink-0 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue hover:text-shamiri-new-blue"
+          >
             {role === "ADMIN" ? "Hubs" : "Schools"}
           </Link>
           {role === "ADMIN" && selectedSchool?.hub?.hubName && (
@@ -74,11 +77,11 @@ export default function SchoolsBreadcrumb({
           )}
           <span aria-hidden>/</span>
           <Popover>
-            <PopoverTrigger className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 font-medium text-shamiri-black transition-colors hover:bg-black/[0.04]">
+            <PopoverTrigger className="relative touch-target flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 font-medium text-shamiri-black transition-colors hover:bg-black/[0.04] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue">
               <span className="truncate">{selectedSchool?.schoolName}</span>
               <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" />
             </PopoverTrigger>
-            <PopoverContent className="w-72 p-0" align="start">
+            <PopoverContent className="w-72 max-w-[calc(100vw-1.5rem)] p-0" align="start">
               <Command>
                 <span className="px-3.5 pb-1 pt-2.5 text-[0.6875rem] font-medium uppercase tracking-caps text-muted-foreground">
                   Switch school
@@ -118,7 +121,7 @@ export default function SchoolsBreadcrumb({
       </div>
 
       {schools.length > 1 && (
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
           <span className="text-xs tabular-nums text-shamiri-text-grey">
             {schoolIndex >= 0 ? `${schoolIndex + 1} of ${schools.length}` : null}
           </span>

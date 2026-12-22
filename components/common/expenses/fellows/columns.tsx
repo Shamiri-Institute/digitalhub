@@ -1,19 +1,17 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import Image from "next/image";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { HubFellowsAttendancesType } from "#/app/(platform)/hc/reporting/expenses/fellows/actions";
 import type { SupervisorFellowsAttendancesType } from "#/app/(platform)/sc/reporting/expenses/fellows/actions";
 import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-number";
 import { Badge } from "#/components/ui/badge";
 import { Checkbox } from "#/components/ui/checkbox";
-import ArrowDownIcon from "#/public/icons/arrow-drop-down.svg";
-import ArrowUpIcon from "#/public/icons/arrow-up-icon.svg";
 import { formatCalendarDate } from "#/lib/date-utils";
 
 export const columns: ColumnDef<HubFellowsAttendancesType | SupervisorFellowsAttendancesType>[] = [
   {
-    id: "button",
+    id: "expand",
     cell: ({ row }) => {
       return (
         <button
@@ -21,12 +19,12 @@ export const columns: ColumnDef<HubFellowsAttendancesType | SupervisorFellowsAtt
           aria-label={row.getIsExpanded() ? "Hide details" : "Show details"}
           aria-expanded={row.getIsExpanded()}
           onClick={row.getToggleExpandedHandler()}
-          className="cursor-pointer px-4 py-2"
+          className="relative touch-target flex h-full w-full cursor-pointer items-center justify-center px-2 py-2 text-shamiri-text-grey hover:text-shamiri-black"
         >
           {row.getIsExpanded() ? (
-            <Image unoptimized preload src={ArrowUpIcon} alt="" width={16} height={16} />
+            <ChevronDown aria-hidden className="size-4 transition-transform" />
           ) : (
-            <Image unoptimized preload src={ArrowDownIcon} alt="" width={16} height={16} />
+            <ChevronRight aria-hidden className="size-4 transition-transform" />
           )}
         </button>
       );
@@ -37,36 +35,91 @@ export const columns: ColumnDef<HubFellowsAttendancesType | SupervisorFellowsAtt
   {
     accessorKey: "fellowName",
     header: "Fellow Name",
+    cell: ({ getValue }) => {
+      const value = getValue<string | null | undefined>() ?? "";
+      return (
+        <span className="block max-w-[130px] truncate" title={value || undefined}>
+          {value}
+        </span>
+      );
+    },
   },
   {
     accessorKey: "hub",
     header: "Hub",
+    meta: { priority: "optional" },
+    cell: ({ getValue }) => {
+      const value = getValue<string | null | undefined>() ?? "";
+      return (
+        <span className="block max-w-[110px] truncate" title={value || undefined}>
+          {value}
+        </span>
+      );
+    },
   },
   {
     accessorKey: "supervisorName",
-    header: "Supervisor Name",
+    id: "Supervisor Name",
+    header: () => (
+      <span className="block max-w-[5.75rem] whitespace-normal leading-tight">Supervisor Name</span>
+    ),
+    meta: { headerClassName: "whitespace-normal", priority: "tablet" },
+    cell: ({ getValue }) => {
+      const value = getValue<string | null | undefined>() ?? "";
+      return (
+        <span className="block max-w-[120px] truncate" title={value || undefined}>
+          {value}
+        </span>
+      );
+    },
   },
   {
     accessorKey: "specialSession",
-    header: "Special Session",
+    id: "Special Session",
+    header: () => (
+      <span className="block max-w-[4.5rem] whitespace-normal leading-tight">Special Session</span>
+    ),
+    meta: { numeric: true, headerClassName: "whitespace-normal", priority: "optional" },
   },
   {
     accessorKey: "preVsMain",
-    header: "Pre vs Main sessions",
+    id: "Pre vs Main sessions",
+    header: () => (
+      <span className="block max-w-[6rem] whitespace-normal leading-tight">
+        Pre vs Main sessions
+      </span>
+    ),
+    meta: { headerClassName: "whitespace-normal", priority: "optional" },
   },
   {
     accessorKey: "trainingSupervision",
-    header: "Training vs Supervision",
+    id: "Training vs Supervision",
+    header: () => (
+      <span className="block max-w-[6rem] whitespace-normal leading-tight">
+        Training vs Supervision
+      </span>
+    ),
+    meta: { headerClassName: "whitespace-normal", priority: "optional" },
   },
   {
     accessorKey: "paidAmount",
-    header: "Paid Amount (KES)",
-    meta: { numeric: true },
+    id: "Paid Amount (KES)",
+    header: () => (
+      <span className="block max-w-[5.5rem] whitespace-normal leading-tight">
+        Paid Amount (KES)
+      </span>
+    ),
+    meta: { numeric: true, headerClassName: "whitespace-normal", priority: "secondary" },
   },
   {
     accessorKey: "totalAmount",
-    header: "Total Amount (KES)",
-    meta: { numeric: true },
+    id: "Total Amount (KES)",
+    header: () => (
+      <span className="block max-w-[5.5rem] whitespace-normal leading-tight">
+        Total Amount (KES)
+      </span>
+    ),
+    meta: { numeric: true, headerClassName: "whitespace-normal" },
   },
 ];
 
@@ -111,6 +164,7 @@ export const subColumns: ColumnDef<
     accessorKey: "mpesaNo",
     header: "MPESA Number",
     id: "MPESA Number",
+    meta: { priority: "tablet" },
     cell: ({ row }) => {
       return RenderParsedPhoneNumber(row.original.mpesaNo ?? undefined);
     },
@@ -118,10 +172,12 @@ export const subColumns: ColumnDef<
   {
     accessorKey: "schoolVenue",
     header: "School/Venue",
+    meta: { priority: "secondary" },
   },
   {
     accessorKey: "dateOfAttendance",
     header: "Date of attendance",
+    meta: { priority: "tablet" },
     cell: ({ row }) => {
       return row.original.dateOfAttendance
         ? formatCalendarDate(new Date(row.original.dateOfAttendance))
@@ -131,6 +187,7 @@ export const subColumns: ColumnDef<
   {
     accessorKey: "dateMarked",
     header: "Date marked",
+    meta: { priority: "optional" },
     cell: ({ row }) => {
       return formatCalendarDate(new Date(row.original.dateMarked));
     },
@@ -138,6 +195,7 @@ export const subColumns: ColumnDef<
   {
     accessorKey: "group",
     header: "Group",
+    meta: { priority: "optional" },
   },
   {
     accessorKey: "amount",

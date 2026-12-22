@@ -1,30 +1,38 @@
+import { Fragment } from "react";
 import { CASE_STATUS_COLORS } from "#/components/charts/constants";
 import { getClinicalCasesStats } from "../action";
 
 export default async function ClinicalCasesStats() {
   const { totalCases, completedCases, followUpCases, activeCases } = await getClinicalCasesStats();
   const segments = [
-    { label: "active", count: activeCases, color: CASE_STATUS_COLORS.Active },
+    { label: "Active", count: activeCases, color: CASE_STATUS_COLORS.Active },
     { label: "Follow-up", count: followUpCases, color: CASE_STATUS_COLORS.FollowUp },
     { label: "Terminated", count: completedCases, color: CASE_STATUS_COLORS.Terminated },
   ];
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">Total Cases: {totalCases}</span>
-        <div className="flex items-center gap-2 divide-x divide-shamiri-light-grey">
-          {segments.map(({ label, count, color }) => (
-            <div key={label} className="flex items-center gap-2 pl-2 first:pl-0">
-              <svg aria-hidden="true" className="size-2" viewBox="0 0 8 8">
+    <div className="flex w-full flex-1 flex-col gap-3 sm:gap-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
+        <div className="flex items-center rounded-lg border bg-background-secondary px-3 py-2 sm:mr-auto sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
+          <span className="text-sm font-medium tabular-nums text-shamiri-black">
+            Total Cases: {totalCases}
+          </span>
+        </div>
+        {segments.map(({ label, count, color }, index) => (
+          <Fragment key={label}>
+            {index > 0 && (
+              <div aria-hidden="true" className="hidden h-4 w-px bg-shamiri-light-grey sm:block" />
+            )}
+            <div className="flex items-center gap-2 rounded-lg border bg-white px-3 py-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
+              <svg aria-hidden="true" className="size-2 shrink-0" viewBox="0 0 8 8">
                 <circle cx="4" cy="4" r="4" fill={color} />
               </svg>
-              <span className="text-sm font-medium">
+              <span className="text-sm font-medium tabular-nums text-shamiri-text-dark-grey">
                 {count} {label}
               </span>
             </div>
-          ))}
-        </div>
+          </Fragment>
+        ))}
       </div>
       {/* Segment widths are case counts in the viewBox, so the bar needs no inline style. */}
       <svg

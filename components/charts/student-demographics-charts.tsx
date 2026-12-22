@@ -53,7 +53,7 @@ export default function HubStudentDemographicsCharts({
   const studentsWithGender = sumOf(formatedStudentsGroupedByGender);
 
   return (
-    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
       <ChartCard
         title="Students grouped by form"
         description={recordedBasis(studentsWithForm, totalStudents, "form")}
@@ -63,6 +63,7 @@ export default function HubStudentDemographicsCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={307} height={307} aria-label="Students grouped by form">
               <Pie
+                isAnimationActive={false}
                 data={formatedStudentsGroupedByForm}
                 dataKey="value"
                 nameKey="form"
@@ -93,13 +94,14 @@ export default function HubStudentDemographicsCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={307} height={307} aria-label="Students grouped by age">
               <Pie
+                isAnimationActive={false}
                 data={formatedStudentsGroupedByAge}
                 dataKey="value"
                 nameKey="age"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               />
               <Tooltip
                 formatter={(value) => `${value} students`}
@@ -119,6 +121,7 @@ export default function HubStudentDemographicsCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={307} height={307} aria-label="Students grouped by gender">
               <Pie
+                isAnimationActive={false}
                 data={formatedStudentsGroupedByGender}
                 dataKey="value"
                 nameKey="gender"

@@ -54,16 +54,19 @@ export const columns = ({
       accessorKey: "schoolName",
       header: "School name",
       id: "School name",
+      meta: { cellClassName: "max-w-[9.5rem] sm:max-w-64" },
       cell: ({ row }) => {
         const name = row.original.schoolName;
-        if (!baseRoute) return <span className="font-medium text-shamiri-black">{name}</span>;
+        if (!baseRoute) {
+          return <span className="block truncate font-medium text-shamiri-black">{name}</span>;
+        }
         return (
           <Link
             href={`${baseRoute}/${row.original.visibleId}/sessions`}
             prefetch={false}
-            className="font-medium text-shamiri-black transition-colors hover:text-shamiri-new-blue hover:underline"
+            className="inline-flex min-h-10 max-w-full items-center py-1 font-medium text-shamiri-black transition-colors hover:text-shamiri-new-blue hover:underline"
           >
-            {name}
+            <span className="truncate">{name}</span>
           </Link>
         );
       },
@@ -72,21 +75,25 @@ export const columns = ({
       header: "School ID",
       id: "School ID",
       accessorKey: "visibleId",
+      meta: { priority: "optional" },
     },
     {
       accessorKey: "schoolCounty",
       header: "County",
       id: "County",
+      meta: { priority: "secondary" },
     },
     {
       accessorKey: "schoolSubCounty",
       header: "Sub - county",
       id: "Sub - county",
+      meta: { priority: "optional" },
     },
     {
       header: "Point teacher",
       accessorKey: "pointPersonName",
       id: "Point teacher",
+      meta: { priority: "optional" },
     },
     {
       header: "Point teacher phone no.",
@@ -95,6 +102,7 @@ export const columns = ({
       accessorFn: (row) => RenderParsedPhoneNumber(row.pointPersonPhone ?? undefined),
       // An invalid number renders as a warning element, not text.
       enableSorting: false,
+      meta: { priority: "optional" },
     },
     {
       accessorKey: "numbersExpected",
@@ -106,6 +114,7 @@ export const columns = ({
       accessorFn: (row) => row.assignedSupervisor?.supervisorName,
       header: "Point supervisor",
       id: "Point supervisor",
+      meta: { priority: "tablet" },
     },
     {
       header: "Point supervisor phone no.",
@@ -113,15 +122,18 @@ export const columns = ({
       accessorFn: (row) => RenderParsedPhoneNumber(row.assignedSupervisor?.cellNumber ?? undefined),
       // An invalid number renders as a warning element, not text.
       enableSorting: false,
+      meta: { priority: "optional" },
     },
     {
       header: "Point supervisor email",
       id: "Point supervisor email",
       accessorFn: (row) => row.assignedSupervisor?.supervisorEmail,
+      meta: { priority: "optional" },
     },
     {
       header: "Upcoming session",
       id: "Upcoming session",
+      meta: { priority: "secondary" },
       accessorFn: (row) => {
         const firstUpcoming = nextUpcomingSession(row);
         if (firstUpcoming) {
@@ -136,6 +148,7 @@ export const columns = ({
     {
       header: "Report submission",
       id: "Report submission",
+      meta: { priority: "secondary" },
       cell: ({ row }) => {
         const sessions = row.original.interventionSessions
           .filter((session) => {
@@ -166,6 +179,7 @@ export const columns = ({
     {
       header: "Date added",
       id: "Date added",
+      meta: { priority: "optional" },
       accessorFn: (row) => formatCalendarDate(row.createdAt),
       sortingFn: sortBy((school) => school.createdAt),
     },
@@ -173,9 +187,11 @@ export const columns = ({
       header: "Type",
       id: "Type",
       accessorKey: "schoolType",
+      meta: { priority: "optional" },
     },
     {
       header: "Active status",
+      meta: { priority: "tablet" },
       cell: ({ row }) =>
         row.original.archivedAt || row.original.droppedOut ? (
           <Badge variant="destructive">Inactive</Badge>

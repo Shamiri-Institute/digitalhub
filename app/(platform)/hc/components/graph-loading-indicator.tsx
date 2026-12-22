@@ -1,26 +1,16 @@
-const shimmer =
-  "before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-linear-to-r before:from-transparent before:via-white/60 before:to-transparent";
+import ChartSkeleton, { CHART_STRIP_CLASS } from "#/components/charts/chart-skeleton";
 
 export default function GraphLoadingIndicator() {
   return (
-    <div className="grid grid-cols-2 gap-5 py-5 md:grid-cols-4">
-      <CardSkeleton />
-      <CardSkeleton />
-      <CardSkeleton />
-      <CardSkeleton />
+    <div className={CHART_STRIP_CLASS}>
+      <ChartSkeleton />
+      <ChartSkeleton />
+      <ChartSkeleton />
+      <ChartSkeleton />
     </div>
   );
 }
 
 export function CardSkeleton() {
-  return (
-    <div className={`${shimmer} relative overflow-hidden rounded-xl bg-muted p-2 shadow-xs`}>
-      <div className="flex p-4">
-        <div className="ml-2 h-4 w-32 rounded-md bg-shamiri-light-grey text-sm font-medium" />
-      </div>
-      <div className="flex items-center justify-center">
-        <div className="h-64 w-64 rounded-full bg-shamiri-light-grey" />
-      </div>
-    </div>
-  );
+  return <ChartSkeleton />;
 }

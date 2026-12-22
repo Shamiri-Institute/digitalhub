@@ -92,7 +92,7 @@ export default function HubSettingsForm({
           <SessionTypeGroups storedById={storedById} />
         </SettingsSection>
         {unsavedChangeCount > 0 && (
-          <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t bg-white px-4 py-3">
+          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex items-center justify-between gap-3 border-t bg-white px-4 py-3 md:bottom-0">
             <output className="text-sm font-medium">
               {unsavedChangeCount} unsaved {unsavedChangeCount === 1 ? "change" : "changes"}
             </output>

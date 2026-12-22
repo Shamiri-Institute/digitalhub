@@ -49,10 +49,12 @@ export default function HubStudentsDetailsCharts({
     };
   });
 
-  const filteredFormatedDropOutReasons = studentsDropOutReasonsGroupedByReason.map((reason) => ({
-    name: reason?.dropOutReason ?? "",
-    value: reason.count,
-  }));
+  const filteredFormatedDropOutReasons = studentsDropOutReasonsGroupedByReason
+    .filter((reason) => Boolean(reason?.dropOutReason?.trim()) && reason.count > 0)
+    .map((reason) => ({
+      name: reason.dropOutReason ?? "",
+      value: reason.count,
+    }));
 
   const formatedStudentsDropOutReasons = filteredFormatedDropOutReasons.reduce(
     (acc, val) => {
@@ -70,7 +72,7 @@ export default function HubStudentsDetailsCharts({
   );
 
   return (
-    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 md:grid-cols-4">
+    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 xl:grid-cols-4">
       <ChartCard title="Attendance" showCardFooter={false}>
         {filteredFormatedSessions?.length ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -94,6 +96,7 @@ export default function HubStudentsDetailsCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={307} height={307} aria-label="Drop-out reasons">
               <Pie
+                isAnimationActive={false}
                 data={formatedStudentsDropOutReasons.map((reason) => ({
                   ...reason,
                   fill: categoryColor(reason.name, STUDENT_DROPOUT_REASONS),
@@ -102,8 +105,8 @@ export default function HubStudentsDetailsCharts({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"
@@ -122,6 +125,7 @@ export default function HubStudentsDetailsCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={250} height={250} aria-label="Student information completion">
               <Pie
+                isAnimationActive={false}
                 data={studentInfoCompletion.map((entry) => ({
                   ...entry,
                   fill:
@@ -133,8 +137,8 @@ export default function HubStudentsDetailsCharts({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"

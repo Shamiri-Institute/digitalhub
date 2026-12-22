@@ -33,11 +33,11 @@ export default function HubBreadcrumb({
 
   return (
     <nav aria-label="Breadcrumb">
-      <div className="flex items-center gap-x-5 text-shamiri-text-dark-grey">
+      <div className="flex items-center gap-x-2.5 text-shamiri-text-dark-grey sm:gap-x-4">
         <button
           type="button"
           aria-label="Back"
-          className="arrow-button shrink-0 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+          className="relative touch-target arrow-button shrink-0 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
           onClick={() => router.back()}
         >
           <Icons.arrowLeft className="h-4 w-4" />
@@ -45,18 +45,18 @@ export default function HubBreadcrumb({
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/admin/hubs"
-            className="shrink-0 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue hover:text-shamiri-new-blue"
+            className="relative touch-target shrink-0 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue hover:text-shamiri-new-blue"
           >
             Hubs
           </Link>
           <span aria-hidden>/</span>
           <Popover>
-            <PopoverTrigger className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue font-semibold text-foreground">
+            <PopoverTrigger className="relative touch-target flex min-w-0 cursor-pointer items-center gap-2 rounded-sm font-semibold text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue">
               <span className="max-w-64 truncate">{currentHub.hubName}</span>
               <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
               <span className="sr-only">, switch hub</span>
             </PopoverTrigger>
-            <PopoverContent className="w-full p-0" align="start">
+            <PopoverContent className="w-72 max-w-[calc(100vw-1.5rem)] p-0" align="start">
               <Command
                 defaultValue={currentHub.hubName}
                 // cmdk's Enter runs onSelect, not a click; click the link so the leave guard can stop it.
@@ -83,7 +83,7 @@ export default function HubBreadcrumb({
                       asChild
                       className="flex items-center justify-between gap-3 rounded-none border-b border-grey-border px-3 last:border-b-0"
                     >
-                      <Link href={hubPath(h.id)}>
+                      <Link href={hubPath(h.id)} prefetch={false}>
                         <span className="font-medium">{h.hubName}</span>
                         <Check
                           className={cn(
@@ -129,7 +129,7 @@ function SiblingLink({
         type="button"
         disabled
         aria-label={label}
-        className="arrow-button pointer-events-none rounded-lg opacity-50"
+        className="relative touch-target arrow-button pointer-events-none rounded-lg opacity-50"
       >
         {children}
       </button>
@@ -138,8 +138,9 @@ function SiblingLink({
   return (
     <Link
       href={href(hub.id)}
+      prefetch={false}
       aria-label={`${label}: ${hub.hubName}`}
-      className="arrow-button rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+      className="relative touch-target arrow-button rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
     >
       {children}
     </Link>

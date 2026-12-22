@@ -31,6 +31,9 @@ export default async function FellowPage() {
         <Suspense fallback={<GraphLoadingIndicator />}>
           <FellowsChartsWrapper coordinator={{ assignedHubId: hubId }} />
         </Suspense>
+
+        <Separator />
+
         <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg" />}>
           <FellowsTable
             hubId={hubId}

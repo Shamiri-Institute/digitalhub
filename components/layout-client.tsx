@@ -212,7 +212,7 @@ export function LayoutClient({
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [quickRecord, setQuickRecord] = useState<WorkspaceHit | null>(null);
   const [loading, setLoading] = useState(false);
-  // "auto" until the user picks: a rail below 80rem, the full sidebar above. CSS draws it from
+  // "auto" until the user picks: a rail below 68rem, the full sidebar above. CSS draws it from
   // data-sidebar, so the server's HTML is right at any width; the JS below only follows.
   const [sidebar, setSidebar] = useState(sidebarPreference);
   const isNarrow = useMediaQuery(railQuery, false);
@@ -438,7 +438,7 @@ export function LayoutClient({
       {/* Desktop sidebar */}
       <aside
         aria-label="Sidebar"
-        className="sticky top-0 hidden h-dvh flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-3 no-scrollbar print:hidden md:flex rail:px-2.5"
+        className="sticky top-0 hidden h-dvh flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3 no-scrollbar print:hidden md:flex rail:px-2.5"
       >
         <div className="flex h-9 items-center gap-1 rail:flex-col rail:h-auto rail:gap-2">
           <Link
@@ -463,7 +463,7 @@ export function LayoutClient({
               onClick={toggleSidebar}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-keyshortcuts="["
-              className="grid size-8 shrink-0 place-items-center rounded-md text-shamiri-text-grey transition-colors hover:bg-black/5 hover:text-shamiri-black focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none"
+              className="relative touch-target grid size-8 shrink-0 place-items-center rounded-md text-shamiri-text-grey transition-colors hover:bg-black/5 hover:text-shamiri-black focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none"
             >
               {collapsed ? (
                 <PanelLeftOpen className="size-[1.125rem]" />
@@ -599,54 +599,57 @@ export function LayoutClient({
 
       <div className="flex min-h-dvh min-w-0 flex-col md:py-2 md:pr-2">
         {/* Phone top bar */}
-        <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-white px-3 pt-[env(safe-area-inset-top)] print:hidden md:hidden">
-          <Link
-            href={homeHref}
-            className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
-          >
-            <Icons.logoMark className="size-7 shrink-0" />
-            <span className="min-w-0">
-              <span className="block truncate font-heading text-[1.0625rem] leading-5 font-semibold tracking-tight text-shamiri-black">
-                Shamiri Hub
-              </span>
-              {workplace && (
-                <span className="block truncate text-xs leading-4 text-shamiri-text-grey">
-                  {workplace}
-                </span>
-              )}
-            </span>
-          </Link>
-          <div className="ml-auto flex items-center gap-1">
-            <button
-              type="button"
-              onClick={openCommandMenu}
-              aria-label={
-                searchesRecords ? "Search records and pages" : "Search pages and commands"
-              }
-              className="relative touch-target grid size-10 place-items-center rounded-full text-shamiri-text-dark-grey transition-colors active:bg-black/5"
+        <header className="shrink-0 border-b bg-white pt-[env(safe-area-inset-top)] print:hidden md:hidden">
+          <div className="flex h-14 items-center gap-1 px-3">
+            <Link
+              href={homeHref}
+              prefetch={false}
+              className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
             >
-              <Search className="size-5" />
-            </button>
-            {!isDesktop && bell("relative touch-target size-10")}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label="Account menu"
-                className="relative touch-target grid size-10 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
-              >
-                {avatar()}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-sm">
-                {accountSummary}
-                <DropdownMenuSeparator />
-                {hasSwitchers && (
-                  <>
-                    {renderSwitchers("flex flex-col gap-2 p-2")}
-                    <DropdownMenuSeparator />
-                  </>
+              <Icons.logoMark className="size-7 shrink-0" />
+              <span className="min-w-0">
+                <span className="block truncate font-heading text-[1.0625rem] leading-5 font-semibold tracking-tight text-shamiri-black">
+                  Shamiri Hub
+                </span>
+                {workplace && (
+                  <span className="block truncate text-xs leading-4 text-shamiri-text-grey">
+                    {workplace}
+                  </span>
                 )}
-                {accountMenuItems}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </span>
+            </Link>
+            <div className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={openCommandMenu}
+                aria-label={
+                  searchesRecords ? "Search records and pages" : "Search pages and commands"
+                }
+                className="relative touch-target grid size-10 place-items-center rounded-full text-shamiri-text-dark-grey transition-colors active:bg-black/5"
+              >
+                <Search className="size-5" />
+              </button>
+              {!isDesktop && bell("relative touch-target size-10")}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label="Account menu"
+                  className="relative touch-target grid size-10 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-shamiri-new-blue"
+                >
+                  {avatar()}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-sm">
+                  {accountSummary}
+                  <DropdownMenuSeparator />
+                  {hasSwitchers && (
+                    <>
+                      {renderSwitchers("flex flex-col gap-2 p-2")}
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
+                  {accountMenuItems}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </header>
 
@@ -675,6 +678,7 @@ export function LayoutClient({
               <li key={tab.segment} className="flex">
                 <Link
                   href={href}
+                  prefetch={false}
                   onClick={() => choose(href)}
                   aria-current={active ? "page" : undefined}
                   className="tab-bar-item"

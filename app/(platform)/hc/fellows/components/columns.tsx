@@ -9,7 +9,6 @@ import AssignFellowSupervisorSelect from "#/app/(platform)/hc/fellows/components
 import MainFellowsDatatableMenu from "#/app/(platform)/hc/fellows/components/main-fellows-datatable-menu";
 import { Icons } from "#/components/icons";
 import { Badge } from "#/components/ui/badge";
-import { Checkbox } from "#/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 
 type Supervisor = Pick<typeof supervisor.$inferSelect, "id" | "supervisorName">;
@@ -47,42 +46,13 @@ export const columns = (
 ): ColumnDef<MainFellowTableData>[] => {
   return [
     {
-      id: "checkbox",
-      header: ({ table }) => (
-        <Checkbox
-          checked={
-            table.getIsAllPageRowsSelected() ||
-            (table.getIsSomePageRowsSelected() && "indeterminate")
-          }
-          onCheckedChange={(val) => table.toggleAllPageRowsSelected(!!val)}
-          aria-label="Select all"
-          className={"h-5 w-5 border-shamiri-light-grey bg-white data-checked:bg-shamiri-new-blue"}
-        />
-      ),
-      cell: ({ row }) => {
-        return (
-          <div className="flex items-center justify-center">
-            <Checkbox
-              checked={row.getIsSelected()}
-              onCheckedChange={(val) => row.toggleSelected(!!val)}
-              aria-label="Select row"
-              className={
-                "h-5 w-5 border-shamiri-light-grey bg-white data-checked:bg-shamiri-new-blue"
-              }
-            />
-          </div>
-        );
-      },
-      enableSorting: false,
-      enableHiding: false,
-    },
-    {
       accessorKey: "fellowName",
       id: "Name",
       header: "Name",
     },
     {
       header: "Average Rating",
+      meta: { priority: "secondary" },
       cell: ({ row }) => {
         const rating = row.original.averageRating ?? 0;
         return <DataTableRatingStars rating={rating} />;
@@ -102,11 +72,12 @@ export const columns = (
     {
       accessorKey: "groupCount",
       header: "No. of groups",
-      meta: { numeric: true },
+      meta: { numeric: true, priority: "tablet" },
       id: "No. of groups",
     },
     {
       header: "Phone Number",
+      meta: { priority: "tablet" },
       cell: ({ row }) => {
         try {
           return (
@@ -139,6 +110,7 @@ export const columns = (
     },
     {
       header: "Supervisor",
+      meta: { priority: "optional" },
       cell: ({ row }) => (
         <div className="flex">
           <AssignFellowSupervisorSelect
@@ -154,21 +126,25 @@ export const columns = (
       accessorKey: "fellowEmail",
       id: "Email",
       header: "Email",
+      meta: { priority: "optional" },
     },
     {
       accessorKey: "gender",
       id: "Gender",
       header: "Gender",
+      meta: { priority: "optional" },
     },
     {
       accessorKey: "county",
       id: "County",
       header: "County",
+      meta: { priority: "optional" },
     },
     {
       accessorKey: "subCounty",
       id: "Sub-county",
       header: "Sub-county",
+      meta: { priority: "optional" },
     },
     {
       id: "button",

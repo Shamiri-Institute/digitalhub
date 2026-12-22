@@ -88,11 +88,11 @@ export default function SessionsOccurredWidget({
       )}
 
       <Popover>
-        <PopoverTrigger className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-shamiri-new-blue transition-colors hover:bg-blue-bg focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none">
+        <PopoverTrigger className="relative touch-target inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-shamiri-new-blue transition-colors hover:bg-blue-bg focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:outline-none">
           <span>All milestones</span>
           <ChevronDown aria-hidden className="size-3.5" />
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 space-y-3 p-3.5">
+        <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1.5rem)] space-y-3 p-3.5">
           {phases.map(({ phase, items }) => (
             <div key={phase} className="space-y-1.5">
               <p className="text-[0.6875rem] font-medium tracking-caps text-shamiri-text-grey uppercase">

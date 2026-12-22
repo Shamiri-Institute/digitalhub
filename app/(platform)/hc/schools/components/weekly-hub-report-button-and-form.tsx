@@ -1,8 +1,7 @@
 "use client";
 
 import { format, startOfWeek, subWeeks } from "date-fns";
-import { Loader2 } from "lucide-react";
-import Image from "next/image";
+import { Loader2, PlusCircle } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -35,7 +34,6 @@ import { Separator } from "#/components/ui/separator";
 import { Textarea } from "#/components/ui/textarea";
 import { toast, toastOnError } from "#/components/ui/use-toast";
 import { zodResolver } from "#/lib/zod-resolver";
-import AddCircleOutlined from "#/public/icons/add-circle-outline.svg";
 import { WeeklyHubReportSchema } from "../../schemas";
 import { submitWeeklyHubReport } from "../actions";
 import { DISPLAY_DATE } from "#/lib/date-utils";
@@ -65,20 +63,16 @@ export default function WeeklyHubReportButtonAndForm() {
     <Dialog open={open} onOpenChange={setDialogOpen}>
       <DialogTrigger
         render={
-          <Button className="flex items-center gap-2 bg-shamiri-new-blue text-base font-semibold leading-6 text-white" />
+          <Button
+            variant="brand"
+            className="flex items-center gap-2 text-base font-semibold leading-6"
+          />
         }
       >
-        <Image
-          unoptimized
-          preload
-          src={AddCircleOutlined}
-          alt="Add icon circle outlined"
-          width={20}
-          height={20}
-        />
+        <PlusCircle aria-hidden className="size-4" />
         Weekly Hub Report
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <WeeklyHubReportButtonAndFormForm close={() => setDialogOpen(false)} />
       </DialogContent>
     </Dialog>
@@ -148,6 +142,7 @@ function WeeklyHubReportButtonAndFormForm({ close }: { close: () => void }) {
                     </FormControl>
                     <SelectContent>{generateWeekFieldValues()}</SelectContent>
                   </Select>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -299,13 +294,19 @@ function WeeklyHubReportButtonAndFormForm({ close }: { close: () => void }) {
           <Separator className="my-4" />
           <DialogFooter>
             <Button
+              type="button"
               variant="ghost"
-              className="text-base font-semibold leading-6 text-shamiri-red"
+              className="text-base font-semibold leading-6 text-shamiri-light-red"
               onClick={close}
             >
               Cancel
             </Button>
-            <Button className="bg-shamiri-new-blue text-base font-semibold leading-6 text-white">
+            <Button
+              type="submit"
+              variant="brand"
+              disabled={form.formState.isSubmitting}
+              className="text-base font-semibold leading-6"
+            >
               {form.formState.isSubmitting ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}

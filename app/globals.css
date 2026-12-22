@@ -17,9 +17,12 @@
 
 @utility container {
   margin-inline: auto;
-  padding-inline: 1.5rem;
+  padding-inline: 1rem;
   @media (width >= --theme(--breakpoint-xs)) {
     max-width: none;
+  }
+  @media (width >= 48rem) {
+    padding-inline: 1.5rem;
   }
 }
 
@@ -299,7 +302,7 @@
   @apply mt-1.5 justify-start gap-0.5 rounded-[0.625rem] bg-shell p-0.5 text-shamiri-text-dark-grey ring-1 ring-black/[0.04] ring-inset;
 
   & .form-toggle-button {
-    @apply h-8 flex-1 rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 hover:bg-black/[0.04] hover:text-shamiri-black;
+    @apply relative touch-target h-8 flex-1 rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 hover:bg-black/[0.04] hover:text-shamiri-black pointer-coarse:min-h-10;
   }
 
   & .form-toggle-button[data-pressed] {
@@ -309,7 +312,7 @@
 
 @utility form-toggle-button {
   .form-toggle & {
-    @apply h-8 flex-1 rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 hover:bg-black/[0.04] hover:text-shamiri-black;
+    @apply relative touch-target h-8 flex-1 rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 hover:bg-black/[0.04] hover:text-shamiri-black pointer-coarse:min-h-10;
   }
 
   .form-toggle &[data-pressed] {
@@ -535,6 +538,11 @@
     @apply border-border;
   }
 
+  html,
+  body {
+    overscroll-behavior-x: none;
+  }
+
   body {
     @apply bg-background font-sans font-normal text-foreground;
     letter-spacing: -0.006em;
@@ -585,6 +593,17 @@
   label,
   summary {
     touch-action: manipulation;
+  }
+
+  /* Controls never select text or open a copy callout on touch long-press; body copy stays selectable. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  .tab-bar-item {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   /* A visible focus ring for keyboard users wherever a component does not draw its own. */

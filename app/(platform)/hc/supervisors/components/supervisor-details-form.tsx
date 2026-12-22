@@ -146,12 +146,12 @@ function SupervisorDetailsFormForm({
               </span>
               <Separator />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="supervisorName"
                 render={({ field }) => (
-                  <FormItem required={!isViewMode} className="col-span-2">
+                  <FormItem required={!isViewMode} className="sm:col-span-2">
                     <FormLabel>Full name</FormLabel>
                     <FormControl>
                       <Input {...field} disabled={isViewMode} readOnly={isViewMode} />
@@ -363,7 +363,7 @@ function SupervisorDetailsFormForm({
               </span>
               <Separator />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="mpesaName"
@@ -437,7 +437,8 @@ function SupervisorDetailsFormForm({
           </Button>
           {!isViewMode && (
             <Button
-              className="flex items-center gap-2 bg-shamiri-new-blue text-base font-semibold leading-6 text-white"
+              variant="brand"
+              className="flex items-center gap-2 text-base font-semibold leading-6"
               type="submit"
               disabled={form.formState.isSubmitting}
               loading={form.formState.isSubmitting}

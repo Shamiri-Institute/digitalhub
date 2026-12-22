@@ -53,14 +53,15 @@ export default async function SchoolsPage(props: {
   return (
     <div className="flex h-full flex-col">
       <div className="container w-full grow space-y-3 py-7">
-        <PageHeading title="Schools" />
-        <Separator />
-        <div className="flex items-center justify-between">
-          <div className="flex w-1/4 items-start gap-3">
-            <SearchCommand data={data.map(({ id, schoolName }) => ({ id, schoolName }))} />
-          </div>
+        <PageHeading title="Schools">
           <div className="flex items-center gap-3">
             <WeeklyHubReportButtonAndForm />
+          </div>
+        </PageHeading>
+        <Separator />
+        <div className="flex items-center justify-between">
+          <div className="flex w-full items-start gap-3 sm:w-64">
+            <SearchCommand data={data.map(({ id, schoolName }) => ({ id, schoolName }))} />
           </div>
         </div>
         <ChartArea

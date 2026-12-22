@@ -130,7 +130,7 @@ function MonthlySupervisorEvaluationForm({
           label: "Attitude (1-unacceptable to 5-outstanding)",
           name: "attitude",
           description:
-            "Assesses the supervisor's respect level in interactions with team members, recognizing individual contributions and perspectives.",
+            "Assesses the supervisor's overall disposition, professionalism, and positivity when working with fellows, school staff, and the hub team.",
         },
         {
           label: "Collaboration (1-unacceptable to 5-outstanding)",
@@ -219,7 +219,7 @@ function MonthlySupervisorEvaluationForm({
           label: "Program session attendance (1-unacceptable to 5-outstanding)",
           name: "programSessionAttendance",
           description:
-            "Assesses supervisor’s management of physical attendance sheets, reporting absenteeism of fellows, coordinating logistics for their fellows, and handling the movement of program materials.",
+            "Assesses the supervisor's punctuality and consistent physical attendance at scheduled program sessions across their assigned schools.",
         },
       ],
       commentsInputName: "programExecutionComments",
@@ -238,6 +238,7 @@ function MonthlySupervisorEvaluationForm({
     const response = await submitMonthlySupervisorEvaluation(data);
     if (!response.success) {
       toast({
+        variant: "destructive",
         description: response.message ?? "Something went wrong, please try again",
       });
       return;
@@ -517,7 +518,7 @@ function RatingStarsInput({
               key={index.toString()}
               type="button"
               className={cn(
-                "peer relative h-5 w-5 shrink cursor-pointer transition ease-in hover:text-shamiri-light-orange active:scale-[1.25] peer-hover:text-shamiri-light-orange",
+                "peer relative h-5 w-5 shrink touch-target cursor-pointer transition ease-in hover:text-shamiri-light-orange active:scale-[1.25] peer-hover:text-shamiri-light-orange",
                 value && value >= 5 - index
                   ? "text-shamiri-light-orange"
                   : "text-shamiri-light-grey",

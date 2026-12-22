@@ -19,7 +19,7 @@ const DropdownMenuSub = MenuPrimitive.SubmenuRoot;
 const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
 
 const popupClassName =
-  "z-50 max-h-(--available-height) min-w-40 origin-(--transform-origin) overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl bg-popover p-1 text-popover-foreground outline-none transition-[opacity,scale] duration-150 ease-out-quint data-starting-style:scale-[0.97] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100";
+  "z-50 max-h-(--available-height) max-w-[calc(100vw-1rem)] min-w-40 origin-(--transform-origin) overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl bg-popover p-1 text-popover-foreground outline-none transition-[opacity,scale] duration-150 ease-out-quint data-starting-style:scale-[0.97] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100";
 
 function DropdownMenuSubTrigger({
   className,
@@ -49,17 +49,19 @@ function DropdownMenuSubTrigger({
 function DropdownMenuContent({
   className,
   align = "center",
+  collisionPadding = 8,
   side = "bottom",
   sideOffset = 4,
   ...props
 }: Omit<MenuPrimitive.Popup.Props, "className"> &
-  Pick<MenuPrimitive.Positioner.Props, "align" | "side" | "sideOffset"> & {
+  Pick<MenuPrimitive.Positioner.Props, "align" | "collisionPadding" | "side" | "sideOffset"> & {
     className?: string;
   }) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
         align={align}
+        collisionPadding={collisionPadding}
         side={side}
         sideOffset={sideOffset}
         className="isolate z-50 outline-none"

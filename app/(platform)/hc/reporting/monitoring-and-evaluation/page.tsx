@@ -28,14 +28,16 @@ export default async function MonitoringAndEvaluationPage({
   }
 
   return (
-    <MonitoringDashboard
-      viewer={{
-        role: "hub-coordinator",
-        hubId: assignedHub.id,
-        hubName: assignedHub.hubName,
-        projectId: assignedHub.projectId,
-      }}
-      searchParams={await searchParams}
-    />
+    <div className="[&_[data-slot=card]:has(table)]:col-span-full">
+      <MonitoringDashboard
+        viewer={{
+          role: "hub-coordinator",
+          hubId: assignedHub.id,
+          hubName: assignedHub.hubName,
+          projectId: assignedHub.projectId,
+        }}
+        searchParams={await searchParams}
+      />
+    </div>
   );
 }
