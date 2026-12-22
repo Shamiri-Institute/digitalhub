@@ -4,7 +4,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 export function ScheduleLoadingSkeleton() {
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="container w-full grow bg-white py-10">
+      <div className="container w-full grow bg-white py-7">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Skeleton className="h-24 w-full rounded-lg" />
           <Skeleton className="h-24 w-full rounded-lg" />

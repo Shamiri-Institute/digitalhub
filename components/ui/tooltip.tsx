@@ -46,7 +46,7 @@ function TooltipContent({
           id={use(TooltipIdContext)}
           role="tooltip"
           className={cn(
-            "z-50 origin-(--transform-origin) overflow-hidden rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground data-open:animate-in data-open:fade-in-0 data-open:motion-safe:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:motion-safe:zoom-out-95 data-[side=bottom]:motion-safe:slide-in-from-top-2 data-[side=left]:motion-safe:slide-in-from-right-2 data-[side=right]:motion-safe:slide-in-from-left-2 data-[side=top]:motion-safe:slide-in-from-bottom-2",
+            "z-50 max-w-xs origin-(--transform-origin) overflow-hidden whitespace-pre-line rounded-md bg-shamiri-black px-2.5 py-1.5 text-xs font-medium text-white shadow-lg transition-[opacity,scale] duration-100 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:opacity-0 data-instant:duration-0",
             className,
           )}
           {...props}

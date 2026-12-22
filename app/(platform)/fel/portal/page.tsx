@@ -91,8 +91,8 @@ export default async function FellowsPage() {
     : null;
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
+    <div className="flex h-full w-full flex-col bg-white">
+      <div className="container w-full grow space-y-4 py-7">
         <PageHeading title="Fellow Portal" />
         <Separator />
         <FellowSchoolsDatatable

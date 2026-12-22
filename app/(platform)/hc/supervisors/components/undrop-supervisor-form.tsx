@@ -24,11 +24,13 @@ export default function UndropSupervisor({
   const [loading, setLoading] = useState(false);
 
   const onSubmit = async () => {
-    if (supervisorId) {
-      setLoading(true);
+    if (!supervisorId) return;
+    setLoading(true);
+    try {
       const response = await undropSupervisor(supervisorId);
       if (!response.success) {
         toast({
+          variant: "destructive",
           description: response.message ?? "Something went wrong, please try again",
         });
         return;
@@ -37,8 +39,9 @@ export default function UndropSupervisor({
         description: response.message,
       });
 
-      setLoading(false);
       setUndropDialog(false);
+    } finally {
+      setLoading(false);
     }
   };
 

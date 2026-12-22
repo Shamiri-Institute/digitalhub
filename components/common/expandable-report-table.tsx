@@ -1,6 +1,7 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
+import type { ReactNode } from "react";
 import DataTable from "#/components/data-table";
 import { cn } from "#/lib/utils";
 
@@ -11,9 +12,11 @@ export default function ExpandableReportTable<TData, TSub>({
   getSubRows,
   emptyStateMessage,
   subEmptyStateMessage,
-  container = true,
+  container = false,
   subDisableSearch = true,
   subDisablePagination = true,
+  renderTableActions,
+  columnVisibilityState,
 }: {
   data: TData[];
   columns: ColumnDef<TData>[];
@@ -24,16 +27,21 @@ export default function ExpandableReportTable<TData, TSub>({
   container?: boolean;
   subDisableSearch?: boolean;
   subDisablePagination?: boolean;
+  renderTableActions?: ReactNode;
+  columnVisibilityState?: VisibilityState;
 }) {
   return (
     <div className={cn(container && "container w-full grow space-y-3")}>
       <DataTable
         data={data}
         columns={columns}
-        className="data-table data-table-action bg-white lg:mt-4"
+        className="data-table data-table-action bg-white"
         emptyStateMessage={emptyStateMessage}
+        renderTableActions={renderTableActions}
+        columnVisibilityState={columnVisibilityState}
         renderSubComponent={({ row }) => (
           <DataTable
+            isSubComponent
             data={getSubRows(row.original) ?? []}
             editColumns={false}
             columns={subColumns}

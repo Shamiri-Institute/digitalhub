@@ -4,6 +4,7 @@ import { loadFellowsData } from "#/app/(platform)/sc/actions";
 import { currentSupervisor } from "#/app/auth";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
+import PageFooter from "#/components/ui/page-footer";
 import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
 import FellowSchoolsDatatable from "../../../../components/common/fellow/fellow-schools-datatable";
@@ -29,14 +30,17 @@ export default async function FellowsPage() {
   ]);
 
   return (
-    <div className="space-y-3 px-6 py-5">
-      <PageHeading title="Fellows" />
-      <Separator />
-      <FellowSchoolsDatatable
-        fellows={fellows}
-        project={project ?? undefined}
-        role={supervisor?.session?.user.activeMembership?.role ?? ImplementerRole.SUPERVISOR}
-      />
+    <div className="flex h-full w-full flex-col bg-white">
+      <div className="container w-full grow space-y-4 py-7">
+        <PageHeading title="Fellows" />
+        <Separator />
+        <FellowSchoolsDatatable
+          fellows={fellows}
+          project={project ?? undefined}
+          role={supervisor?.session?.user.activeMembership?.role ?? ImplementerRole.SUPERVISOR}
+        />
+      </div>
+      <PageFooter />
     </div>
   );
 }

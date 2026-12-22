@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
+import { formatCalendarDate } from "#/lib/date-utils";
 import type { TriageEventForSupervisor } from "#/app/(platform)/sc/triage/action";
 import CreateClinicalCaseModal from "#/app/(platform)/sc/triage/components/create-clinical-case-modal";
 import TriageDetailsModal from "#/app/(platform)/sc/triage/components/triage-details-modal";
@@ -96,11 +97,7 @@ const columns: ColumnDef<RequiresActionEvent>[] = [
       const label =
         e.session.session?.sessionLabel ?? e.session.sessionName ?? e.session.sessionType ?? "—";
       const date = e.session.sessionDate
-        ? new Date(e.session.sessionDate).toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })
+        ? formatCalendarDate(new Date(e.session.sessionDate))
         : null;
       return (
         <span>
@@ -161,6 +158,8 @@ export default function RequiresActionTable({ events }: { events: RequiresAction
       className="data-table data-table-action bg-white"
       emptyStateMessage="No unactioned escalations — all referrals have been reviewed or have open cases."
       disablePagination={true}
+      disableSearch={events.length === 0}
+      editColumns={events.length > 0}
       columnVisibilityState={{ Session: false, Handoff: false }}
     />
   );

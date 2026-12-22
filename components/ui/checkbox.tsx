@@ -22,7 +22,7 @@ function Checkbox({
       checked={checked === undefined ? undefined : checked === true}
       indeterminate={checked === "indeterminate"}
       className={cn(
-        "peer relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-primary shadow-sm after:absolute after:-inset-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:bg-primary data-checked:text-primary-foreground data-indeterminate:bg-primary data-indeterminate:text-primary-foreground",
+        "peer relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[0.3125rem] border border-input bg-white shadow-xs transition-[background-color,border-color] duration-100 after:absolute after:-inset-1 hover:border-shamiri-text-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-shamiri-new-blue focus-visible:ring-offset-1 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:border-shamiri-new-blue data-checked:bg-shamiri-new-blue data-checked:text-white data-indeterminate:border-shamiri-new-blue data-indeterminate:bg-shamiri-new-blue data-indeterminate:text-white",
         className,
       )}
       {...props}
@@ -31,7 +31,11 @@ function Checkbox({
         className="flex items-center justify-center text-current"
         render={(indicatorProps, state) => (
           <span {...indicatorProps}>
-            {state.indeterminate ? <Minus className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+            {state.indeterminate ? (
+              <Minus className="size-3" strokeWidth={3} />
+            ) : (
+              <Check className="size-3" strokeWidth={3} />
+            )}
           </span>
         )}
       />

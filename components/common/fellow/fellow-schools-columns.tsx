@@ -1,7 +1,8 @@
 "use client";
 import type { ImplementerRole } from "#/db/enums";
 import type { ColumnDef } from "@tanstack/react-table";
-import { format, isAfter } from "date-fns";
+import { isAfter } from "date-fns";
+import { formatCalendarDate } from "#/lib/date-utils";
 import Image from "next/image";
 import DataTableRatingStars from "#/app/(platform)/hc/components/datatable-rating-stars";
 import type { FellowsData } from "#/app/(platform)/sc/actions";
@@ -189,9 +190,8 @@ export const subColumns = ({
     accessorFn: (group) => {
       const firstUpcoming = nextUpcomingSession(group);
       if (firstUpcoming) {
-        return `${sessionDisplayName(firstUpcoming.session?.sessionName)} - ${format(
+        return `${sessionDisplayName(firstUpcoming.session?.sessionName)} - ${formatCalendarDate(
           firstUpcoming.sessionDate,
-          "dd MMM yyyy",
         )}`;
       }
       return null;

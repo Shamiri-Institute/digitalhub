@@ -61,7 +61,7 @@ export function StateBar({
 
 function Legend({ sessions }: { sessions: SessionStates }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-shamiri-text-dark-grey">
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-shamiri-text-dark-grey sm:gap-x-4 sm:text-sm">
       {states
         .filter((s) => s.key === "unmarked" || sessions[s.key] > 0)
         .map((s) => (
@@ -77,7 +77,7 @@ function Legend({ sessions }: { sessions: SessionStates }) {
             <span aria-hidden className={cn("h-2.5 w-2.5 rounded-sm", s.swatch)} />
             {formatCount(sessions[s.key])} {s.label}
             {s.key === "unmarked" && (
-              <InfoTip label="What unmarked means" className="-ml-1.5">
+              <InfoTip label="What unmarked means" className="relative touch-target -ml-1.5">
                 The session date has passed, but nobody has marked it attended or cancelled.
               </InfoTip>
             )}
@@ -105,7 +105,9 @@ export function SessionsStat({
 }) {
   const hasSessions = sessions.scheduled + sessions.cancelled > 0;
   return (
-    <div className={cn("space-y-1 bg-white px-4 py-3 xl:whitespace-nowrap", className)}>
+    <div
+      className={cn("space-y-1 bg-white px-3 py-2 sm:px-4 sm:py-3 xl:whitespace-nowrap", className)}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="text-sm font-medium text-shamiri-black">Sessions</p>
         {hasSessions ? <Legend sessions={sessions} /> : <Note>No sessions scheduled yet</Note>}
@@ -136,10 +138,14 @@ export default function HubStats({ stats }: { stats: HubStatsData }) {
       className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border xl:grid-cols-[minmax(0,1fr)_repeat(4,max-content)]"
     >
       <SessionsStat sessions={sessions} className="col-span-2 xl:col-span-1" />
-      <StatCell
-        label="Fellow attendance"
-        info="Each group's leader needs an attendance, present or absent, for every intervention session marked attended at their school. Pre-sessions are not counted."
-      >
+      <div className="space-y-1 bg-white px-3 py-2 sm:px-4 sm:py-3 xl:whitespace-nowrap">
+        <p className="flex items-center gap-1 text-sm font-medium text-shamiri-black">
+          Fellow attendance
+          <InfoTip label="What fellow attendance counts" className="relative touch-target">
+            Each group&apos;s leader needs an attendance, present or absent, for every intervention
+            session marked attended at their school. Pre-sessions are not counted.
+          </InfoTip>
+        </p>
         {attendances.expected > 0 ? (
           <>
             <Figure value={`${Math.round((attendances.marked / attendances.expected) * 100)}%`} />
@@ -158,8 +164,8 @@ export default function HubStats({ stats }: { stats: HubStatsData }) {
             </Note>
           </>
         )}
-      </StatCell>
-      <StatCell label="Fellow rating">
+      </div>
+      <StatCell label="Fellow rating" className="px-3 py-2 sm:px-4 sm:py-3">
         {ratings.average === null ? (
           <>
             <Figure value={<NoData />} />
@@ -172,7 +178,7 @@ export default function HubStats({ stats }: { stats: HubStatsData }) {
           </>
         )}
       </StatCell>
-      <StatCell label="Groups formed">
+      <StatCell label="Groups formed" className="px-3 py-2 sm:px-4 sm:py-3">
         <Figure value={formatCount(stats.groups)} />
         <Note>
           {stats.groups > 0
@@ -180,12 +186,12 @@ export default function HubStats({ stats }: { stats: HubStatsData }) {
             : "No groups yet"}
         </Note>
       </StatCell>
-      <StatCell label="Dropouts">
+      <StatCell label="Dropouts" className="px-3 py-2 sm:px-4 sm:py-3">
         <Figure value={formatCount(stats.droppedOutStudents)} unit="students" />
         <Note>and {plural(stats.droppedOutFellows, "fellow", "fellows")}</Note>
       </StatCell>
       {(sessions.unmarked > 0 || missingAttendance > 0 || allHeld) && (
-        <div className="col-span-2 flex flex-wrap gap-x-6 gap-y-1 bg-white px-4 py-2.5 xl:col-span-5">
+        <div className="col-span-2 flex flex-wrap gap-x-6 gap-y-1 bg-white px-3 py-2 sm:px-4 sm:py-2.5 xl:col-span-5">
           {sessions.unmarked > 0 && (
             <Notice tone="attention">
               {plural(sessions.unmarked, "past session needs", "past sessions need")} marking

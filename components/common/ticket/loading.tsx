@@ -19,7 +19,7 @@ export default function TicketsLoading({
   bare?: boolean;
 }) {
   return (
-    <div className={cn("w-full space-y-6", !bare && "container py-10")}>
+    <div className={cn("w-full space-y-6", !bare && "container py-7")}>
       <PageHeading title="Tickets" />
       <Skeleton className="h-26.5 w-full rounded-lg" />
       <DatatableSkeleton
@@ -36,7 +36,7 @@ export default function TicketsLoading({
 
 export function TicketLoading({ bare = false }: { bare?: boolean }) {
   return (
-    <div className={cn("w-full space-y-6", !bare && "container py-10")}>
+    <div className={cn("w-full space-y-6", !bare && "container py-7")}>
       <Skeleton className="h-8 w-72" />
       <Skeleton className="h-12 w-2/3" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">

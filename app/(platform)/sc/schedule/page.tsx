@@ -1,9 +1,13 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { currentSupervisor } from "#/app/auth";
 import { ScheduleCalendar } from "#/components/common/session/schedule-calendar";
 import { ScheduleHeader } from "#/components/common/session/schedule-header";
+import {
+  SupervisorToday,
+  SupervisorTodaySkeleton,
+} from "#/components/common/session/supervisor-today";
 import PageFooter from "#/components/ui/page-footer";
-import { Separator } from "#/components/ui/separator";
 import { getHubScheduleStats } from "#/lib/actions/hub";
 import {
   fetchHubFellowRatings,
@@ -39,25 +43,22 @@ export default async function SupervisorSchedulePage({
   );
 
   return (
-    <div className="flex h-full w-full flex-col">
-      <div className="container w-full grow bg-white py-10">
+    <div className="flex h-full w-full flex-col bg-white">
+      <div className="container w-full grow space-y-5 py-7">
         <ScheduleHeader
           stats={[
-            {
-              title: "Sessions",
-              count: stats.sessionCount,
-            },
-            {
-              title: "Fellows",
-              count: stats.fellowCount,
-            },
-            {
-              title: "Cases",
-              count: stats.clinicalCaseCount,
-            },
+            { title: "Sessions", count: stats.sessionCount },
+            { title: "Fellows", count: stats.fellowCount },
+            { title: "Cases", count: stats.clinicalCaseCount },
           ]}
         />
-        <Separator className="my-5 bg-shamiri-light-grey" />
+        <Suspense fallback={<SupervisorTodaySkeleton />}>
+          <SupervisorToday
+            loadedSessions={schedule.sessions}
+            loadedRange={schedule.range}
+            loadedTimeZone={schedule.timeZone}
+          />
+        </Suspense>
         <ScheduleCalendar
           aria-label="Session schedule"
           sessions={schedule.sessions}

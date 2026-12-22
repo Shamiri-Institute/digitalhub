@@ -72,7 +72,7 @@ export default async function TicketPage({
 
   const body = (
     <main className="flex w-full grow flex-col">
-      <div className={cn("w-full grow space-y-6", !bare && "container py-10")}>
+      <div className={cn("w-full grow space-y-6", !bare && "container py-7")}>
         <TicketBreadcrumb
           basePath={basePath}
           visibleId={ticket.visibleId}

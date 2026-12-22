@@ -25,15 +25,13 @@ export default async function SupervisorsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
-        <PageHeading title="Supervisors" />
-        <Separator />
-        <div className="flex items-center justify-between">
-          <div className="flex gap-3">{/* search filters go here */}</div>
+      <div className="container w-full grow space-y-3 py-7">
+        <PageHeading title="Supervisors">
           <div className="flex items-center gap-3">
             <WeeklyHubTeamMeetingForm hubCoordinatorId={coordinator.profile.id} hubId={hubId} />
           </div>
-        </div>
+        </PageHeading>
+        <Separator />
 
         <Suspense fallback={<GraphLoadingIndicator />}>
           <SupervisorChartsWrapper coordinator={{ assignedHubId: hubId }} />

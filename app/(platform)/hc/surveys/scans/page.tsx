@@ -21,7 +21,7 @@ export default async function HubSurveyScansPage() {
 
   return (
     <div className="flex h-full flex-col bg-white">
-      <div className="container w-full grow space-y-6 py-10">
+      <div className="container w-full grow space-y-6 py-7">
         <PageHeading title="Surveys" />
         <TabToggleNavigation options={HUB_SURVEY_TABS} className="px-0" />
         <Separator />

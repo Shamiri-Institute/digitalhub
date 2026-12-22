@@ -25,7 +25,7 @@ Sentry.init({
 if (Sentry.isEnabled()) {
   window.addEventListener("load", () => {
     void import("@sentry/nextjs").then(({ feedbackIntegration }) => {
-      Sentry.addIntegration(feedbackIntegration({ colorScheme: "system" }));
+      Sentry.addIntegration(feedbackIntegration({ colorScheme: "system", autoInject: false }));
     });
     if (parseConsent(consentCookieValue(document.cookie))?.replay) {
       void setReplayConsent(true);

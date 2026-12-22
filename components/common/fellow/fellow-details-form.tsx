@@ -56,7 +56,7 @@ export default function FellowDetailsForm(props: FellowDetailsFormProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       {props.children}
-      <DialogContent className="w-2/5 max-w-none">
+      <DialogContent className="lg:w-2/5 lg:max-w-none">
         <FellowDetailsFormContent {...props} />
       </DialogContent>
     </Dialog>

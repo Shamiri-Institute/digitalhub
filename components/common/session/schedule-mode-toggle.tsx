@@ -15,26 +15,26 @@ export function ScheduleModeToggle({
     <ToggleGroup
       value={mode}
       onValueChange={(nextMode) => onModeChange(nextMode as Mode)}
-      className="gap-0 divide-x divide-grey-border overflow-hidden rounded-lg border border-border py-0 shadow-xs"
+      className="form-toggle no-scrollbar mt-0 inline-flex max-w-full overflow-x-auto"
     >
       <ToggleGroupItem
         value="day"
         aria-label="Select day view"
-        className="rounded-none border-0 text-base"
+        className="form-toggle-button px-2.5 sm:px-3"
       >
         Day
       </ToggleGroupItem>
       <ToggleGroupItem
         value="week"
         aria-label="Select week view"
-        className="rounded-none border-0 text-base"
+        className="form-toggle-button px-2.5 sm:px-3"
       >
         Week
       </ToggleGroupItem>
       <ToggleGroupItem
         value="month"
         aria-label="Select month view"
-        className="rounded-none border-0 text-base"
+        className="form-toggle-button px-2.5 sm:px-3"
       >
         Month
       </ToggleGroupItem>
@@ -42,7 +42,7 @@ export function ScheduleModeToggle({
         <ToggleGroupItem
           value="table"
           aria-label="Select table view"
-          className="rounded-none border-0 text-base"
+          className="form-toggle-button px-2.5 sm:px-3"
         >
           Table
         </ToggleGroupItem>
@@ -50,7 +50,7 @@ export function ScheduleModeToggle({
       <ToggleGroupItem
         value="list"
         aria-label="Select list view"
-        className="rounded-none border-0 text-base"
+        className="form-toggle-button px-2.5 sm:px-3"
       >
         List
       </ToggleGroupItem>

@@ -16,14 +16,18 @@ export default function ChartCard({
 }) {
   return (
     <Card>
-      <CardHeader className="border-b border-dashed px-4 py-[14px] text-base">
-        <CardTitle as="h2" className="font-semibold leading-6 text-shamiri-black">
+      <CardHeader className="border-b border-dashed px-4 py-[14px]">
+        <CardTitle
+          as="h2"
+          title={title}
+          className="truncate text-sm leading-5 font-semibold text-shamiri-black"
+        >
           {title}
         </CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
       {/* Recharts colours legend text with the series colour inline; keep it in text ink. */}
-      <CardContent className="h-[275px] pt-6 [&_.recharts-legend-item-text]:text-shamiri-text-dark-grey! [&_.recharts-legend-wrapper]:text-xs">
+      <CardContent className="h-[240px] pt-6 sm:h-[260px] lg:h-[275px] [&_.recharts-legend-item-text]:text-shamiri-text-dark-grey! [&_.recharts-legend-wrapper]:text-xs">
         {children ? (
           children
         ) : (

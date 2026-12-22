@@ -3,7 +3,7 @@ import { ImplementerRole } from "#/db/enums";
 
 export default function TableSkeleton() {
   return (
-    <div className="px-6 py-5">
+    <div className="container w-full grow py-7">
       <FellowSchoolsDatatableSkeleton role={ImplementerRole.SUPERVISOR} />
     </div>
   );

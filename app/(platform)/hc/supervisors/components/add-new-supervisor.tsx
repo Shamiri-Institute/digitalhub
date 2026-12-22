@@ -52,7 +52,7 @@ export default function AddNewSupervisor() {
         <Plus className="h-4 w-4" />
         Add supervisor
       </DialogTrigger>
-      <DialogContent className="w-2/5 max-w-none">
+      <DialogContent className="lg:w-2/5 lg:max-w-none">
         <AddNewSupervisorForm close={() => setIsOpen(false)} />
       </DialogContent>
     </Dialog>
@@ -108,12 +108,12 @@ function AddNewSupervisorForm({ close }: { close: () => void }) {
               </span>
               <Separator />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="supervisorName"
                 render={({ field }) => (
-                  <FormItem required className="col-span-2">
+                  <FormItem required className="sm:col-span-2">
                     <FormLabel>Full name</FormLabel>
                     <FormControl>
                       <Input {...field} />
@@ -151,7 +151,7 @@ function AddNewSupervisorForm({ close }: { close: () => void }) {
                   <FormItem required>
                     <FormLabel>Email address</FormLabel>
                     <FormControl>
-                      <Input {...field} type="tel" />
+                      <Input {...field} type="email" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -313,7 +313,7 @@ function AddNewSupervisorForm({ close }: { close: () => void }) {
               </span>
               <Separator />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="mpesaName"
@@ -321,7 +321,7 @@ function AddNewSupervisorForm({ close }: { close: () => void }) {
                   <FormItem required>
                     <FormLabel>Full name</FormLabel>
                     <FormControl>
-                      <Input {...field} type="tel" />
+                      <Input {...field} type="text" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -365,7 +365,8 @@ function AddNewSupervisorForm({ close }: { close: () => void }) {
             Cancel
           </Button>
           <Button
-            className="flex items-center gap-2 bg-shamiri-new-blue text-base font-semibold leading-6 text-white"
+            variant="brand"
+            className="flex items-center gap-2 text-base font-semibold leading-6"
             type="submit"
             disabled={form.formState.isSubmitting}
             loading={form.formState.isSubmitting}

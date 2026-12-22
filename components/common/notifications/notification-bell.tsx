@@ -137,13 +137,16 @@ export function NotificationBell({ className }: { className?: string }) {
             variant="ghost"
             size="icon"
             aria-label={count > 0 ? `Notifications, ${label} unread` : "Notifications"}
-            className={cn("relative text-shamiri-text-grey hover:text-shamiri-new-blue", className)}
+            className={cn(
+              "relative text-shamiri-text-grey hover:bg-black/5 hover:text-shamiri-black",
+              className,
+            )}
           />
         }
       >
-        <Bell className="size-5" />
+        <Bell className="size-[1.125rem]" />
         {count > 0 && (
-          <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-shamiri-light-red px-1 text-[0.625rem] leading-none font-semibold tabular-nums text-white ring-2 ring-background-secondary">
+          <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-shamiri-light-red px-1 text-[0.625rem] leading-none font-semibold tabular-nums text-white ring-2 ring-white">
             {label}
           </span>
         )}
@@ -154,7 +157,7 @@ export function NotificationBell({ className }: { className?: string }) {
           <Drawer.Popup
             // Not "Mark all as read": a second Enter from the bell would clear everything.
             initialFocus={closeButton}
-            className="flex h-full w-full max-w-md flex-col bg-background shadow-xl outline-none [transform:translateX(var(--drawer-swipe-movement-x))] transition-transform duration-300 data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)] sm:border-l"
+            className="flex h-full w-full max-w-md flex-col bg-background shadow-dialog outline-none [transform:translateX(var(--drawer-swipe-movement-x))] transition-transform duration-300 data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)] sm:border-l"
           >
             <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
               <Drawer.Title className="text-base font-semibold">Notifications</Drawer.Title>

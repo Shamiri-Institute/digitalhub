@@ -71,7 +71,7 @@ export default function SupervisorAttendance({
     <div>
       <Dialog open={isOpen} onOpenChange={setIsOpen} modal={true}>
         <DialogPortal>
-          <DialogContent className="w-5/6 max-w-none lg:w-4/5">
+          <DialogContent className="max-w-none sm:w-5/6 lg:w-4/5">
             <DialogHeader>
               <DialogTitle className="text-xl font-semibold">
                 {role === ImplementerRole.ADMIN

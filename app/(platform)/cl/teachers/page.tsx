@@ -15,7 +15,7 @@ export default async function TeachersPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3">
+      <div className="w-full grow space-y-3">
         <PageHeading title="Teachers" />
         <Separator />
         <TeachersTable schools={schools} />

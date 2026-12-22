@@ -62,7 +62,7 @@ export async function fetchFellowDataCompletenessData() {
     return [];
   }
 
-  const percentage = +Number(fellowData.percentage).toFixed(2);
+  const percentage = Math.round(Number(fellowData.percentage));
 
   return [
     { name: "actual", value: percentage },

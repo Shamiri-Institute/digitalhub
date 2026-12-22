@@ -293,9 +293,13 @@ export function SessionTypeRows({
   const last = group.rows.at(-1);
   return (
     <div className={SESSION_ROW_GRID}>
-      <span className="pb-1 text-center text-xs font-medium text-shamiri-text-grey">Code</span>
-      <span className="pb-1 text-xs font-medium text-shamiri-text-grey">Label</span>
-      <span className="pb-1 text-right text-xs font-medium text-shamiri-text-grey">
+      <span className="pb-1 text-center text-xs font-medium whitespace-nowrap text-shamiri-text-grey">
+        Code
+      </span>
+      <span className="pb-1 text-xs font-medium whitespace-nowrap text-shamiri-text-grey">
+        Label
+      </span>
+      <span className="pb-1 text-right text-xs font-medium whitespace-nowrap text-shamiri-text-grey">
         <span className="sm:hidden">KES</span>
         <span className="hidden sm:inline">Amount (KES)</span>
       </span>
@@ -303,6 +307,7 @@ export function SessionTypeRows({
       {group.rows.map(({ field, index, code }) => {
         const stored = field.sessionNameId ? storedById.get(field.sessionNameId) : undefined;
         const sessionCount = stored?.sessionCount ?? 0;
+        const removeBlockedId = `${code || `row-${index}`}-remove-blocked`;
         const removeBlockedBy =
           sessionCount > 0
             ? `${code} is used by ${sessionCount} ${sessionCount === 1 ? "session" : "sessions"}, so it cannot be removed.`
@@ -328,13 +333,13 @@ export function SessionTypeRows({
                       size="icon"
                       aria-disabled
                       aria-label={`Remove ${code}`}
-                      aria-describedby={`${field.id}-remove-blocked`}
-                      className="cursor-not-allowed text-shamiri-text-grey opacity-50 hover:bg-transparent hover:text-shamiri-text-grey"
+                      aria-describedby={removeBlockedId}
+                      className="relative touch-target cursor-not-allowed text-shamiri-text-grey opacity-50 hover:bg-transparent hover:text-shamiri-text-grey"
                     />
                   }
                 >
                   <Trash2 aria-hidden className="h-4 w-4" />
-                  <span id={`${field.id}-remove-blocked`} className="sr-only">
+                  <span id={removeBlockedId} className="sr-only">
                     {removeBlockedBy}
                   </span>
                 </TooltipTrigger>
@@ -345,7 +350,7 @@ export function SessionTypeRows({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-shamiri-text-dark-grey hover:bg-red-bg hover:text-shamiri-light-red focus-visible:text-shamiri-light-red"
+                className="relative touch-target text-shamiri-text-dark-grey hover:bg-red-bg hover:text-shamiri-light-red focus-visible:text-shamiri-light-red"
                 aria-label={`Remove ${code}`}
                 onClick={() => onRemove(index)}
               >

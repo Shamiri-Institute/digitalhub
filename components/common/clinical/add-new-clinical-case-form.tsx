@@ -142,7 +142,7 @@ export function AddNewClinicalCaseForm({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {children}
-      <DialogContent className="w-2/5 max-w-none">
+      <DialogContent className="lg:w-2/5 lg:max-w-none">
         <AddClinicalCaseFields
           schools={schools}
           fellowsInProject={fellowsInProject}

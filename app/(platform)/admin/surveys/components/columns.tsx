@@ -1,10 +1,10 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
 import Link from "next/link";
 
 import { SURVEY_VERSION_STATUS_LABELS } from "#/db/enums";
+import { formatCalendarDate } from "#/lib/date-utils";
 import type { SurveyListItem } from "../queries";
 import { SurveyStatusBadge } from "./status-badges";
 
@@ -21,6 +21,7 @@ export const columns: ColumnDef<SurveyListItem>[] = [
     cell: ({ row }) => (
       <Link
         href={`/admin/surveys/${row.original.id}`}
+        prefetch={false}
         className="font-medium text-shamiri-new-blue hover:underline"
       >
         {row.original.title}
@@ -48,6 +49,6 @@ export const columns: ColumnDef<SurveyListItem>[] = [
     accessorKey: "createdAt",
     header: "Created",
     id: "Created",
-    cell: ({ row }) => format(row.original.createdAt, "dd MMM yyyy"),
+    cell: ({ row }) => formatCalendarDate(row.original.createdAt),
   },
 ];

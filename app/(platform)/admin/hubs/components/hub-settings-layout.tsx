@@ -38,10 +38,12 @@ export function SessionGroupHeading({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <h4 className="text-sm font-semibold text-foreground">
-        {label}{" "}
-        <span className="font-medium tabular-nums text-shamiri-text-dark-grey">{count}</span>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h4 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+        <span>{label}</span>
+        <span className="whitespace-nowrap font-medium tabular-nums text-shamiri-text-dark-grey">
+          {count}
+        </span>
       </h4>
       {children}
     </div>

@@ -73,5 +73,6 @@ test("outside development nobody can switch to another person's role", async ({
   await signInAs(context, "HUB_COORDINATOR");
   await page.goto(getUrl("/hc/schedule"));
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await expect(page.getByRole("button").filter({ hasText: "HUB COORDINATOR" })).toHaveCount(0);
+  // The role switcher shows the raw role; case-sensitive, so the account menu's "Hub coordinator" doesn't count.
+  await expect(page.getByRole("button").filter({ hasText: /HUB COORDINATOR/ })).toHaveCount(0);
 });

@@ -94,7 +94,7 @@ function AdminAccessForm({ admin, onDone }: { admin?: ImplementerAdmin; onDone: 
             {admin ? "Manage user access" : "Add a new user"}
           </DialogTitle>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-4 py-4">
+        <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2">
           <FormField
             control={form.control}
             name="adminName"
@@ -179,7 +179,8 @@ function AdminAccessForm({ admin, onDone }: { admin?: ImplementerAdmin; onDone: 
             Cancel
           </Button>
           <Button
-            className="flex items-center gap-2 bg-shamiri-new-blue text-base font-semibold leading-6 text-white"
+            variant="brand"
+            className="flex items-center gap-2 text-base font-semibold leading-6"
             type="submit"
             disabled={form.formState.isSubmitting}
             loading={form.formState.isSubmitting}

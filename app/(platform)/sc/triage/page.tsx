@@ -21,41 +21,53 @@ async function TriageStats() {
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <div
         className={cn(
-          "rounded-lg border p-4 space-y-1",
+          "space-y-1 rounded-xl border bg-background-secondary/60 p-4",
           stats.unactionedCount > 0 && "border-red-border bg-red-bg",
         )}
       >
-        <p className="text-xs text-shamiri-text-grey">Requires my action</p>
-        <p className={cn("text-2xl font-semibold", stats.unactionedCount > 0 && "text-red-base")}>
+        <p className="text-xs font-medium text-shamiri-text-grey">Requires my action</p>
+        <p
+          className={cn(
+            "font-heading text-2xl font-semibold tabular-nums text-shamiri-black",
+            stats.unactionedCount > 0 && "text-red-base",
+          )}
+        >
           {stats.unactionedCount}
         </p>
       </div>
       <div
         className={cn(
-          "rounded-lg border p-4 space-y-1",
+          "space-y-1 rounded-xl border bg-background-secondary/60 p-4",
           stats.overdueCount > 0 && "border-red-border bg-red-bg",
         )}
       >
-        <p className="text-xs text-shamiri-text-grey">Overdue (&gt;3 days)</p>
-        <p className={cn("text-2xl font-semibold", stats.overdueCount > 0 && "text-red-base")}>
+        <p className="text-xs font-medium text-shamiri-text-grey">Overdue (&gt;3 days)</p>
+        <p
+          className={cn(
+            "font-heading text-2xl font-semibold tabular-nums text-shamiri-black",
+            stats.overdueCount > 0 && "text-red-base",
+          )}
+        >
           {stats.overdueCount}
         </p>
       </div>
-      <div className="rounded-lg border p-4 space-y-1">
-        <p className="text-xs text-shamiri-text-grey">Triage events this week</p>
-        <p className="text-2xl font-semibold">{stats.triageThisWeek}</p>
+      <div className="space-y-1 rounded-xl border bg-background-secondary/60 p-4">
+        <p className="text-xs font-medium text-shamiri-text-grey">Triage events this week</p>
+        <p className="font-heading text-2xl font-semibold tabular-nums text-shamiri-black">
+          {stats.triageThisWeek}
+        </p>
       </div>
       <div
         className={cn(
-          "rounded-lg border p-4 space-y-1",
+          "space-y-1 rounded-xl border bg-background-secondary/60 p-4",
           stats.riskPositiveThisWeek > 0 &&
-            "border-shamiri-light-orange/30 bg-shamiri-light-orange/10",
+            "border-shamiri-light-orange/35 bg-shamiri-light-orange/10",
         )}
       >
-        <p className="text-xs text-shamiri-text-grey">Risk positive this week</p>
+        <p className="text-xs font-medium text-shamiri-text-grey">Risk positive this week</p>
         <p
           className={cn(
-            "text-2xl font-semibold",
+            "font-heading text-2xl font-semibold tabular-nums text-shamiri-black",
             stats.riskPositiveThisWeek > 0 && "text-shamiri-dark-orange",
           )}
         >
@@ -104,14 +116,12 @@ async function TriageContent() {
 
 export default function TriagePage() {
   return (
-    <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-6 py-10">
+    <div className="flex h-full w-full flex-col bg-white">
+      <div className="container w-full grow space-y-6 py-7">
         <PageHeading title="Triage" />
-        <Separator />
         <Suspense fallback={<StatsSkeleton />}>
           <TriageStats />
         </Suspense>
-        <Separator />
         <Suspense fallback={<TriagePageLoading />}>
           <TriageContent />
         </Suspense>

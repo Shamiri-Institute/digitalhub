@@ -28,6 +28,7 @@ const VERSION_COLUMNS: ColumnDef<VersionTableRow>[] = [
     cell: ({ row }) => (
       <Link
         href={`/admin/surveys/${row.original.surveyId}/versions/${row.original.versionNumber}`}
+        prefetch={false}
         className="font-medium text-shamiri-new-blue hover:underline"
       >
         v{row.original.versionNumber}

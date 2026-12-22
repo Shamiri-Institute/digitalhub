@@ -1,5 +1,3 @@
-"use client";
-
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 
 export default function InfoCard({ content, title }: { content?: number; title: string }) {
@@ -11,7 +9,9 @@ export default function InfoCard({ content, title }: { content?: number; title: 
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-3">
-        <div className="items-center justify-center text-2xl">{content}</div>
+        <div className="font-heading text-2xl font-semibold tabular-nums text-shamiri-black">
+          {content !== undefined ? content.toLocaleString("en-KE") : undefined}
+        </div>
       </CardContent>
     </Card>
   );

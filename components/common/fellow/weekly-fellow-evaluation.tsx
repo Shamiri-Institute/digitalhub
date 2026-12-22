@@ -56,7 +56,7 @@ type WeeklyFellowEvaluationProps = {
 export default function WeeklyFellowEvaluation(props: WeeklyFellowEvaluationProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="w-2/5 max-w-none p-5 text-base font-medium leading-6">
+      <DialogContent className="lg:w-2/5 lg:max-w-none p-5 text-base font-medium leading-6">
         <WeeklyFellowEvaluationForm {...props} />
       </DialogContent>
     </Dialog>
@@ -172,7 +172,7 @@ function WeeklyFellowEvaluationForm({
               <FormItem required className="space-y-2">
                 <FormLabel>Select week</FormLabel>{" "}
                 <Select
-                  key={new Date().toISOString()}
+                  key={field.value ? format(field.value, "yyyy-MM-dd") : "empty"}
                   defaultValue={field.value ? format(field.value, "yyyy-MM-dd") : " "}
                   onValueChange={(value) => {
                     field.onChange(new Date(value));

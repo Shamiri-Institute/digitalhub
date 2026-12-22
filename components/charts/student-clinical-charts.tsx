@@ -63,12 +63,13 @@ export default function HubStudentClinicalDataCharts({
     }));
 
   return (
-    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 md:grid-cols-4">
+    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 xl:grid-cols-4">
       <ChartCard title="Clinical cases by case status" showCardFooter={false}>
         {caseStatusCounts.length ? (
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={250} height={250} aria-label="Clinical cases by case status">
               <Pie
+                isAnimationActive={false}
                 data={caseStatusCounts}
                 dataKey="value"
                 nameKey="name"
@@ -145,6 +146,7 @@ export default function HubStudentClinicalDataCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={250} height={250} aria-label="Clinical cases by initial contact">
               <Pie
+                isAnimationActive={false}
                 data={casesByInitialContact}
                 dataKey="count"
                 nameKey="name"

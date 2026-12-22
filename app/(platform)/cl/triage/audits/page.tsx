@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { getTriageAuditTrail } from "#/app/(platform)/cl/triage/audits/action";
 import AuditDataTable from "#/app/(platform)/cl/triage/audits/audit-data-table";
-import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
 import { Skeleton } from "#/components/ui/skeleton";
 
@@ -33,9 +32,9 @@ function TableSkeleton() {
 export default function TriageAuditTrailPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="container flex min-h-0 w-full flex-1 flex-col space-y-6 py-10">
+      <div className="flex min-h-0 w-full flex-1 flex-col space-y-6">
         <div>
-          <PageHeading title="Triage audit trail" />
+          <h2 className="text-lg font-semibold text-shamiri-black">Triage audit trail</h2>
           <p className="mt-1 text-sm text-shamiri-text-grey">
             Triage records that were edited after initial save. Edits &gt;24 hours after the session
             are highlighted. This view is for pattern detection, not punitive use.

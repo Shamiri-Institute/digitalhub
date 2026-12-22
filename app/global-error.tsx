@@ -1,20 +1,14 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
-import NextError from "next/error";
-import { useEffect } from "react";
+import "./globals.css";
+import { ErrorState } from "#/components/common/error-state";
 
+// Replaces the root layout, so it brings its own document and styles.
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
-  // effect: reports the caught render error to Sentry once per error instance
-  useEffect(() => {
-    Sentry.captureException(error);
-  }, [error]);
-
   return (
     <html lang="en">
-      <body>
-        {/* Using 0 as statusCode since NextError requires a number */}
-        <NextError statusCode={0} />
+      <body className="flex min-h-dvh items-center bg-background-secondary font-sans antialiased">
+        <ErrorState error={error} retry={() => window.location.reload()} />
       </body>
     </html>
   );

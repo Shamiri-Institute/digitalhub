@@ -19,7 +19,7 @@ const DropdownMenuSub = MenuPrimitive.SubmenuRoot;
 const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
 
 const popupClassName =
-  "z-50 max-h-(--available-height) min-w-32 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-md border bg-popover p-1 text-popover-foreground outline-none data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0";
+  "z-50 max-h-(--available-height) max-w-[calc(100vw-1rem)] min-w-40 origin-(--transform-origin) overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl bg-popover p-1 text-popover-foreground outline-none transition-[opacity,scale] duration-150 ease-out-quint data-starting-style:scale-[0.97] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100";
 
 function DropdownMenuSubTrigger({
   className,
@@ -34,7 +34,7 @@ function DropdownMenuSubTrigger({
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
       className={cn(
-        "flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-hidden data-highlighted:bg-accent data-popup-open:bg-accent",
+        "flex cursor-default select-none items-center rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 outline-hidden data-highlighted:bg-accent data-popup-open:bg-accent",
         inset && "pl-8",
         className,
       )}
@@ -49,24 +49,26 @@ function DropdownMenuSubTrigger({
 function DropdownMenuContent({
   className,
   align = "center",
+  collisionPadding = 8,
   side = "bottom",
   sideOffset = 4,
   ...props
 }: Omit<MenuPrimitive.Popup.Props, "className"> &
-  Pick<MenuPrimitive.Positioner.Props, "align" | "side" | "sideOffset"> & {
+  Pick<MenuPrimitive.Positioner.Props, "align" | "collisionPadding" | "side" | "sideOffset"> & {
     className?: string;
   }) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
         align={align}
+        collisionPadding={collisionPadding}
         side={side}
         sideOffset={sideOffset}
         className="isolate z-50 outline-none"
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
-          className={cn(popupClassName, "shadow-md", className)}
+          className={cn(popupClassName, "shadow-popover", className)}
           {...props}
         />
       </MenuPrimitive.Positioner>
@@ -84,7 +86,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
-      className={cn("shadow-lg", className)}
+      className={cn("shadow-popover", className)}
       align={align}
       side={side}
       sideOffset={sideOffset}
@@ -105,7 +107,7 @@ function DropdownMenuItem({
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-hidden transition-colors data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
+        "relative flex cursor-default select-none items-center rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 outline-hidden transition-colors data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
         inset && "pl-8",
         className,
       )}
@@ -123,7 +125,7 @@ function DropdownMenuCheckboxItem({
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "group relative flex cursor-pointer select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-hidden transition-colors data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
+        "group relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-8 pr-2 text-sm pointer-coarse:py-3 outline-hidden transition-colors data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
         className,
       )}
       {...props}
@@ -147,7 +149,7 @@ function DropdownMenuRadioItem({
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-hidden transition-colors data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
+        "relative flex cursor-default select-none items-center rounded-md py-1.5 pl-8 pr-2 text-sm pointer-coarse:py-3 outline-hidden transition-colors data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
         className,
       )}
       {...props}
@@ -172,7 +174,11 @@ function DropdownMenuLabel({
   return (
     <div
       data-slot="dropdown-menu-label"
-      className={cn("px-2 py-1.5 text-sm font-semibold", inset && "pl-8", className)}
+      className={cn(
+        "px-2 py-1.5 text-xs font-medium text-muted-foreground",
+        inset && "pl-8",
+        className,
+      )}
       {...props}
     />
   );
@@ -185,16 +191,14 @@ function DropdownMenuSeparator({
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-muted", className)}
+      className={cn("-mx-1 my-1 h-px bg-border", className)}
       {...props}
     />
   );
 }
 
 const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
-  return (
-    <span className={cn("ml-auto text-xs tracking-widest opacity-60", className)} {...props} />
-  );
+  return <span className={cn("ml-auto text-xs text-muted-foreground", className)} {...props} />;
 };
 DropdownMenuShortcut.displayName = "DropdownMenuShortcut";
 

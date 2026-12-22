@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
+import { formatCalendarDate } from "#/lib/date-utils";
 import Image from "next/image";
 import type { ClinicalCases } from "#/app/(platform)/sc/clinical/action";
 import type { ReferralOptions } from "#/app/(platform)/sc/clinical/components/refer-clinical-case";
@@ -65,7 +65,7 @@ export function clinicalCaseColumns<T extends ClinicalCases>(
         if (!date) return "N/A";
         const parsed = new Date(date);
         if (Number.isNaN(parsed.getTime())) return "N/A";
-        return format(parsed, "dd MMM yyyy");
+        return formatCalendarDate(parsed);
       },
       sortingFn: sortBy((clinicalCase) => new Date(clinicalCase.dateAdded)),
     },
@@ -92,7 +92,7 @@ export function clinicalCaseColumns<T extends ClinicalCases>(
               {riskLevel}
             </Badge>
             <span className="text-xs text-muted-foreground">
-              {row.original.riskSource} · {format(row.original.riskDate, "dd MMM yyyy")}
+              {row.original.riskSource} · {formatCalendarDate(row.original.riskDate)}
             </span>
           </div>
         );

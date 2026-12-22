@@ -10,15 +10,40 @@ type ToastOptions = {
   action?: { label: string; onClick: () => void };
 };
 
+// The error toasts on screen, by their text: the same failure twice shows once.
+const openErrors = new Map<string, string>();
+
 function toast({ title, description, variant = "default", action }: ToastOptions) {
-  const id = toastManager.add({
+  const isError = variant === "destructive";
+  const errorKey =
+    isError && typeof title !== "object" && typeof description !== "object"
+      ? `${title ?? ""}\n${description ?? ""}`
+      : null;
+  const repeated = errorKey === null ? undefined : openErrors.get(errorKey);
+  if (repeated) toastManager.close(repeated);
+  let id = "";
+  id = toastManager.add({
     title,
     description,
     type: variant,
+    // An error stays twice as long as a confirmation, and its timer pauses while it is hovered or
+    // focused. It does not stay for good: the toast sits over a dialog's buttons, and the action
+    // that failed is often the one to try again.
+    ...(isError && { timeout: 10_000 }),
     actionProps: action && { children: action.label, onClick: action.onClick },
+    // Only while it is still the one on screen: the toast it replaced closes after this one opens.
+    onClose: () => {
+      if (errorKey !== null && openErrors.get(errorKey) === id) openErrors.delete(errorKey);
+    },
   });
+  if (errorKey !== null) openErrors.set(errorKey, id);
   return { id, dismiss: () => toastManager.close(id) };
 }
+
+const unexpectedFailure = {
+  title: "Something went wrong, please try again",
+  description: "Check your connection, then try again.",
+};
 
 /**
  * Wraps an async event handler so React gets a handler that returns void.
@@ -28,7 +53,7 @@ function toast({ title, description, variant = "default", action }: ToastOptions
 function toastOnError<A extends unknown[]>(fn: (...args: A) => Promise<unknown>) {
   return (...args: A): void => {
     void fn(...args).catch((error: unknown) => {
-      toast({ title: "Something went wrong, please try again", variant: "destructive" });
+      toast({ ...unexpectedFailure, variant: "destructive" });
       throw error;
     });
   };
@@ -43,7 +68,7 @@ async function toastOnFailure(work: () => Promise<unknown>) {
   try {
     await work();
   } catch (error) {
-    toast({ title: "Something went wrong, please try again", variant: "destructive" });
+    toast({ ...unexpectedFailure, variant: "destructive" });
     reportError(error);
   }
 }

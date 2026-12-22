@@ -82,6 +82,7 @@ export const columns = ({
     },
     {
       header: "Average Rating",
+      meta: { priority: "secondary" },
       cell: ({ row }) => {
         const rating = row.original.averageRating ?? 0;
         return <DataTableRatingStars rating={rating} />;
@@ -102,10 +103,12 @@ export const columns = ({
       accessorKey: "groupName",
       header: "Group Name",
       id: "Group Name",
+      meta: { priority: "tablet" },
     },
     {
       id: "Supervisor",
       header: "Supervisor",
+      meta: { priority: "optional" },
       cell: ({ row }) => {
         return role === ImplementerRole.HUB_COORDINATOR || role === ImplementerRole.ADMIN ? (
           <div>{row.original.supervisorName}</div>
@@ -114,12 +117,32 @@ export const columns = ({
     },
     {
       header: "Phone Number",
+      id: "Phone Number",
+      meta: { priority: "tablet" },
       accessorFn: (row) => {
         try {
           return row.cellNumber && parsePhoneNumberWithError(row.cellNumber, "KE").formatNational();
         } catch {
           return row.cellNumber;
         }
+      },
+      cell: ({ row }) => {
+        const raw = row.original.cellNumber;
+        if (!raw) return <span className="text-shamiri-text-grey">—</span>;
+        let href = `tel:${raw.replace(/\s+/g, "")}`;
+        let label = raw;
+        try {
+          const parsed = parsePhoneNumberWithError(raw, "KE");
+          href = parsed.getURI();
+          label = parsed.formatNational();
+        } catch {
+          // Keep raw display if number cannot be parsed.
+        }
+        return (
+          <a href={href} className="font-medium tabular-nums text-shamiri-new-blue hover:underline">
+            {label}
+          </a>
+        );
       },
     },
     {

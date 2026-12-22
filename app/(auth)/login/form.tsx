@@ -1,12 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { CircleAlert } from "lucide-react";
+import { useState } from "react";
 import { Icons } from "#/components/icons";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { toastOnError, toast } from "#/components/ui/use-toast";
+import { toastOnError } from "#/components/ui/use-toast";
 import { isCredentialAuthAllowedClient } from "#/lib/auth/client-credential-auth";
 import { devLogin } from "#/lib/auth/dev-login";
 import { authClient } from "#/lib/auth-client";
@@ -27,28 +28,33 @@ export function LoginForm() {
 
   const showCredentialAuth = isCredentialAuthAllowedClient();
 
-  // effect: shows the sign-in error carried in the URL query once the page has loaded
-  useEffect(() => {
-    const error = searchParams?.get("error");
-    if (error) {
-      const errorMessage =
-        searchParams?.get("error_description") ??
-        (error === "signup_disabled" ? "No account exists for this Google email" : error);
-      toast({ title: errorMessage, variant: "destructive" });
-    }
-  }, [searchParams]);
+  // A failed sign-in stays on the form, next to what to try, instead of a toast that times out.
+  const [formError, setFormError] = useState<string | null>(null);
+  const urlError = searchParams?.get("error");
+  const signInError =
+    formError ??
+    (urlError
+      ? (searchParams?.get("error_description") ??
+        (urlError === "signup_disabled"
+          ? "No account exists for this Google email. Sign in with the Google account your Shamiri team registered for you."
+          : // The app signs people out with a sentence; the auth provider sends a code like `state_mismatch`.
+            /\s/.test(urlError)
+            ? urlError
+            : "Sign-in did not complete. Try again."))
+      : null);
 
   const handleCredentialSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!email || !password) {
-      toast({ title: "Please enter email and password", variant: "destructive" });
+      setFormError("Please enter email and password");
       return;
     }
+    setFormError(null);
     setIsCredentialLogin(true);
     try {
       const result = await devLogin(email, password);
       if (result.error) {
-        toast({ title: result.error, variant: "destructive" });
+        setFormError(result.error);
         return;
       }
       window.location.assign(pathAfterLogin(searchParams?.get("next")));
@@ -61,11 +67,21 @@ export function LoginForm() {
 
   return (
     <div className="flex flex-col space-y-4">
+      {signInError && (
+        <p
+          role="alert"
+          className="flex gap-2.5 rounded-lg border border-shamiri-red/25 bg-shamiri-red/5 p-3 text-sm text-shamiri-red"
+        >
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>{signInError}</span>
+        </p>
+      )}
       <Button
         variant="brand"
         disabled={isLoading}
         onClick={() => {
           setClickedGoogle(true);
+          setFormError(null);
           authClient.signIn
             .social({
               provider: "google",
@@ -75,13 +91,16 @@ export function LoginForm() {
             })
             .catch(() => {
               setClickedGoogle(false);
-              toast({ title: "Could not start Google sign-in", variant: "destructive" });
+              setFormError(
+                "Could not start Google sign-in. Check your connection, then try again.",
+              );
             });
         }}
-        className="flex gap-2"
+        className="flex h-11 w-full gap-2.5 text-[0.9375rem]"
+        loading={clickedGoogle}
         data-testid="google-login"
       >
-        <Icons.google className="h-4 w-4" />
+        {!clickedGoogle && <Icons.google className="size-4" />}
         Continue with Google
       </Button>
 
@@ -92,7 +111,7 @@ export function LoginForm() {
               <span className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background-secondary px-2 text-muted-foreground">
+              <span className="bg-white px-2 tracking-caps text-muted-foreground">
                 Or continue with email
               </span>
             </div>
@@ -126,7 +145,7 @@ export function LoginForm() {
             <Button
               type="submit"
               variant="outline"
-              className="w-full"
+              className="h-10 w-full"
               disabled={isLoading}
               data-testid="credentials-login"
             >
@@ -134,7 +153,7 @@ export function LoginForm() {
             </Button>
           </form>
 
-          <div className="rounded-md bg-shamiri-light-orange/10 p-3 text-center">
+          <div className="rounded-lg bg-shamiri-light-orange/10 p-3 text-center">
             <p className="text-xs text-shamiri-dark-orange">
               Development mode - Email login is only available in non-production environments
             </p>

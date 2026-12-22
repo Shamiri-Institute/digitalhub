@@ -1,18 +1,26 @@
 "use client";
 
-import { type CalendarDate, isToday } from "@internationalized/date";
+import { isToday } from "@internationalized/date";
 import type { ImplementerRole } from "#/db/enums";
-import { useRef } from "react";
-import { useCalendarCell, useDateFormatter } from "react-aria";
+import { formatInTimeZone } from "date-fns-tz";
 import type { CalendarState } from "react-stately";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { cn } from "#/lib/utils";
-import { SessionList, type SessionDialogOpener } from "./session-list";
 import type { Session } from "#/lib/actions/fetch-sessions";
 import { sessionsAt } from "#/lib/schedule-view";
+import { cn } from "#/lib/utils";
+import { SessionList, type SessionDialogOpener } from "./session-list";
+
+// 6 AM - 6 PM session scheduling window
+const HOURS = Array.from({ length: 13 }, (_, i) => 6 + i);
+
+function formatHour(hour: number) {
+  const hourIn12HourFormat = hour % 12 === 0 ? 12 : hour % 12;
+  const period = hour < 12 ? "AM" : "PM";
+  return `${hourIn12HourFormat}:00 ${period}`;
+}
 
 export function DayView({
   state,
+  timeZone,
   role,
   openDialog,
   supervisorId,
@@ -20,143 +28,90 @@ export function DayView({
   sessions: allSessions,
 }: {
   state: CalendarState;
+  timeZone: string;
   role: ImplementerRole;
   openDialog: SessionDialogOpener;
   supervisorId?: string;
   fellowId?: string;
   sessions: Session[];
 }) {
-  const dayFormatter = useDateFormatter({ weekday: "long" });
-
   const currentDate = state.visibleRange.start;
-
-  // 6 AM - 6 PM session scheduling window
-  const hours = Array.from({ length: 13 }, (_, i) => 6 + i);
-
-  function formatHour(hour: number) {
-    const hourIn12HourFormat = hour % 12 === 0 ? 12 : hour % 12;
-    const period = hour < 12 ? "AM" : "PM";
-    return `${hourIn12HourFormat}:00 ${period}`;
-  }
-
-  const headerLabel = `${currentDate.day} - ${dayFormatter.format(currentDate.toDate(state.timeZone))}`;
-
-  const sessions = sessionsAt(allSessions, currentDate);
-  const hasSessions = sessions.length > 0;
+  const isTodayCell = isToday(currentDate, timeZone);
+  const dayInstant = currentDate.toDate(timeZone);
+  const headerLabel = formatInTimeZone(dayInstant, timeZone, "EEEE, d MMMM");
+  const sessions = sessionsAt(allSessions, currentDate, undefined, timeZone);
 
   return (
-    <div className="w-full rounded-t-[0.4375rem] border">
-      <table className="schedule-table sticky top-0 z-10 rounded-t-[0.4375rem] bg-white">
-        <thead>
-          <tr className="flex divide-x divide-grey-border border-b border-grey-border bg-grey-bg">
-            <th className="time-cell hidden lg:block" />
-            <th
-              className={cn("relative flex shrink-0 items-center justify-between gap-2", {
-                "text-blue-base": isToday(currentDate, state.timeZone),
-              })}
-            >
-              {headerLabel}&#8203;
-              {hasSessions && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={<span className="h-1.5 w-1.5 rounded-full bg-blue-base" />}
-                  />
-                  <TooltipContent side="top">{sessions.length} sessions on this day</TooltipContent>
-                </Tooltip>
-              )}
-            </th>
-          </tr>
-        </thead>
-      </table>
-      <table className="schedule-table rounded-b-[0.4375rem]">
-        <tbody>
-          {hours.map((hour, rowIdx) => (
-            <tr key={hour}>
-              <td
-                className={cn(
-                  "time-cell truncate",
-                  "h-[85px] xl:h-[112px]",
-                  "w-[103px] shrink-0",
-                  "text-sm",
-                )}
-              >
-                {formatHour(hour)}
-              </td>
-              <DayCalendarCell
-                rowIdx={rowIdx}
-                date={currentDate}
-                state={state}
+    <div className="overflow-hidden rounded-xl border border-grey-border bg-white">
+      <div
+        className={cn(
+          "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-grey-border px-4 py-3",
+          isTodayCell ? "bg-shamiri-lime-subtle" : "bg-background-secondary",
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums",
+              isTodayCell
+                ? "bg-shamiri-new-blue text-white"
+                : "bg-white text-shamiri-black ring-1 ring-black/[0.08]",
+            )}
+          >
+            {currentDate.day}
+          </span>
+          <span
+            className={cn(
+              "text-sm font-semibold sm:text-base",
+              isTodayCell ? "text-shamiri-new-blue" : "text-shamiri-black",
+            )}
+          >
+            {headerLabel}
+          </span>
+          {isTodayCell && (
+            <span className="rounded-full bg-shamiri-lime-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-shamiri-new-blue ring-1 ring-shamiri-new-blue/15">
+              Today
+            </span>
+          )}
+        </div>
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+            sessions.length > 0
+              ? isTodayCell
+                ? "bg-shamiri-lime-soft text-shamiri-new-blue ring-1 ring-shamiri-new-blue/15"
+                : "bg-shamiri-new-light-blue text-shamiri-new-blue"
+              : "bg-white text-shamiri-text-grey ring-1 ring-black/[0.06]",
+          )}
+        >
+          {sessions.length === 0
+            ? "No sessions"
+            : `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`}
+        </span>
+      </div>
+
+      <div>
+        {HOURS.map((hour) => (
+          <div
+            key={hour}
+            className="grid grid-cols-[4.5rem_minmax(0,1fr)] divide-x divide-grey-border border-t border-grey-border first:border-t-0 sm:grid-cols-[5.75rem_minmax(0,1fr)]"
+          >
+            <div className="bg-background-secondary/70 px-2.5 py-2.5 text-xs font-medium tabular-nums text-shamiri-text-grey sm:px-3.5 sm:text-[0.8125rem]">
+              {formatHour(hour)}
+            </div>
+            <div className="min-h-[4rem] p-2 sm:min-h-[4.75rem] sm:p-2.5 lg:min-h-[5.5rem]">
+              <SessionList
+                sessions={sessionsAt(sessions, currentDate, hour, timeZone)}
                 role={role}
                 openDialog={openDialog}
                 fellowId={fellowId}
                 supervisorId={supervisorId}
-                sessions={sessionsAt(sessions, currentDate, hour)}
+                timeZone={timeZone}
               />
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function DayCalendarCell({
-  rowIdx,
-  date,
-  state,
-  role,
-  openDialog,
-  fellowId,
-  supervisorId,
-  sessions,
-}: {
-  rowIdx: number;
-  date: CalendarDate;
-  state: CalendarState;
-  role: ImplementerRole;
-  openDialog: SessionDialogOpener;
-  fellowId?: string;
-  supervisorId?: string;
-  sessions: Session[];
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { cellProps, buttonProps, isSelected, isDisabled, isUnavailable } = useCalendarCell(
-    { date },
-    state,
-    ref,
-  );
-
-  return (
-    <td {...cellProps}>
-      <div
-        className={cn(
-          "relative h-full w-full lg:h-[85px] xl:h-[112px]",
-          "border-t border-grey-border",
-          {
-            "border-t-0": rowIdx === 0,
-          },
-        )}
-      >
-        {/* Behind the chips, not around them: buttons cannot nest. */}
-        <div
-          {...buttonProps}
-          ref={ref}
-          className={cn("absolute inset-0", {
-            selected: isSelected,
-            disabled: isDisabled,
-            unavailable: isUnavailable,
-          })}
-        />
-        <div className="pointer-events-none relative flex h-full w-full flex-col gap-[8px] overflow-y-auto px-[10px] py-[4px] xl:px-[16px] xl:py-[8px]">
-          <SessionList
-            sessions={sessions}
-            role={role}
-            openDialog={openDialog}
-            fellowId={fellowId}
-            supervisorId={supervisorId}
-          />
-        </div>
+            </div>
+          </div>
+        ))}
       </div>
-    </td>
+    </div>
   );
 }

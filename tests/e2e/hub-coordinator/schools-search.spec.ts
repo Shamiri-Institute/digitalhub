@@ -26,13 +26,13 @@ test("the school picked on the schools page stays on the search button until Bac
 
   await page.goto(getUrl("/hc/schools"));
   const main = page.getByRole("main");
-  const searchButton = main.getByRole("button", { name: "Search", exact: true });
+  const searchButton = main.getByRole("button", { name: "Filter charts by school", exact: true });
   const pickedSchoolButton = main.getByRole("button", {
     name: pickedSchool.schoolName,
     exact: true,
   });
   await searchButton.click();
-  await page.getByPlaceholder("Search", { exact: true }).fill(pickedSchool.schoolName);
+  await page.getByPlaceholder("Find a school", { exact: true }).fill(pickedSchool.schoolName);
   await page.getByRole("option", { name: pickedSchool.schoolName, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`[?&]query=${pickedSchool.id}(&|$)`));
   await expect(pickedSchoolButton).toBeVisible();

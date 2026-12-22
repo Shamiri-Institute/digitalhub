@@ -21,9 +21,19 @@ import type {
   SupervisorAttendanceData,
   SupervisorDropoutReasonsGraphData,
 } from "#/app/(platform)/hc/supervisors/actions";
+import { CHART_STRIP_CLASS } from "#/components/charts/chart-skeleton";
 import { categoryColor, sessionLabel } from "#/components/charts/constants";
 import ChartCard from "#/components/ui/chart-card";
 import { SUPERVISOR_DROP_OUT_REASONS } from "#/lib/app-constants/constants";
+
+function formatSupervisorTick(value: string) {
+  const parts = value.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  const first = parts[0] ?? "";
+  const lastInitial = parts.length > 1 ? ` ${parts[parts.length - 1]?.[0] ?? ""}.` : "";
+  const combined = `${first}${lastInitial}`;
+  return combined.length > 12 ? `${combined.slice(0, 11)}…` : combined;
+}
 
 export default function SupervisorCharts({
   attendanceData,
@@ -44,7 +54,7 @@ export default function SupervisorCharts({
   }));
 
   return (
-    <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2 md:grid-cols-4">
+    <div className={CHART_STRIP_CLASS}>
       <ChartCard title="Attendances" showCardFooter={false}>
         {formattedAttendanceData?.length ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -55,9 +65,15 @@ export default function SupervisorCharts({
               aria-label="Attendances"
             >
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="supervisor_name" />
+              <XAxis
+                dataKey="supervisor_name"
+                tickFormatter={(value) => formatSupervisorTick(String(value))}
+                interval={0}
+                minTickGap={2}
+                tick={{ fontSize: 11 }}
+              />
               <YAxis dataKey="attended" allowDecimals={false} />
-              <Tooltip />
+              <Tooltip labelFormatter={(value) => String(value)} />
               <Bar dataKey="attended" fill="var(--color-shamiri-graph-blue)" name="Attended" />
             </BarChart>
           </ResponsiveContainer>
@@ -68,6 +84,7 @@ export default function SupervisorCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={307} height={307} aria-label="Drop out reasons">
               <Pie
+                isAnimationActive={false}
                 data={dropoutData.map((reason) => ({
                   ...reason,
                   fill: categoryColor(reason.name, SUPERVISOR_DROP_OUT_REASONS),
@@ -76,8 +93,8 @@ export default function SupervisorCharts({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"
@@ -96,6 +113,7 @@ export default function SupervisorCharts({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart width={250} height={250} aria-label="Supervisor information completion">
               <Pie
+                isAnimationActive={false}
                 data={supervisorDataCompletenessPercentage.map((entry) => ({
                   ...entry,
                   fill:
@@ -107,8 +125,8 @@ export default function SupervisorCharts({
                 nameKey="name"
                 startAngle={90}
                 endAngle={450}
-                outerRadius={100}
-                innerRadius={70}
+                outerRadius="82%"
+                innerRadius="58%"
               >
                 <Label
                   position="center"

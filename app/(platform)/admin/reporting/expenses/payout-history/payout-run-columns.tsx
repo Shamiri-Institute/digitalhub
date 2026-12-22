@@ -2,42 +2,28 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
-import Image from "next/image";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ImplementerPayoutHistoryType } from "#/app/(platform)/admin/reporting/expenses/payout-history/actions";
 import TriggerConfirmPayout from "#/app/(platform)/admin/reporting/expenses/payout-history/trigger-confirm-payout";
 import RenderParsedPhoneNumber from "#/components/common/render-parsed-phone-number";
 import { sortBy } from "#/lib/table-view";
-import ArrowDownIcon from "#/public/icons/arrow-drop-down.svg";
-import ArrowUpIcon from "#/public/icons/arrow-up-icon.svg";
 
 export const payoutRunColumns: ColumnDef<ImplementerPayoutHistoryType>[] = [
   {
-    id: "button",
+    id: "expand",
     cell: ({ row }) => {
       return (
         <button
           type="button"
+          aria-label={row.getIsExpanded() ? "Hide details" : "Show details"}
+          aria-expanded={row.getIsExpanded()}
           onClick={row.getToggleExpandedHandler()}
-          className="cursor-pointer px-4 py-2"
+          className="relative touch-target flex h-full w-full cursor-pointer items-center justify-center px-2 py-2 text-shamiri-text-grey hover:text-shamiri-black"
         >
           {row.getIsExpanded() ? (
-            <Image
-              unoptimized
-              preload
-              src={ArrowUpIcon}
-              alt="Arrow Up Icon"
-              width={16}
-              height={16}
-            />
+            <ChevronDown aria-hidden className="size-4 transition-transform" />
           ) : (
-            <Image
-              unoptimized
-              preload
-              src={ArrowDownIcon}
-              alt="Arrow Down Icon"
-              width={16}
-              height={16}
-            />
+            <ChevronRight aria-hidden className="size-4 transition-transform" />
           )}
         </button>
       );
@@ -61,6 +47,7 @@ export const payoutRunColumns: ColumnDef<ImplementerPayoutHistoryType>[] = [
   {
     accessorKey: "totalPayoutAmount",
     header: "Total Payout Amount (KES)",
+    meta: { numeric: true },
   },
   {
     cell: ({ row }) => {
@@ -115,6 +102,7 @@ export const payoutRunColumns: ColumnDef<ImplementerPayoutHistoryType>[] = [
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
       };
 
       return (

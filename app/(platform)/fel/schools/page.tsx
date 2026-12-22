@@ -17,9 +17,9 @@ export default async function SchoolsPage() {
   const fellowData = await getFellowGroupsAndHubData();
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex h-full w-full flex-col bg-white">
+      <div className="container w-full grow space-y-4 py-7">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <PageHeading title="Schools" />
           <CountWidget
             stats={[

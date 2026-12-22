@@ -24,13 +24,16 @@ export default async function FellowPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
+      <div className="container w-full grow space-y-3 py-7">
         <PageHeading title="Fellows" />
         <Separator />
 
         <Suspense fallback={<GraphLoadingIndicator />}>
           <FellowsChartsWrapper coordinator={{ assignedHubId: hubId }} />
         </Suspense>
+
+        <Separator />
+
         <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg" />}>
           <FellowsTable
             hubId={hubId}

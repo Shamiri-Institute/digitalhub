@@ -67,7 +67,7 @@ export default async function TicketsPage({
   const viewTickets = view === "held" ? held : view === "raised" ? raised : tickets;
 
   const body = (
-    <div className={cn("w-full space-y-6", !bare && "container grow py-10")}>
+    <div className={cn("w-full space-y-6", !bare && "container grow py-7")}>
       <PageHeading title="Tickets" />
       <section
         aria-label="Ticket stats"

@@ -59,7 +59,7 @@ export default function FellowAttendance({ isOpen, setIsOpen, ...props }: Fellow
   return (
     <div>
       <Dialog open={isOpen} onOpenChange={setIsOpen} modal={true}>
-        <DialogContent className="w-3/4 max-w-none">
+        <DialogContent className="lg:w-3/4 lg:max-w-none">
           <FellowAttendanceContent key={props.session?.id} setIsOpen={setIsOpen} {...props} />
         </DialogContent>
       </Dialog>

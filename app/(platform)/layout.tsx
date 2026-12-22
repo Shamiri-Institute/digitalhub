@@ -1,12 +1,18 @@
 import { cookies } from "next/headers";
 import { after } from "next/server";
 
-import { currentAdminUser, getCurrentPersonnel, getCurrentUserSession } from "#/app/auth";
+import {
+  type CurrentPersonnel,
+  currentAdminUser,
+  getCurrentPersonnel,
+  getCurrentUserSession,
+} from "#/app/auth";
 import { LayoutClient } from "#/components/layout-client";
 import { db } from "#/db/client";
 import { ImplementerRole } from "#/db/enums";
 import { CONSENT_COOKIE } from "#/lib/consent";
 import { logConsent } from "#/lib/consent-log";
+import { SIDEBAR_COOKIE, sidebarPreference } from "#/lib/sidebar-cookie";
 import { fetchImplementerPersonnel, isCurrentUserAdmin } from "#/lib/actions/fetch-personnel";
 import {
   canManagePayouts,
@@ -27,6 +33,16 @@ async function loadAdminProjects() {
   });
 }
 
+/** Where the user works, as the shell names it: the hub, or a teacher's school. */
+function workplaceOf(personnel: CurrentPersonnel): string | null {
+  if (!personnel) return null;
+  const { profile } = personnel;
+  if ("assignedHub" in profile) return profile.assignedHub?.hubName ?? null;
+  if ("hub" in profile) return profile.hub?.hubName ?? null;
+  if ("school" in profile) return profile.school?.schoolName ?? null;
+  return null;
+}
+
 export type AdminProject = NonNullable<Awaited<ReturnType<typeof loadAdminProjects>>>[number];
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
@@ -39,7 +55,8 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   const user = userSession?.session.user ?? null;
   // Logs a choice made before signing in. Not a server action: a request from the page on every
   // load would be one more POST to the page's URL.
-  const consent = (await cookies()).get(CONSENT_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const consent = cookieStore.get(CONSENT_COOKIE)?.value;
   const userId = user?.id;
   if (userId && consent) after(() => logConsent(userId, consent));
   const isAdminUser = isAdminEmail || user?.activeMembership?.role === ImplementerRole.ADMIN;
@@ -60,6 +77,8 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       adminTabs={adminTabs}
       adminProjects={adminProjects}
       personnel={personnel}
+      workplace={workplaceOf(userSession)}
+      sidebarPreference={sidebarPreference(cookieStore.get(SIDEBAR_COOKIE)?.value)}
     >
       {children}
     </LayoutClient>

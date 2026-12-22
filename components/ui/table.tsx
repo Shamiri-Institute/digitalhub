@@ -4,7 +4,7 @@ import { cn } from "#/lib/utils";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div className="relative w-full overflow-auto">
+    <div className="relative w-full overflow-x-auto overscroll-x-contain">
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
@@ -40,7 +40,11 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
 
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
-    <tr data-slot="table-row" className={cn("border-b border-border/50", className)} {...props} />
+    <tr
+      data-slot="table-row"
+      className={cn("border-b border-border/70 transition-colors", className)}
+      {...props}
+    />
   );
 }
 
@@ -49,7 +53,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]",
+        "h-10 px-2 text-left align-middle text-[0.8125rem] font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}

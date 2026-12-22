@@ -48,7 +48,7 @@ type ReplaceFellowProps = {
 export default function ReplaceFellow(props: ReplaceFellowProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="w-2/5 max-w-none">
+      <DialogContent className="lg:w-2/5 lg:max-w-none">
         <ReplaceFellowForm {...props} />
       </DialogContent>
     </Dialog>

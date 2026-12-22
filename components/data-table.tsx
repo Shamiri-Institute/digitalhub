@@ -26,11 +26,21 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Inbox,
   Search,
   Settings,
+  X,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, startTransition, useMemo, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -67,12 +77,35 @@ import {
 } from "#/lib/table-view";
 import { cn } from "#/lib/utils";
 
+type ColumnPriority = "secondary" | "tablet" | "optional";
+
 declare module "@tanstack/react-table" {
   // oxlint-disable-next-line typescript/no-unused-vars -- the augmentation must repeat ColumnMeta's type parameters
   interface ColumnMeta<TData extends RowData, TValue> {
     headerClassName?: string;
+    cellClassName?: string;
     /** Counts, amounts, percentages and fractions: right-aligned in tabular figures. */
     numeric?: boolean;
+    /**
+     * Progressive responsive visibility (always visible at >=1024px desktop):
+     * - "secondary": hidden on phones (<640px), visible sm+
+     * - "tablet": hidden below md (<768px), visible md+
+     * - "optional": hidden on phones & portrait tablets (<1024px), visible lg+
+     */
+    priority?: ColumnPriority;
+  }
+}
+
+function priorityClass(priority?: ColumnPriority) {
+  switch (priority) {
+    case "secondary":
+      return "hidden sm:table-cell";
+    case "tablet":
+      return "hidden md:table-cell";
+    case "optional":
+      return "hidden lg:table-cell";
+    default:
+      return null;
   }
 }
 
@@ -102,6 +135,31 @@ const actionColumnLabels = new Map([
   ["expand", "Details"],
 ]);
 
+// Keep row actions anchored to the right edge whenever a wide table scrolls horizontally,
+// casting a crisp hairline + soft shadow only while columns remain hidden to the right.
+const pinnedActions =
+  "sticky right-0 z-20 transition-shadow duration-150 group-data-[overflow-end=true]/table:shadow-[-1px_0_0_0_var(--color-grey-border),-10px_0_16px_-8px_rgba(15,23,42,0.18)]";
+
+/** Marks which sides of the table's scroll box have columns out of view, for the edge cues. */
+function markOverflow(wrapper: HTMLElement) {
+  const table = wrapper.querySelector<HTMLElement>("[data-slot=table]");
+  const scroller = table?.parentElement;
+  if (!table || !scroller) return;
+  const { scrollLeft, scrollWidth, clientWidth } = scroller;
+  wrapper.dataset.overflowStart = String(scrollLeft > 1);
+  wrapper.dataset.overflowEnd = String(scrollLeft + clientWidth < scrollWidth - 1);
+}
+
+/** Keeps the marks right as the table or its column resizes, without a render. */
+function trackHorizontalOverflow(wrapper: HTMLDivElement | null) {
+  if (!wrapper) return;
+  const table = wrapper.querySelector("[data-slot=table]");
+  const observer = new ResizeObserver(() => markOverflow(wrapper));
+  observer.observe(wrapper);
+  if (table) observer.observe(table);
+  return () => observer.disconnect();
+}
+
 export const isActionColumn = (columnId: string) => actionColumnLabels.has(columnId);
 
 // An action column never sorts, even when its cell reads a value.
@@ -122,13 +180,15 @@ function SortToggle<TData>({ column, children }: { column: Column<TData>; childr
       size="base"
       onClick={() => column.toggleSorting()}
       className={cn(
-        "min-h-6 max-w-full gap-1 text-left font-semibold hover:text-shamiri-text-dark-grey",
+        "relative touch-target -mx-1 min-h-6 max-w-full gap-1 rounded-md px-1 text-left font-medium hover:bg-black/[0.04] hover:text-shamiri-black",
         // The label's right edge lines up with the numbers under it.
         column.columnDef.meta?.numeric && "flex-row-reverse text-right",
       )}
     >
       <span>{children}</span>
-      <SortIcon className={cn("h-4 w-4 shrink-0", !sortDirection && "opacity-40")} />
+      <SortIcon
+        className={cn("size-3.5 shrink-0", sortDirection ? "text-shamiri-new-blue" : "opacity-40")}
+      />
     </Button>
   );
 }
@@ -227,6 +287,18 @@ function DataTableContent<TData, TValue>({
     pageSize: DEFAULT_PAGE_SIZE,
   });
   const [typedPageNumber, setTypedPageNumber] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollFrameRef = useRef<number | null>(null);
+  const linkedSearch = urlView?.get("q") ?? "";
+  const [searchValue, setSearchValue] = useState(linkedSearch);
+  // Once the user edits the search, the link's `?q=` no longer describes the table; drop it.
+  const forgetLinkedSearch = () => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("q")) return;
+    params.delete("q");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  };
 
   const handleRowSelectionChange: OnChangeFn<RowSelectionState> = (updater) => {
     const nextRowSelection = functionalUpdate(updater, rowSelection);
@@ -288,7 +360,51 @@ function DataTableContent<TData, TValue>({
     autoResetPageIndex: false,
     getFilteredRowModel: getFilteredRowModel(),
     globalFilterFn: fuzzyFilter,
+    // ⌘K opens a person on their list with `?q=<name>`; the search starts with it.
+    initialState: { globalFilter: linkedSearch },
   });
+  const globalFilter = String(table.getState().globalFilter ?? "");
+  const searchMissed = globalFilter !== "" && table.getCoreRowModel().rows.length > 0;
+
+  // effect: syncs external URL `?q=` updates into the mounted TanStack Table filter
+  useEffect(() => {
+    if (!linkedSearch) return;
+    setSearchValue(linkedSearch);
+    table.setGlobalFilter(linkedSearch);
+    table.firstPage();
+  }, [linkedSearch, table]);
+
+  // effect: cancels any queued requestAnimationFrame scroll measurement on unmount
+  useEffect(() => {
+    return () => {
+      if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current);
+    };
+  }, []);
+
+  const scheduleOverflowMark = (wrapper: HTMLDivElement) => {
+    if (scrollFrameRef.current !== null) return;
+    scrollFrameRef.current = requestAnimationFrame(() => {
+      scrollFrameRef.current = null;
+      markOverflow(wrapper);
+    });
+  };
+
+  const clearSearch = () => {
+    setSearchValue("");
+    forgetLinkedSearch();
+    table.setGlobalFilter("");
+    table.firstPage();
+    searchInputRef.current?.focus();
+  };
+
+  const commitPageNumber = (raw: string | null) => {
+    setTypedPageNumber(null);
+    if (!raw) return;
+    const pageNumber = Number(raw);
+    if (Number.isInteger(pageNumber) && pageNumber >= 1 && pageNumber <= table.getPageCount()) {
+      table.setPageIndex(pageNumber - 1);
+    }
+  };
 
   if (urlView) {
     // The page is clamped to the rows the data and search leave, and the sort to the columns that
@@ -321,121 +437,176 @@ function DataTableContent<TData, TValue>({
   const { pageIndex } = table.getState().pagination;
   const pageCount = table.getPageCount();
   const rowCount = table.getRowCount();
+  const rows = table.getRowModel().rows;
+  const selectedRowCount = table.getSelectedRowModel().rows.length;
+  const hasTableActions = Boolean(renderTableActions);
+  const showToolbar =
+    Boolean(title) || selectedRowCount > 0 || !disableSearch || hasTableActions || editColumns;
+  const hasPinnedActionColumn = table
+    .getVisibleLeafColumns()
+    .some((column) => column.id === "button");
 
   return (
-    <div className="no-scrollbar overflow-hidden">
-      <div
-        className={cn(
-          "flex p-1 lg:flex-row lg:justify-between",
-          title
-            ? "flex-col gap-2 px-0 pb-4 lg:items-center lg:gap-6"
-            : "flex-col-reverse lg:items-end",
-          isSubComponent ? "bg-background-secondary/50 p-2 shadow-inner" : "",
-        )}
-      >
-        <div className={title ? "min-w-0 flex-1" : "shrink-0"}>
-          {title && (
-            <div className="min-w-0">
-              <h3 className="truncate text-xl font-semibold">{title}</h3>
-              {description && (
-                <p className="truncate text-sm text-muted-foreground" title={description}>
-                  {description}
-                </p>
-              )}
-            </div>
-          )}
-          {table.getSelectedRowModel().rows.length > 0 && (
-            <div className="flex w-full items-center justify-between gap-4 lg:w-auto">
-              <span className="text-sm">
-                {table.getSelectedRowModel().rows.length} {rowSelectionDescription} selected
-              </span>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  table.resetRowSelection();
-                }}
-              >
-                Clear selection
-              </Button>
-            </div>
-          )}
-        </div>
+    <div className="no-scrollbar w-full overflow-hidden">
+      {showToolbar && (
         <div
           className={cn(
-            "flex flex-wrap items-center justify-end gap-3 py-2 lg:flex-wrap-reverse lg:py-0",
-            title ? "shrink-0 empty:hidden" : "lg:min-w-2/3",
+            "flex p-1 md:flex-row md:justify-between",
+            title
+              ? "flex-col gap-2 px-0 pb-4 md:items-center md:gap-6"
+              : "flex-col-reverse gap-2 md:items-end",
+            isSubComponent ? "bg-background-secondary/50 p-2 shadow-inner" : "",
           )}
         >
-          {!disableSearch && (
-            <div className="relative mr-1 lg:mr-0">
-              <Search
-                className="absolute inset-y-0 left-3 my-auto h-4 w-4 text-muted-foreground"
-                strokeWidth={1.75}
-              />
-              <Input
-                onChange={(e) => {
-                  const nextFilter = String(e.target.value);
-                  startTransition(() => {
-                    table.setGlobalFilter(nextFilter);
-                    table.firstPage();
-                  });
-                }}
-                placeholder="Search..."
-                aria-label={title ? `Search ${title}` : "Search table"}
-                className="w-64 bg-white pl-10"
-              />
-            </div>
-          )}
-          {renderTableActions}
-          {editColumns && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="outline" className="flex gap-1 bg-white" />}
+          <div className={title ? "min-w-0 flex-1" : "shrink-0 empty:hidden"}>
+            {title && (
+              <div className="min-w-0">
+                <h3 className="truncate text-lg font-semibold tracking-tight">{title}</h3>
+                {description && (
+                  <p className="truncate text-sm text-muted-foreground" title={description}>
+                    {description}
+                  </p>
+                )}
+              </div>
+            )}
+            {selectedRowCount > 0 && (
+              <div
+                className={cn(
+                  "flex w-full items-center justify-between gap-3 rounded-lg bg-shamiri-new-light-blue/70 px-3 py-1.5 text-sm font-medium text-shamiri-new-blue md:w-auto",
+                  title && "mt-2",
+                )}
               >
-                <Settings className="h-4 w-4 text-shamiri-text-grey" />
-                <span>Edit columns</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align={"end"}>
-                {table
-                  .getAllColumns()
-                  .filter((col) => col.getCanHide())
-                  .map((col) => (
-                    <DropdownMenuCheckboxItem
-                      key={col.id}
-                      checked={col.getIsVisible()}
-                      onCheckedChange={(val) => col.toggleVisibility(!!val)}
-                    >
-                      {typeof col.columnDef.header === "string" ? col.columnDef.header : col.id}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+                <span>
+                  {selectedRowCount} {rowSelectionDescription} selected
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-shamiri-new-blue hover:bg-shamiri-new-blue/10 hover:text-shamiri-new-blue"
+                  onClick={() => {
+                    table.resetRowSelection();
+                  }}
+                >
+                  Clear selection
+                </Button>
+              </div>
+            )}
+          </div>
+          <div
+            className={cn(
+              "flex w-full items-center justify-between gap-2.5 py-2 sm:w-auto sm:flex-wrap sm:justify-end sm:gap-3 md:py-0",
+              hasTableActions ? "flex-wrap" : "flex-nowrap",
+              title ? "shrink-0 empty:hidden" : "empty:hidden md:ml-auto",
+            )}
+          >
+            {!disableSearch && (
+              <div
+                className={cn(
+                  "relative",
+                  hasTableActions ? "w-full sm:w-64" : "min-w-0 flex-1 sm:w-64 sm:flex-none",
+                )}
+              >
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-3 my-auto h-4 w-4 text-muted-foreground"
+                  strokeWidth={1.75}
+                />
+                <Input
+                  ref={searchInputRef}
+                  value={searchValue}
+                  onChange={(e) => {
+                    forgetLinkedSearch();
+                    const nextFilter = String(e.target.value);
+                    setSearchValue(nextFilter);
+                    startTransition(() => {
+                      table.setGlobalFilter(nextFilter);
+                      table.firstPage();
+                    });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && searchValue) {
+                      e.preventDefault();
+                      clearSearch();
+                    }
+                  }}
+                  placeholder="Search..."
+                  aria-label={title ? `Search ${title}` : "Search table"}
+                  className="w-full bg-white pl-10 pr-9"
+                />
+                {searchValue && (
+                  <button
+                    type="button"
+                    onClick={clearSearch}
+                    aria-label="Clear search"
+                    className="touch-target absolute inset-y-0 right-2 my-auto grid size-6 place-items-center rounded-md text-shamiri-text-grey transition-colors hover:bg-black/5 hover:text-shamiri-black"
+                  >
+                    <X aria-hidden className="size-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+            {renderTableActions}
+            {editColumns && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      aria-label="Edit columns"
+                      className="flex shrink-0 gap-1.5 bg-white px-2.5 sm:px-3"
+                    />
+                  }
+                >
+                  <Settings className="h-4 w-4 text-shamiri-text-grey" />
+                  <span className="hidden sm:inline">Edit columns</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align={"end"}>
+                  {table
+                    .getAllColumns()
+                    .filter((col) => col.getCanHide())
+                    .map((col) => (
+                      <DropdownMenuCheckboxItem
+                        key={col.id}
+                        checked={col.getIsVisible()}
+                        onCheckedChange={(val) => col.toggleVisibility(!!val)}
+                      >
+                        {typeof col.columnDef.header === "string" ? col.columnDef.header : col.id}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <div
         className={cn(
-          "",
           !isSubComponent
-            ? "no-scrollbar relative mt-4 overflow-hidden rounded-lg border lg:mt-0 lg:border-none"
+            ? "group/table no-scrollbar relative mt-4 overflow-hidden rounded-xl border border-grey-border bg-white"
             : "",
           title && "mt-0",
         )}
+        ref={isSubComponent ? undefined : trackHorizontalOverflow}
+        onScrollCapture={
+          isSubComponent ? undefined : (event) => scheduleOverflowMark(event.currentTarget)
+        }
       >
         {!isSubComponent ? (
-          <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-lg shadow-inner-2 lg:hidden" />
+          <>
+            {/* Crisp inset edge cues inside the framed viewport only when columns lie off-screen. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-3 shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.14)] opacity-0 transition-opacity duration-150 group-data-[overflow-start=true]/table:opacity-100"
+            />
+            {!hasPinnedActionColumn && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-3 shadow-[inset_-8px_0_8px_-8px_rgba(0,0,0,0.14)] opacity-0 transition-opacity duration-150 group-data-[overflow-end=true]/table:opacity-100"
+              />
+            )}
+          </>
         ) : null}
-        <Table
-          className={cn(
-            !isSubComponent
-              ? "rounded-lg lg:border lg:border-solid"
-              : "lg:border-x-none rounded-none lg:border-none",
-            "overflow-x-scroll",
-            className,
-            // A titled header sets the gap above the table; drop margins callers add for the untitled layout.
-            title && "mt-0 lg:mt-0",
-          )}
-        >
+        <Table className={cn("bg-white", className, "mt-0! rounded-none! border-0! lg:mt-0!")}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} id={headerGroup.id}>
@@ -451,9 +622,11 @@ function DataTableContent<TData, TValue>({
                       id={header.id}
                       aria-sort={columnSorts ? ariaSort(header.column.getIsSorted()) : undefined}
                       className={cn(
-                        "min-w-20 bg-background-secondary/50 px-4! py-2 text-sm font-semibold leading-5 text-shamiri-text-grey",
+                        "h-10 min-w-20 whitespace-nowrap bg-background-secondary px-2.5! py-2 text-[0.8125rem] font-medium leading-5 text-shamiri-text-grey first:pl-4!",
                         actionColumnLabel && "action-cell",
+                        header.column.id === "button" && pinnedActions,
                         header.column.columnDef.meta?.numeric && "text-right",
+                        priorityClass(header.column.columnDef.meta?.priority),
                         header.column.columnDef.meta?.headerClassName,
                       )}
                     >
@@ -470,67 +643,96 @@ function DataTableContent<TData, TValue>({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <Fragment key={row.id}>
-                  <TableRow
-                    id={row.id}
-                    className={cn(
-                      "text-sm font-medium leading-5 text-shamiri-text-dark-grey transition ease-in-out hover:bg-shamiri-new-blue/5 data-[state=Selected]:bg-shamiri-new-blue/5",
-                      isSubComponent ? "bg-background-secondary/50" : "",
-                    )}
-                    data-state={row.getIsSelected() && "Selected"}
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      const cellValue = cell.getValue();
-                      const cellIsAction = isActionColumn(cell.column.id);
-                      return (
-                        <TableCell
-                          key={cell.id}
-                          id={cell.id}
-                          title={
-                            !cellIsAction && typeof cellValue === "string" ? cellValue : undefined
-                          }
-                          className={cn(
-                            "truncate border-y border-l first:border-l-0",
-                            cellIsAction
-                              ? "relative cursor-pointer border-l-0 p-0!"
-                              : "max-w-64 px-4! py-2",
-                            cell.column.columnDef.meta?.numeric && "text-right tabular-nums",
-                          )}
-                        >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                  {row.getIsExpanded() && renderSubComponent ? (
-                    <TableRow>
-                      <TableCell colSpan={columns.length} className="p-0">
-                        {renderSubComponent({ row })}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                </Fragment>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="text-center text-shamiri-text-dark-grey"
+            {rows.map((row) => (
+              <Fragment key={row.id}>
+                <TableRow
+                  id={row.id}
+                  className={cn(
+                    "group/row text-sm leading-5 text-shamiri-text-dark-grey hover:bg-background-secondary data-[state=Selected]:bg-shamiri-new-light-blue/70",
+                    isSubComponent ? "bg-background-secondary/50" : "",
+                  )}
+                  data-state={row.getIsSelected() && "Selected"}
                 >
-                  {emptyStateMessage}
-                </TableCell>
-              </TableRow>
-            )}
+                  {row.getVisibleCells().map((cell) => {
+                    const cellValue = cell.getValue();
+                    const cellIsAction = isActionColumn(cell.column.id);
+                    return (
+                      <TableCell
+                        key={cell.id}
+                        id={cell.id}
+                        title={
+                          !cellIsAction && typeof cellValue === "string" ? cellValue : undefined
+                        }
+                        className={cn(
+                          "h-12 truncate border-t",
+                          cellIsAction
+                            ? "relative cursor-pointer p-0!"
+                            : "max-w-[11.5rem] px-2.5! py-2 first:pl-4! sm:max-w-64",
+                          cell.column.id === "button" &&
+                            cn(
+                              pinnedActions,
+                              "bg-white group-hover/row:bg-background-secondary group-data-[state=Selected]/row:bg-shamiri-new-light-blue/70",
+                            ),
+                          cell.column.columnDef.meta?.numeric && "text-right tabular-nums",
+                          priorityClass(cell.column.columnDef.meta?.priority),
+                          cell.column.columnDef.meta?.cellClassName,
+                        )}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+                {row.getIsExpanded() && renderSubComponent ? (
+                  <TableRow>
+                    <TableCell colSpan={table.getVisibleLeafColumns().length} className="p-0">
+                      {renderSubComponent({ row })}
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </Fragment>
+            ))}
           </TableBody>
         </Table>
+        {rows.length === 0 && (
+          <div className="border-t border-grey-border px-4 py-12">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <span
+                aria-hidden
+                className="grid size-10 place-items-center rounded-xl bg-background-secondary ring-1 ring-black/5"
+              >
+                <Inbox className="size-5 text-shamiri-text-grey" />
+              </span>
+              {/* A search that matches nothing must not read as a table with no data. */}
+              {searchMissed ? (
+                <>
+                  <p className="max-w-sm text-sm text-shamiri-text-dark-grey">
+                    {/* The query stays in the search box above; a row repeating it would match it. */}
+                    Nothing matches your search
+                  </p>
+                  <Button variant="outline" size="sm" onClick={clearSearch}>
+                    Clear search
+                  </Button>
+                </>
+              ) : (
+                <p className="max-w-sm text-sm text-shamiri-text-dark-grey">
+                  {emptyStateMessage || "Nothing to show yet"}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
       {!disablePagination && rowCount > 0 && (
-        <div className="flex flex-col gap-4 py-3 px-0.5 lg:flex-row lg:items-center lg:justify-between lg:gap-2">
-          <div className="flex flex-col items-center gap-2 lg:flex-row">
+        <div
+          className={cn(
+            "flex gap-3 px-0.5 py-3 sm:flex-row sm:items-center sm:justify-between",
+            pageCount > 1 ? "flex-col" : "flex-row items-center justify-between",
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-start">
             {pageCount > 1 && (
-              <nav aria-label="Pagination" className="flex items-center gap-2">
+              <nav aria-label="Pagination" className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   className="pagination"
@@ -564,15 +766,20 @@ function DataTableContent<TData, TValue>({
                 </button>
               </nav>
             )}
-            <div className="flex w-full items-center justify-between gap-2">
+            <div className="flex w-auto items-center gap-2">
               <span className="flex items-center gap-1 text-sm text-shamiri-text-dark-grey">
-                <div>Page</div>
+                <span>Page</span>
                 <strong>
                   {pageIndex + 1} of {pageCount.toLocaleString()}
                 </strong>
               </span>
+              <span className="sr-only" aria-live="polite">
+                {globalFilter
+                  ? `${rowCount} ${rowCount === 1 ? "result" : "results"} matching search`
+                  : ""}
+              </span>
               {pageCount > 1 && (
-                <span className="flex items-center gap-1 pl-4 text-sm text-shamiri-text-dark-grey">
+                <span className="hidden items-center gap-1.5 pl-2 text-sm text-shamiri-text-dark-grey sm:flex">
                   Go to page:
                   <input
                     aria-label="Page number"
@@ -580,34 +787,34 @@ function DataTableContent<TData, TValue>({
                     min="1"
                     max={pageCount}
                     value={typedPageNumber ?? pageIndex + 1}
-                    onChange={(e) => {
-                      setTypedPageNumber(e.target.value);
-                      const pageNumber = Number(e.target.value);
-                      if (
-                        Number.isInteger(pageNumber) &&
-                        pageNumber >= 1 &&
-                        pageNumber <= pageCount
-                      ) {
-                        table.setPageIndex(pageNumber - 1);
+                    onChange={(e) => setTypedPageNumber(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        commitPageNumber(e.currentTarget.value);
+                      } else if (e.key === "Escape") {
+                        setTypedPageNumber(null);
                       }
                     }}
-                    onBlur={() => setTypedPageNumber(null)}
-                    className="w-16 rounded border p-1"
+                    onBlur={() => commitPageNumber(typedPageNumber)}
+                    className="w-16 rounded-md border bg-white px-2 py-1 text-center tabular-nums"
                   />
                 </span>
               )}
             </div>
           </div>
           {rowCount > Math.min(...PAGE_SIZES) && (
-            <div className="flex">
-              <div className="flex w-32 items-center gap-2 lg:w-auto">
+            <div className="flex shrink-0 sm:justify-end">
+              <div className="flex w-32 items-center gap-2 sm:w-auto">
                 <Select
                   value={table.getState().pagination.pageSize.toString()}
                   onValueChange={(value) => {
                     table.setPageSize(Number(value));
                   }}
                 >
-                  <SelectTrigger aria-label="Rows per page" className="text-sm bg-white">
+                  <SelectTrigger
+                    aria-label="Rows per page"
+                    className="h-10 bg-white text-sm sm:h-9"
+                  >
                     <SelectValue placeholder="Pick rows" />
                   </SelectTrigger>
                   <SelectContent>

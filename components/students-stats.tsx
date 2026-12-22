@@ -12,7 +12,7 @@ export default function StudentsStats({
   clinicalSessionCount: number;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-5 py-5 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-5 py-5 lg:grid-cols-4">
       <InfoCard title="Total no. of students" content={totalNumberOfStudentsInHub} />
       <InfoCard title="Count of group sessions" content={totalGroupSessions} />
       <InfoCard title="No. of clinical cases" content={clinicalCaseCount} />

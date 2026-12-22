@@ -5,8 +5,8 @@ import { Separator } from "#/components/ui/separator";
 
 export default function SupervisorStudentsLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-full flex-col">
-      <div className="container w-full grow space-y-3 py-10">
+    <div className="flex h-full flex-col bg-white">
+      <div className="container w-full grow space-y-3 py-7">
         <PageHeading title="Students" />
         <Separator />
         {children}

@@ -6,8 +6,10 @@ import { columns, subColumns } from "#/components/common/expenses/fellows/column
 
 export default function FellowsReportingDataTable({
   fellowAttendanceExpenses,
+  showHubColumn = false,
 }: {
   fellowAttendanceExpenses: HubFellowsAttendancesType[] | SupervisorFellowsAttendancesType[];
+  showHubColumn?: boolean;
 }) {
   return (
     <ExpandableReportTable
@@ -17,8 +19,8 @@ export default function FellowsReportingDataTable({
       getSubRows={(row) => row.attendances}
       emptyStateMessage="No fellow expenses found"
       subEmptyStateMessage="No expenses found for this fellow"
-      container={false}
       subDisablePagination={false}
+      columnVisibilityState={showHubColumn ? undefined : { hub: false }}
     />
   );
 }

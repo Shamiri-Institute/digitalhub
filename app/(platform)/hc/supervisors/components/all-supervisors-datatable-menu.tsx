@@ -71,11 +71,11 @@ export function AllSupervisorsDataTableMenu({
             <DropdownMenuItem disabled>Overall supervisor evaluation</DropdownMenuItem>
             {supervisor.droppedOut === null || !supervisor.droppedOut ? (
               <DropdownMenuItem onClick={() => openDialog("dropout", supervisor)}>
-                <div className="text-shamiri-red">Drop out supervisor</div>
+                <div className="text-shamiri-light-red">Drop out supervisor</div>
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem onClick={() => openDialog("undrop", supervisor)}>
-                <div>Undo drop out</div>
+                <div className="text-shamiri-black">Undo drop out</div>
               </DropdownMenuItem>
             )}
           </>

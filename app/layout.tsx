@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Figtree, Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, Urbanist } from "next/font/google";
 import { CookieConsent } from "#/components/common/cookie-consent";
 import { Providers } from "#/components/providers";
 import { cn } from "#/lib/utils";
@@ -10,7 +10,11 @@ const inter = Inter({
   weight: ["400", "500", "600"],
   variable: "--font-inter",
 });
-const figtree = Figtree({ subsets: ["latin"], weight: ["600"], variable: "--font-figtree" });
+const urbanist = Urbanist({
+  subsets: ["latin"],
+  weight: ["600"],
+  variable: "--font-urbanist",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -20,9 +24,17 @@ export const metadata: Metadata = {
   description: "The operational back-end for the Shamiri Institute",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#ffffff",
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn("h-full", inter.variable, figtree.variable)}>
+    <html lang="en" className={cn("h-full", inter.variable, urbanist.variable)}>
       <body className="relative flex min-h-full antialiased" suppressHydrationWarning>
         <Providers>
           <div className="isolate w-full">{children}</div>

@@ -21,7 +21,7 @@ export default async function HubSurveyCopyPage(props: { params: Promise<{ copyI
 
   return (
     <div className="flex h-full flex-col bg-white">
-      <div className="container w-full grow py-10">
+      <div className="container w-full grow py-7">
         <CopyDetail copy={copy} viewerKind={viewer.kind} timeZone={timeZone} />
         <ViewerTimeZoneCookie serverTimeZone={timeZone} />
       </div>

@@ -6,8 +6,8 @@ import { Separator } from "#/components/ui/separator";
 export default function ReportingViewLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-full bg-white">
-      <div className="flex flex-1 flex-col">
-        <div className="container w-full grow space-y-5 pb-6 pl-6 pr-8 pt-5">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="container w-full grow space-y-5 py-7">
           <RenderAdminReportingTabs />
           <Separator />
           {children}

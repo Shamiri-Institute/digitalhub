@@ -7,9 +7,15 @@ import { Icons } from "#/components/icons";
 import { getCachedSession } from "#/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Log in to SDH",
-  description: "The Shamiri Digital Hub is a platform for managing the Shamiri Intervention.",
+  title: "Sign in",
+  description: "Sign in to Shamiri Hub to manage sessions, schools, fellows, and student care.",
 };
+
+const highlights = [
+  "Check today's school sessions and mark attendance in seconds",
+  "Track student triage and clinical follow-ups in one place",
+  "Coordinate fellows, groups, and weekly reports across your hub",
+];
 
 export default async function LoginPage() {
   if (await getCachedSession()) {
@@ -17,18 +23,48 @@ export default async function LoginPage() {
   }
 
   return (
-    <div className="relative z-10 mx-6 h-fit w-full max-w-md overflow-hidden rounded-2xl border border-border sm:shadow-lg lg:mx-0">
-      <div className="flex flex-col items-center justify-center space-y-3 border-b border-grey-border bg-white px-4 py-6 pt-8 text-center sm:px-16">
-        <Icons.logo className="h-9 text-shamiri-new-blue lg:h-10" />
-        <p className="text-sm text-muted-foreground">
-          The platform powering the Shamiri Intervention
-        </p>
-      </div>
-      <div className="flex flex-col space-y-3 bg-background-secondary px-4 py-8 sm:px-16">
-        <React.Suspense fallback={<div className="mx-auto h-5 w-3/4 rounded-lg bg-muted" />}>
-          <LoginForm />
-        </React.Suspense>
-      </div>
+    <div className="grid w-full lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <section className="auth-backdrop relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex xl:p-16">
+        <Icons.logo className="h-8 w-auto self-start text-white" aria-label="Shamiri Institute" />
+        <div className="max-w-lg space-y-6">
+          <h2 className="font-heading text-4xl leading-[1.12] font-semibold text-white xl:text-5xl xl:leading-[1.08]">
+            Every session, every student,{" "}
+            <span className="text-shamiri-lime">every story of care.</span>
+          </h2>
+          <ul className="space-y-3 text-[0.9375rem] text-white/85">
+            {highlights.map((highlight) => (
+              <li key={highlight} className="flex items-center gap-3">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-shamiri-lime" />
+                {highlight}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-sm text-white/80">Shamiri Institute · Youth mental health operations</p>
+      </section>
+
+      <main className="flex min-h-dvh items-center justify-center bg-white px-6 pb-36 pt-12 sm:py-12">
+        <div className="w-full max-w-sm space-y-8">
+          <div className="space-y-5">
+            <Icons.logoMark className="size-11" aria-hidden />
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-semibold text-shamiri-black">Welcome to Shamiri Hub</h1>
+              <p className="text-sm text-muted-foreground">
+                Sign in with your team account to open your workspace.
+              </p>
+            </div>
+          </div>
+          <React.Suspense
+            fallback={<div className="h-11 w-full animate-pulse rounded-lg bg-muted" />}
+          >
+            <LoginForm />
+          </React.Suspense>
+          <p className="text-xs leading-5 text-muted-foreground">
+            Use the Google account your Shamiri team registered for you. Trouble signing in? Ask
+            your supervisor or hub coordinator to check the email on your profile.
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

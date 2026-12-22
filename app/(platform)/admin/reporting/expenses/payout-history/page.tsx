@@ -14,10 +14,10 @@ export default async function PayoutHistoryPage() {
 
   return (
     <div className="w-full grow">
-      <TriggerPayout />
       <FellowPayoutHistoryDataTable
         payoutHistory={implementerPayoutHistory}
         customColumns={payoutRunColumns}
+        renderTableActions={<TriggerPayout />}
       />
     </div>
   );

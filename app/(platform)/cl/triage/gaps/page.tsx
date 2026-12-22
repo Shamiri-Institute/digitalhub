@@ -2,7 +2,6 @@ import { AlertTriangle } from "lucide-react";
 import { Suspense } from "react";
 import { getEscalationGaps, getGapReportStats } from "#/app/(platform)/cl/triage/gaps/action";
 import GapDataTable from "#/app/(platform)/cl/triage/gaps/gap-data-table";
-import PageHeading from "#/components/ui/page-heading";
 import { Separator } from "#/components/ui/separator";
 import { Skeleton } from "#/components/ui/skeleton";
 import { cn } from "#/lib/utils";
@@ -85,10 +84,10 @@ function TableSkeleton() {
 export default function EscalationGapsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="container flex min-h-0 w-full flex-1 flex-col space-y-6 py-10">
+      <div className="flex min-h-0 w-full flex-1 flex-col space-y-6">
         <div className="flex items-start justify-between">
           <div>
-            <PageHeading title="Escalation gap report" />
+            <h2 className="text-lg font-semibold text-shamiri-black">Escalation gap report</h2>
             <p className="mt-1 text-sm text-shamiri-text-grey">
               Risk-positive triage events with no open clinical case. Any non-zero list requires
               immediate attention.

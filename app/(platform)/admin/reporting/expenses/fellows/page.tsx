@@ -10,5 +10,5 @@ export default async function FellowsPage() {
 
   const expensesData = await loadHubsFellowAttendance();
 
-  return <FellowsReportingDataTable fellowAttendanceExpenses={expensesData} />;
+  return <FellowsReportingDataTable fellowAttendanceExpenses={expensesData} showHubColumn />;
 }

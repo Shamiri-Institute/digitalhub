@@ -3,8 +3,8 @@ import type { ScheduleSupervisor } from "#/lib/actions/schedule-data";
 import { type ImplementerRole, SessionStatus } from "#/db/enums";
 import type { ColumnDef, Row } from "@tanstack/react-table";
 import { addDays, isWithinInterval } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import type { Dispatch, SetStateAction } from "react";
-import { useDateFormatter } from "react-aria";
 import type { CalendarState } from "react-stately";
 import AttendanceStatusWidget from "#/components/common/attendance-status-widget";
 import {
@@ -259,6 +259,7 @@ const renderSessionTypeAndStatus = (
 
 export function TableView({
   state,
+  timeZone,
   selectedDay,
   onSelectedDayChange,
   attendanceRole,
@@ -269,6 +270,7 @@ export function TableView({
   sessions,
 }: {
   state: CalendarState;
+  timeZone: string;
   selectedDay: CalendarDate;
   onSelectedDayChange: (day: CalendarDate) => void;
   attendanceRole: AttendanceRole;
@@ -279,13 +281,10 @@ export function TableView({
   sessions: Session[];
 }) {
   const weekDays = state.getDatesInWeek(0);
-  const dayFormatter = useDateFormatter({
-    weekday: "long",
-  });
 
   const { supervisorAttendances, fellowAttendances } = (() => {
-    const start = selectedDay.toDate(state.timeZone);
-    const end = addDays(selectedDay.toDate(state.timeZone), 1);
+    const start = selectedDay.toDate(timeZone);
+    const end = addDays(selectedDay.toDate(timeZone), 1);
     const activeSessions = sessions.filter((session) => {
       return isWithinInterval(session.sessionDate, { start, end });
     });
@@ -365,51 +364,56 @@ export function TableView({
 
   return (
     <div className="flex flex-col gap-3 py-3">
-      <div className="flex">
-        <ToggleGroup
-          className="form-toggle"
-          value={selectedDay.toString()}
-          onValueChange={(value) => onSelectedDayChange(parseDate(value))}
-        >
-          {weekDays.map((date) => {
-            if (date !== null) {
-              const day = dayFormatter.format(date.toDate(state.timeZone));
-              return (
-                <ToggleGroupItem
-                  key={day}
-                  value={date.toString()}
-                  aria-label={`Select ${day}`}
-                  className="form-toggle-button"
-                >
-                  {day}
-                </ToggleGroupItem>
-              );
-            }
-            return null;
-          })}
-        </ToggleGroup>
-      </div>
-      <div className="flex">
-        <ToggleGroup
-          className="form-toggle"
-          value={attendanceRole}
-          onValueChange={(value) => onAttendanceRoleChange(value as AttendanceRole)}
-        >
-          <ToggleGroupItem
-            value={"supervisors"}
-            aria-label={"Select Supervisors"}
-            className="form-toggle-button"
+      <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="no-scrollbar w-full overflow-x-auto overscroll-x-contain xl:w-auto">
+          <ToggleGroup
+            className="form-toggle mt-0 grid w-full grid-cols-7 sm:inline-flex sm:w-auto"
+            value={selectedDay.toString()}
+            onValueChange={(value) => onSelectedDayChange(parseDate(value))}
           >
-            Supervisors
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value={"fellows"}
-            aria-label={"Select Fellows"}
-            className="form-toggle-button"
+            {weekDays.map((date) => {
+              if (date !== null) {
+                const dayInstant = date.toDate(timeZone);
+                const fullDay = formatInTimeZone(dayInstant, timeZone, "EEEE");
+                const shortDay = formatInTimeZone(dayInstant, timeZone, "EEE");
+                return (
+                  <ToggleGroupItem
+                    key={fullDay}
+                    value={date.toString()}
+                    aria-label={`Select ${fullDay}`}
+                    className="form-toggle-button px-1.5 sm:px-3"
+                  >
+                    <span className="lg:hidden">{shortDay}</span>
+                    <span className="hidden lg:inline">{fullDay}</span>
+                  </ToggleGroupItem>
+                );
+              }
+              return null;
+            })}
+          </ToggleGroup>
+        </div>
+        <div className="flex shrink-0">
+          <ToggleGroup
+            className="form-toggle mt-0"
+            value={attendanceRole}
+            onValueChange={(value) => onAttendanceRoleChange(value as AttendanceRole)}
           >
-            Fellows
-          </ToggleGroupItem>
-        </ToggleGroup>
+            <ToggleGroupItem
+              value={"supervisors"}
+              aria-label={"Select Supervisors"}
+              className="form-toggle-button"
+            >
+              Supervisors
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value={"fellows"}
+              aria-label={"Select Fellows"}
+              className="form-toggle-button"
+            >
+              Fellows
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
       </div>
       {attendanceRole === "supervisors" && (
         <SupervisorAttendanceDataTable

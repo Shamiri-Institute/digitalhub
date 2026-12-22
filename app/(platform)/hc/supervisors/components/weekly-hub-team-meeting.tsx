@@ -70,7 +70,7 @@ export default function WeeklyHubTeamMeetingButton({
       <DialogTrigger render={<Button variant="brand" />}>
         <span className="text-white">Weekly team meeting</span>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <WeeklyHubTeamMeetingForm
           hubCoordinatorId={hubCoordinatorId}
           hubId={hubId}
@@ -150,40 +150,43 @@ function WeeklyHubTeamMeetingForm({
                     </FormControl>
                     <SelectContent>{generateWeekFieldValues()}</SelectContent>
                   </Select>
+                  <FormMessage />
                 </FormItem>
               )}
             />
-            <div className="flex items-center">
-              <FormField
-                control={form.control}
-                name="logisticsRelatedIssues"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="flex gap-4">
+            <FormField
+              control={form.control}
+              name="logisticsRelatedIssues"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex w-full items-start justify-between gap-4">
+                    <span>
                       Logistics related issues <br /> (transport, payments)
-                      <FormField
-                        control={form.control}
-                        name="logisticsRelatedIssuesRating"
-                        render={({ field }) => (
-                          <RatingStarsInput value={field.value} onChange={field.onChange} />
-                        )}
-                      />
-                    </FormLabel>
-                    <FormControl>
-                      <Textarea placeholder="" className="resize-none" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+                    </span>
+                    <FormField
+                      control={form.control}
+                      name="logisticsRelatedIssuesRating"
+                      render={({ field }) => (
+                        <RatingStarsInput value={field.value} onChange={field.onChange} />
+                      )}
+                    />
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="" className="resize-none" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="relationshipManagement"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="flex gap-4">
-                    Relationship management <br /> (schools & fellows)
+                  <FormLabel className="flex w-full items-start justify-between gap-4">
+                    <span>
+                      Relationship management <br /> (schools & fellows)
+                    </span>
                     <FormField
                       control={form.control}
                       name="relationshipManagementRating"
@@ -204,7 +207,7 @@ function WeeklyHubTeamMeetingForm({
               name="digitalHubIssues"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="flex gap-4">
+                  <FormLabel className="flex w-full items-start justify-between gap-4">
                     Digital hub issues
                     <FormField
                       control={form.control}
@@ -226,7 +229,7 @@ function WeeklyHubTeamMeetingForm({
               name="anyOtherChallenges"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="flex gap-4">
+                  <FormLabel className="flex w-full items-start justify-between gap-4">
                     Any other challenges
                     <FormField
                       control={form.control}
@@ -260,13 +263,19 @@ function WeeklyHubTeamMeetingForm({
           <Separator className="my-4" />
           <DialogFooter>
             <Button
+              type="button"
               variant="ghost"
-              className="text-base font-semibold leading-6 text-shamiri-red"
+              className="text-base font-semibold leading-6 text-shamiri-light-red"
               onClick={close}
             >
               Cancel
             </Button>
-            <Button className="bg-shamiri-new-blue text-base font-semibold leading-6 text-white">
+            <Button
+              type="submit"
+              variant="brand"
+              disabled={form.formState.isSubmitting}
+              className="text-base font-semibold leading-6"
+            >
               {form.formState.isSubmitting ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}

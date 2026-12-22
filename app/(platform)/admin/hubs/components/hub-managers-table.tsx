@@ -1,7 +1,6 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
 import { Archive, Copy, RotateCcw, UserPlus } from "lucide-react";
 import { useState } from "react";
 
@@ -20,18 +19,33 @@ import { toast, toastOnError } from "#/components/ui/use-toast";
 import { restoreHubManager } from "#/lib/actions/admin/hub-managers";
 import type { HubManager } from "../queries";
 import { AddHubManagerDialog, ArchiveHubManagerDialog } from "./hub-manager-dialogs";
-import { DISPLAY_DATE } from "#/lib/date-utils";
+import { formatCalendarDate, formatDateIn } from "#/lib/date-utils";
 
-type HubScope = { hubId: string; hubName: string; canManage: boolean };
+type HubScope = {
+  hubId: string;
+  hubName: string;
+  canManage: boolean;
+  timeZone?: string | null;
+};
+
+function formatDate(date: Date, timeZone?: string | null) {
+  return timeZone ? formatDateIn(date, timeZone) : formatCalendarDate(date);
+}
 
 function hubManagerColumns(scope: HubScope): ColumnDef<HubManager>[] {
   return [
     { accessorKey: "coordinatorName", header: "Name", id: "Name" },
-    { accessorKey: "coordinatorEmail", header: "Email", id: "Email" },
+    {
+      accessorKey: "coordinatorEmail",
+      header: "Email",
+      id: "Email",
+      meta: { priority: "secondary" },
+    },
     {
       accessorKey: "cellNumber",
       header: "Phone",
       id: "Phone",
+      meta: { priority: "tablet" },
       cell: ({ row }) => RenderParsedPhoneNumber(row.original.cellNumber ?? undefined),
     },
     {
@@ -44,7 +58,7 @@ function hubManagerColumns(scope: HubScope): ColumnDef<HubManager>[] {
           <span className="flex items-center gap-2">
             <Badge variant="outline-solid">Archived</Badge>
             <span className="text-sm text-shamiri-text-grey">
-              {format(archivedAt, DISPLAY_DATE)}
+              {formatDate(archivedAt, scope.timeZone)}
             </span>
           </span>
         ) : (
@@ -55,8 +69,9 @@ function hubManagerColumns(scope: HubScope): ColumnDef<HubManager>[] {
     {
       id: "Added",
       header: "Added",
+      meta: { priority: "tablet" },
       accessorFn: (manager) => manager.createdAt,
-      cell: ({ row }) => format(row.original.createdAt, DISPLAY_DATE),
+      cell: ({ row }) => formatDate(row.original.createdAt, scope.timeZone),
     },
     {
       id: "button",
@@ -146,7 +161,7 @@ export default function HubManagersTable({
         emptyStateMessage="No hub managers yet"
         getRowCanExpand={() => false}
         title="Hub managers"
-        description={`Each signs in to the ${scope.hubName} hub dashboard with the same access. Archiving removes only their hub access; any other role they hold keeps working.`}
+        description={`Shared access to the ${scope.hubName} hub dashboard. Archiving removes hub access only.`}
         disableSearch
         disablePagination
         editColumns={false}

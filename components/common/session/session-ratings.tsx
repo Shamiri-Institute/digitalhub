@@ -62,7 +62,7 @@ type SessionRatingsProps = {
 export default function SessionRatings(props: SessionRatingsProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="w-2/5 max-w-none p-5 text-base font-medium leading-6">
+      <DialogContent className="lg:w-2/5 lg:max-w-none p-5 text-base font-medium leading-6">
         <SessionRatingsForm {...props} />
       </DialogContent>
     </Dialog>

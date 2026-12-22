@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { db } from "#/db/client";
 import { notifications } from "#/db/schema";
@@ -30,7 +30,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .where(
       and(eq(notifications.id, id), eq(notifications.recipientId, user.id), canViewSubject(viewer)),
     );
-  if (!notification?.subjectId) notFound();
+  // A notification whose subject is gone, or that none of the user's roles can open, still gets
+  // read (only the user's own are touched) and lands on a page in the shell that says so.
+  const unavailable = async () => {
+    await markNotificationsRead(viewer, { ids: [id] });
+    redirect("/notifications/unavailable");
+  };
+  if (!notification?.subjectId) return unavailable();
   // canViewSubject only matches registered subject types, so the cast holds.
   const subject = subjects[notification.subjectType as SubjectType];
 
@@ -46,7 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       ? user.activeMembership
       : memberships.find(opensSubject));
   // canViewSubject leaves out subjects none of the user's roles can open, so this needs a race.
-  if (!target) notFound();
+  if (!target) return unavailable();
   if (target.id !== user.activeMembership?.id) await activateMembership(user.id, target.id);
 
   await markNotificationsRead(viewer, { ids: [id] });
