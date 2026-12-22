@@ -67,7 +67,7 @@ export async function SupervisorToday({
           >
             Today across your hub
           </h2>
-          <span className="inline-flex items-center rounded-full bg-shamiri-new-light-blue px-2 py-0.5 text-xs font-medium tabular-nums text-shamiri-new-blue">
+          <span className="inline-flex items-center rounded-full bg-shamiri-lime-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-shamiri-new-blue">
             {todaySessions.length} {todaySessions.length === 1 ? "session" : "sessions"}
           </span>
         </div>

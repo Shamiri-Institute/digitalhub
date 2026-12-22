@@ -64,10 +64,10 @@ export async function FellowToday({
           </h2>
           <span
             className={cn(
-              "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+              "inline-flex items-center rounded-full px-2 py-0.5 text-xs tabular-nums",
               sessions.length > 0
-                ? "bg-shamiri-new-light-blue text-shamiri-new-blue"
-                : "bg-shell text-shamiri-text-grey",
+                ? "bg-shamiri-lime-soft font-semibold text-shamiri-new-blue"
+                : "bg-shell font-medium text-shamiri-text-grey",
             )}
           >
             {sessions.length === 0

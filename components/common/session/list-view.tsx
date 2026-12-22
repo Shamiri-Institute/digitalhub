@@ -75,7 +75,7 @@ export function ListView({
               <tr
                 className={cn(
                   "border-b border-grey-border",
-                  isToday ? "bg-shamiri-new-light-blue/55" : "bg-background-secondary",
+                  isToday ? "bg-shamiri-lime-subtle" : "bg-background-secondary",
                 )}
               >
                 <td colSpan={2} className="px-4 py-2.5">
@@ -100,7 +100,7 @@ export function ListView({
                         {formatInTimeZone(dayInstant, timeZone, "EEEE, MMMM")}
                       </span>
                       {isToday && (
-                        <span className="rounded-full bg-white px-2 py-0.5 text-[0.6875rem] font-semibold text-shamiri-new-blue ring-1 ring-blue-border">
+                        <span className="rounded-full bg-shamiri-lime-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-shamiri-new-blue ring-1 ring-shamiri-new-blue/15">
                           Today
                         </span>
                       )}
