@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { currentSupervisor } from "#/app/auth";
 import { ScheduleCalendar } from "#/components/common/session/schedule-calendar";
 import { ScheduleHeader } from "#/components/common/session/schedule-header";
-import { SupervisorToday } from "#/components/common/session/supervisor-today";
+import {
+  SupervisorToday,
+  SupervisorTodaySkeleton,
+} from "#/components/common/session/supervisor-today";
 import PageFooter from "#/components/ui/page-footer";
 import { Separator } from "#/components/ui/separator";
 import { getHubScheduleStats } from "#/lib/actions/hub";
@@ -50,7 +53,7 @@ export default async function SupervisorSchedulePage({
             { title: "Cases", count: stats.clinicalCaseCount },
           ]}
         />
-        <Suspense fallback={null}>
+        <Suspense fallback={<SupervisorTodaySkeleton />}>
           <SupervisorToday
             loadedSessions={schedule.sessions}
             loadedRange={schedule.range}

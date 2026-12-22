@@ -20,7 +20,6 @@ import {
   useOptimistic,
   useRef,
   useState,
-  useSyncExternalStore,
   useTransition,
 } from "react";
 import {
@@ -179,22 +178,11 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   const searchParams = useSearchParams();
   const browserTimeZone = useViewerTimeZoneCookie(serverTimeZone);
   const timeZone = serverTimeZone ?? browserTimeZone;
-  // On narrow viewports, default to the scannable list view unless the user picked a mode in the URL.
-  const isCompactViewport = useSyncExternalStore(
-    (onChange) => {
-      const list = window.matchMedia("(max-width: 47.99rem)");
-      list.addEventListener("change", onChange);
-      return () => list.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia("(max-width: 47.99rem)").matches,
-    () => false,
-  );
-  const effectiveDefaultMode: Mode = isCompactViewport ? "list" : defaultMode;
   const urlView = parseScheduleView(
     (name) => searchParams.get(name),
     props.role,
     timeZone,
-    effectiveDefaultMode,
+    defaultMode,
   );
   const [view, setOptimisticView] = useOptimistic(urlView);
   const [navigating, startNavigation] = useTransition();
@@ -204,12 +192,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
   function navigate(next: Partial<ScheduleView>, history: "push" | "replace") {
     const search = scheduleSearch({ ...view, ...next });
     const params = new URLSearchParams(search);
-    const target = parseScheduleView(
-      (name) => params.get(name),
-      props.role,
-      timeZone,
-      effectiveDefaultMode,
-    );
+    const target = parseScheduleView((name) => params.get(name), props.role, timeZone, defaultMode);
     if (history === "replace" && !navigating && sameRange(target, view)) {
       window.history.replaceState(null, "", search);
       return;

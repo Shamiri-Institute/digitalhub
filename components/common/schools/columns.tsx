@@ -60,6 +60,7 @@ export const columns = ({
         return (
           <Link
             href={`${baseRoute}/${row.original.visibleId}/sessions`}
+            prefetch={false}
             className="font-medium text-shamiri-black transition-colors hover:text-shamiri-new-blue hover:underline"
           >
             {name}

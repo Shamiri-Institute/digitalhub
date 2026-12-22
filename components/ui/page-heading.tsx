@@ -7,7 +7,7 @@ export default function PageHeading({
 }) {
   return (
     <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
-      <h1 className="text-2xl leading-tight font-semibold text-shamiri-black md:text-[1.75rem]">
+      <h1 className="text-2xl leading-tight font-semibold text-shamiri-black md:text-[2rem]">
         {title}
       </h1>
       {children}

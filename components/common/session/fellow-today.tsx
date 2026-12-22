@@ -99,6 +99,7 @@ export async function FellowToday({
                       ? `/fel/schools/${session.school.visibleId}/sessions`
                       : "/fel/schools"
                   }
+                  prefetch={false}
                   className="group flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-background-secondary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-shamiri-new-blue focus-visible:outline-hidden"
                 >
                   <span className="inline-flex w-[4.5rem] shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-shamiri-black">
@@ -156,7 +157,7 @@ export function FellowTodaySkeleton() {
   return (
     <div
       aria-hidden
-      className="h-[6.5rem] animate-pulse rounded-xl border bg-background-secondary/70"
+      className="h-[9.5rem] animate-pulse rounded-xl border bg-background-secondary/70 sm:h-[6.5rem]"
     />
   );
 }

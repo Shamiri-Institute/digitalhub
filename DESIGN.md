@@ -30,7 +30,7 @@
 ## Brand Mark & Typography
 
 - **Logo mark (`Icons.logo`, `Icons.logoMark`):** Official One Shamiri lowercase geometric wordmark and 3-path folded-ribbon `S` emblem (`currentColor` arms + `--color-shamiri-lime` center bridge), replacing the legacy lightbulb-Africa mark at ~4× smaller SVG payload.
-- **Headings & KPIs:** `Urbanist` SemiBold/Bold (`--font-heading`, `600`/`700`), tight heading tracking (`-0.025em`), `text-wrap: balance`, `text-rendering: optimizeLegibility` scoped strictly to `h1, h2, h3`. Carries the geometric modernist energy of ITC Avant Garde via zero-license `next/font/google` WOFF2 subsetting.
+- **Headings & KPIs:** `Urbanist` SemiBold (`--font-heading`, `600`), tight heading tracking (`-0.025em`), `text-wrap: balance`, `text-rendering: optimizeLegibility` scoped strictly to `h1, h2, h3`. Carries the geometric modernist energy of ITC Avant Garde via zero-license `next/font/google` WOFF2 subsetting.
 - **Body, labels & dense data:** `Inter` 400/500/600 (`--font-sans`) with `cv11` and `ss01` stylistic sets; `tabular-nums` on all tables, counts, times, and phone numbers. Kept over Urbanist/ITC Avant Garde for body & table cells because dense 12–14px clinical tables require open apertures and unambiguous `1`/`I`/`l` disambiguation on student IDs and phone numbers.
 - **Mobile input anti-zoom:** Coarse-pointer inputs enforce `font-size: max(1rem, 1em)`.
 

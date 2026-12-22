@@ -12,7 +12,7 @@ const inter = Inter({
 });
 const urbanist = Urbanist({
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["600"],
   variable: "--font-urbanist",
 });
 

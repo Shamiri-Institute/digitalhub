@@ -27,7 +27,7 @@ export default async function LoginPage() {
       <section className="auth-backdrop relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex xl:p-16">
         <Icons.logo className="h-8 w-auto self-start text-white" aria-label="Shamiri Institute" />
         <div className="max-w-lg space-y-6">
-          <h2 className="font-heading text-4xl leading-[1.12] font-bold text-white xl:text-5xl xl:leading-[1.08]">
+          <h2 className="font-heading text-4xl leading-[1.12] font-semibold text-white xl:text-5xl xl:leading-[1.08]">
             Every session, every student,{" "}
             <span className="text-shamiri-lime">every story of care.</span>
           </h2>

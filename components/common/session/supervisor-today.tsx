@@ -22,7 +22,7 @@ export async function SupervisorToday({
   loadedRange: { start: Date; end: Date } | null;
   loadedTimeZone: string | null;
 }) {
-  if (!loadedSessions || !loadedRange) return null;
+  if (!loadedSessions || !loadedRange) return <SupervisorTodaySkeleton />;
   const timeZone = loadedTimeZone ?? (await viewerTimeZone()) ?? SCHOOL_TIME_ZONE;
   const date = today(timeZone);
   const now = date.toDate(timeZone);
@@ -92,6 +92,7 @@ export async function SupervisorToday({
                     ? `/sc/schools/${session.school.visibleId}/sessions`
                     : "/sc/schools"
                 }
+                prefetch={false}
                 className="group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-background-secondary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-shamiri-new-blue focus-visible:outline-hidden"
               >
                 <span className="inline-flex w-16 shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-shamiri-text-dark-grey">
@@ -130,5 +131,14 @@ export async function SupervisorToday({
         </div>
       )}
     </section>
+  );
+}
+
+export function SupervisorTodaySkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="h-[5.375rem] animate-pulse rounded-xl border bg-background-secondary/70"
+    />
   );
 }
